@@ -645,7 +645,7 @@ ${rcSol>S.rcAlerte?`<div class="al b" style="margin-top:6px">🚨 Solde RC théo
     ?shown.slice(0,50).map(a=>_VU?_VU.ligne(a.lvl,`<b>${shortY(a.k)}</b> — ${esc(a.m)}`,_VU.idAlerte(a)):`<div class="al ${a.lvl}"><b>${shortY(a.k)}</b> — ${esc(a.m)}</div>`).join('')
     +(actives.length>50?`<div class="mut">… et ${actives.length-50} autres anomalies</div>`:'')
     :'<div class="al k">✅ '+(_al.vues.length?'Aucune anomalie à traiter sur les périodes enregistrées':'Aucune anomalie sur les périodes enregistrées')+'</div>')
-    +(_VU?_VU.section(_al.vues.slice(0,50).map(a=>({id:_VU.idAlerte(a),libelle:shortY(a.k),texte:a.m}))):'');
+    +(_VU?_VU.section(_al.vues.map(a=>({id:_VU.idAlerte(a),libelle:shortY(a.k),texte:a.m})),50):''); /* V37.7-K : total réel, 50 lignes affichées */
 }
 
 function renderRegBase(){

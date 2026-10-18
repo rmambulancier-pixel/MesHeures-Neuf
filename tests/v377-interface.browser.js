@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * V37.7 (cache 37.6.0-J) — Interface Material 3 Expressive dans l'application réelle (Chromium).
+ * V37.7 (cache 37.6.0-K) — Interface Material 3 Expressive dans l'application réelle (Chromium).
  *  police chargée ; barre à 5 onglets avec icônes ; bascule Réel / Prévu ; types de journée (Travail, Repos, Nuit, Autre) ;
  *  contrastes du texte (WCAG AA) en sombre et en clair ; aucun débordement à 360 / 412 / 448 px ; calculs inchangés ; 0 erreur JS.
  * Usage : node tests/v377-interface.browser.js · 0 = OK, 1 = échec, 2 = Playwright/Chromium indisponible.

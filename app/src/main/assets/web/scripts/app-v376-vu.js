@@ -160,12 +160,15 @@
     items=(items||[]).filter(x=>x&&x.id);if(items.length<2)return '';LOTS.set(nom,{items,critiques:!!(options&&options.critiques)});styler();
     return '<button class="mh31-mini mh376-tout" data-tout="'+esc(nom)+'" onclick="'+appel('demanderTout',nom)+'">'+esc(libelle||('✓ Tout vu ('+items.length+')'))+'</button>'}
   function boutonRetablir(id){return '<button class="mh31-mini mh376-retablir" data-retablir="'+esc(id)+'" onclick="'+appel('retablir',id)+'">↺ Rétablir</button>'}
-  /* Partie repliée des anomalies vues : lignes = [{id, libelle, texte}] */
-  function section(lignes){
+  /* Partie repliée des anomalies vues : lignes = [{id, libelle, texte}].
+     V37.7-K : max = nombre de lignes affichées ; le titre donne toujours le total réel. */
+  function section(lignes,max){
     if(!lignes||!lignes.length)return '';styler();
-    return '<details class="mh376-vus" data-k="vues"><summary>Vues, rien à traiter ('+lignes.length+')</summary>'+
+    const total=lignes.length,reste=(max>0&&total>max)?total-max:0;if(reste)lignes=lignes.slice(0,max);
+    return '<details class="mh376-vus" data-k="vues"><summary>Vues, rien à traiter ('+total+')</summary>'+
       lignes.map(l=>{const e=registre()[l.id];return '<div class="al i mh376-vue" data-id="'+esc(l.id)+'"><b>'+esc(l.libelle)+'</b> · '+esc(l.texte)+
-        '<small style="display:block;opacity:.8">'+esc(mention(e))+'</small>'+boutonRetablir(l.id)+'</div>'}).join('')+'</details>';
+        '<small style="display:block;opacity:.8">'+esc(mention(e))+'</small>'+boutonRetablir(l.id)+'</div>'}).join('')+
+      (reste?'<div class="mut mh376-reste">… et '+reste+' autre'+(reste>1?'s':'')+' anomalie'+(reste>1?'s':'')+' vue'+(reste>1?'s':'')+'</div>':'')+'</details>';
   }
 
   root.MHVu={version:V,famille,idDe,idAlerte,empreinte,vu,vuAlerte,partager,ignorer,ignorerTout,retablir,demander,demanderTout,boutonTout,mention,bouton,boutonRetablir,ligne,section,TITRES};

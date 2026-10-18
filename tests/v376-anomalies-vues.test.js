@@ -125,6 +125,13 @@ t('Tout vu : les critiques restent ; plus aucun point à vérifier ; score incha
 t('Tout vu : journée modifiée → seules les anomalies qui en dépendent reviennent (pause du 13/10, repos du 14/10 qui dépend de la veille)',()=>{const L=load(semaine());const a=L.C.analyze({end:END});
   L.V.ignorerTout(a.alerts.filter(x=>x.level==='warn').map(x=>({id:x.id})));L.X.DB.days['2026-10-13'].fin='19:10';
   const b=L.C.analyze({end:END});assert.deepEqual(b.alerts.filter(x=>x.level==='warn').map(x=>x.id).sort(),['PAUSE|2026-10-13','REPOS|2026-10-14'])});
+t('V37.7-K : « Vues, rien à traiter » affiche le total réel (74) même si 50 lignes seulement sont listées',()=>{const L=load(semaine());
+  const lignes=Array.from({length:74},(_,i)=>({id:'PAUSE|2026-01-'+String(i+1).padStart(2,'0'),libelle:'j'+i,texte:'pause'}));
+  const h=L.V.section(lignes,50);assert.match(h,/Vues, rien à traiter \(74\)/);assert.equal((h.match(/class="al i mh376-vue"/g)||[]).length,50);
+  assert.match(h,/… et 24 autres anomalies vues/);
+  const h2=L.V.section(lignes.slice(0,17),50);assert.match(h2,/\(17\)/);assert.equal((h2.match(/mh376-vue"/g)||[]).length,17);assert.ok(!/mh376-reste/.test(h2));
+  assert.match(L.V.section(lignes),/\(74\)/);assert.equal((L.V.section(lignes).match(/mh376-vue"/g)||[]).length,74,'sans limite : tout est listé (Smart Control, Paie)');
+  const ui=fs.readFileSync(path.join(WEB,'app-ui.js'),'utf8');assert.ok(!/_VU\.section\(_al\.vues\.slice\(/.test(ui),'l’Audit ne doit plus tronquer avant de compter')});
 t('Tout vu : lot vide ou identifiants invalides, rien enregistré',()=>{const L=load(semaine());assert.equal(L.V.ignorerTout([]),0);assert.equal(L.V.ignorerTout([{id:'x'},{}]),0);
   assert.equal(L.saves.length,0);assert.equal(L.X.DB.vus,undefined)});
 t('bouton « Tout vu » proposé seulement à partir de 2 anomalies',()=>{const {V}=load({});assert.equal(V.boutonTout('a',[{id:'PAUSE|2026-10-13'}]),'');

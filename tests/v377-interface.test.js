@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * V37.7 (cache 37.6.0-J) — Interface Material 3 Expressive : fichiers, licences, hors ligne (Node, sans navigateur).
+ * V37.7 (cache 37.6.0-K) — Interface Material 3 Expressive : fichiers, licences, hors ligne (Node, sans navigateur).
  * Lancer : node tests/v377-interface.test.js
  */
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert');
