@@ -38,7 +38,9 @@ async function open(b,W,theme,opts){
   await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(2200);
   return {ctx,pg,errs};
 }
-const tabPrevu=async pg=>{await pg.locator('#mhV30Nav [data-nav-tab="prevu"]').click();await pg.waitForTimeout(250)};
+/* V37.7 : Prévu est dans Planning (bascule Réel / Prévu). Le bouton « Prévu » de la bascule est actionné sans afficher d'abord le calendrier réel :
+   l'affichage du mois crée en mémoire des journées vides (comportement existant), ce qui fausserait la comparaison « journées inchangées ». */
+const tabPrevu=async pg=>{await pg.evaluate(()=>document.querySelector('#s-mois [data-k="seg-prevu"]').click());await pg.waitForTimeout(250)};
 const txt=pg=>pg.evaluate(()=>document.getElementById('s-prevu').innerText);
 async function importer(pg,src,fichier){
   if(await pg.locator('#s-prevu [data-k="fiche"]').count())await pg.locator('#s-prevu button:has-text("Plannings enregistrés")').click();
@@ -58,7 +60,7 @@ srv.listen(0,async()=>{
     console.log('Onglet « Prévu » et état vide');
     {const {ctx,pg,errs}=await open(b,412,'dark');
       const nav=await pg.evaluate(()=>[...document.querySelectorAll('#mhV30Nav [data-nav-tab]')].map(x=>x.getAttribute('data-nav-tab')+':'+x.innerText.replace(/\s+/g,' ').trim()));
-      ok(nav.length===6&&nav[5]==='prevu:📋 Prévu'&&nav[2]==='mois:▦ Planning','barre du bas : 6 boutons, « 📋 Prévu » ajouté, « Planning » (Mois) inchangé');
+      ok(nav.length===5&&nav[2]==='mois:Planning'&&!nav.some(x=>x.startsWith('prevu')),'barre du bas : 5 onglets, Prévu atteint depuis Planning (bascule Réel / Prévu) → '+nav.join(' '));
       const before=await moteur(pg);
       await tabPrevu(pg);
       const t0=await txt(pg);
@@ -164,11 +166,12 @@ srv.listen(0,async()=>{
       await importer(pg,'photo','planning-photo-exif6.jpg');await importer(pg,'fichier','planning-texte.pdf');
       const o1=await overflow(pg,'#s-prevu');await pg.evaluate(()=>MHPrevu.retour());await pg.waitForTimeout(100);const o2=await overflow(pg,'#s-prevu');
       const nav=await pg.evaluate(()=>[...document.querySelectorAll('#mhV30Nav button')].map(x=>{const r=x.getBoundingClientRect(),s=x.querySelector('span');return r.right<=innerWidth+1&&r.width>=44&&s.scrollWidth<=s.clientWidth+1}).every(Boolean));
-      const col=await pg.evaluate(()=>[...document.querySelectorAll('#mhV30Nav button')].map(x=>x.getAttribute('data-nav-tab')+'='+getComputedStyle(x).color));
-      const acc=theme==='dark'?'rgb(63, 185, 80)':'rgb(26, 127, 55)',on=col.filter(c=>c.endsWith('='+acc));
-      ok(on.length===1&&on[0].startsWith('prevu='),W+' px · '+(theme==='dark'?'sombre':'clair')+' : seul l’onglet ouvert (Prévu) est mis en évidence, « Accueil » ne l’est plus'+(on.length===1?'':' → '+col.join(' ')));
+      /* V37.7 : l'onglet actif porte aria-current="page" et une pilule colorée ; sur Prévu, c'est « Planning » */
+      const col=await pg.evaluate(()=>[...document.querySelectorAll('#mhV30Nav button')].map(x=>x.getAttribute('data-nav-tab')+'='+x.getAttribute('aria-current')+'/'+getComputedStyle(x.querySelector('.mh377-pill')).backgroundColor));
+      const on=col.filter(c=>/=page\//.test(c)),fond=col.filter(c=>!/rgba\(0, 0, 0, 0\)$/.test(c));
+      ok(on.length===1&&on[0].startsWith('mois=')&&fond.length===1&&fond[0].startsWith('mois='),W+' px · '+(theme==='dark'?'sombre':'clair')+' : seul « Planning » est mis en évidence sur Prévu, « Accueil » ne l’est plus'+(on.length===1?'':' → '+col.join(' ')));
       if(W===412)await pg.screenshot({path:path.join(os.tmpdir(),`mh372-prevu-${W}-${theme}.png`),fullPage:false});
-      ok(!o1.length&&!o2.length&&nav&&errs.length===0,W+' px · '+(theme==='dark'?'sombre':'clair')+' : fiche et liste sans débordement, 6 boutons lisibles, 0 erreur JS'+(o1.concat(o2).length?' → '+o1.concat(o2).join(', '):'')+(errs.length?' · '+errs[0]:''));
+      ok(!o1.length&&!o2.length&&nav&&errs.length===0,W+' px · '+(theme==='dark'?'sombre':'clair')+' : fiche et liste sans débordement, 5 onglets lisibles, 0 erreur JS'+(o1.concat(o2).length?' → '+o1.concat(o2).join(', '):'')+(errs.length?' · '+errs[0]:''));
       await ctx.close();
     }
   }catch(e){fails++;console.log('FAIL  exception : '+(e&&e.stack||e))}

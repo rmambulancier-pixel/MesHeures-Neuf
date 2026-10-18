@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+/*
+ * V37.6.0-F — Anomalies « Vu, rien à traiter » dans l'application réelle (Chromium), et deux corrections d'affichage.
+ *  - Accueil (Smart Control) : bouton, fenêtre de confirmation avec motif, compteurs sans l'anomalie vue, score inchangé,
+ *    partie « Vues, rien à traiter » ; critique ignorable ; pastille d'en-tête ; persistance après rechargement ;
+ *  - Paie : liste des anomalies de la période et compte sans les anomalies vues, « Rétablir » ;
+ *  - journée modifiée : l'anomalie revient ; Dossier : les anomalies vues restent, avec la mention ;
+ *  - ROMI1 ↔ MesHeures : la colonne ROMI1 affichait des minutes comme des heures (« 9015,00 h » pour 150,25 h) ;
+ *  - Feuille de route : le texte citait encore le lieu ENT / DOM / EXT des pauses.
+ * Usage : node tests/v376-anomalies-vues.browser.js · 0 = OK, 1 = échec, 2 = Playwright/Chromium indisponible.
+ */
+let chromium;try{({chromium}=require('playwright'))}catch(e){try{({chromium}=require('playwright-core'))}catch(e2){console.log('SKIP : Playwright indisponible');process.exit(2)}}
+const LAUNCH=process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{};
+const http=require('http'),fs=require('fs'),path=require('path');
+const WEB=path.join(__dirname,'..','app/src/main/assets/web');
+const R1=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/ref-2026-08-24.json'),'utf8'));
+const types={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.wasm':'application/wasm','.gz':'application/gzip'};
+const srv=http.createServer((q,r)=>{const p=decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/,'/index.html');
+  fs.readFile(path.join(WEB,p),(e,b)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':types[path.extname(p)]||'application/octet-stream'});r.end(b)})});
+let fails=0;const ok=(c,m)=>{console.log((c?'  ok  ':'FAIL  ')+m);if(!c)fails++};
+const day=(deb,fin,p)=>({t:'T',deb,fin,p:p||[],mealV:3,panier:'NON'});
+const DAYS=Object.assign({},R1.days);
+['2026-10-05','2026-10-06','2026-10-07','2026-10-08','2026-10-09'].forEach(k=>DAYS[k]=day('07:00','15:40',[{d:'12:00',f:'12:30'}]));
+DAYS['2026-10-10']=day('07:00','15:50',[{d:'12:00',f:'12:30'}]);   /* semaine du 05/10 : 49h10 */
+DAYS['2026-10-13']=day('12:00','19:00');                            /* 7h sans pause */
+DAYS['2026-10-14']=day('04:45','06:00');                            /* repos de 9h45 */
+let b,port;
+async function ouvrir(ctx){
+  const pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));
+  await pg.clock.setFixedTime(new Date('2026-10-16T10:00:00'));
+  await pg.goto(`http://127.0.0.1:${port}/index.html`);await pg.waitForTimeout(1500);pg.errs=errs;return pg;
+}
+const sc=pg=>pg.evaluate(()=>{const c=document.querySelector('.mh37-card');if(!c)return null;const n=[...c.querySelectorAll('.mh31-count strong')].map(x=>+x.textContent);
+  return {bad:n[0],warn:n[1],ok:n[2],score:(c.querySelector('.mh31-badge')||{}).textContent,vues:(c.querySelector('[data-k="vues"] summary')||{}).textContent||'',texte:c.innerText}});
+const badge=pg=>pg.evaluate(()=>{const x=document.getElementById('hBadge');return x&&x.style.display!=='none'?+x.textContent:0});
+async function voir(pg,groupe,id,motif){
+  await pg.evaluate(g=>{const s=[...document.querySelectorAll('.mh37-card summary')].find(x=>x.innerText.includes(g));let e=s&&s.parentElement;
+    while(e&&!e.classList.contains('mh37-card')){if(e.tagName==='DETAILS')e.open=true;e=e.parentElement}},groupe);
+  await pg.locator('.mh37-card [data-vu="'+id+'"]').first().click();
+  await pg.locator('[data-k="mh-dialogue"]').waitFor();
+  if(motif)await pg.locator('[data-k="mh-dialogue"] input, [data-k="mh-dialogue"] textarea').first().fill(motif);
+  await pg.locator('[data-k="mh-dialogue-ok"]').click();await pg.waitForTimeout(400);
+}
+
+(async()=>{
+  await new Promise(r=>srv.listen(0,r));port=srv.address().port;
+  try{b=await chromium.launch(LAUNCH)}catch(e){console.log('SKIP : Chromium introuvable');srv.close();process.exit(2)}
+  try{
+    const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:412,height:915}});
+    await ctx.addInitScript(d=>{try{if(!localStorage.getItem('mesheures_v3'))localStorage.setItem('mesheures_v3',JSON.stringify(d))}catch(e){}},
+      {s:R1.s,days:DAYS,periods:[{start:'2026-10-05',nb:1}],per:{start:'2026-10-05',nb:1},bul:{},bulletins:[],romi:{},cmp:{}});
+    let pg=await ouvrir(ctx);
+
+    console.log('1. Accueil : Smart Control');
+    const a0=await sc(pg),b0=await badge(pg);
+    ok(a0&&a0.bad>=1&&a0.warn>=2,'situation de départ : '+JSON.stringify(a0&&{bad:a0.bad,warn:a0.warn,score:a0.score})+' · pastille '+b0);
+    await pg.locator('.mh37-card summary',{hasText:'13/10/2026'}).first().click();
+    ok(await pg.locator('.mh37-card [data-vu="PAUSE|2026-10-13"]').first().isVisible(),'bouton « Vu, rien à traiter » sur l’anomalie (pause du 13/10)');
+    await pg.locator('.mh37-card [data-vu="PAUSE|2026-10-13"]').first().click();
+    await pg.locator('[data-k="mh-dialogue"]').waitFor();
+    const txt=(await pg.locator('[data-k="mh-dialogue"]').innerText()).replace(/\s+/g,' ');
+    ok(/reviendra si la journée est modifiée/.test(txt)&&/score du Smart Control ne change pas/.test(txt),'la fenêtre explique les conséquences');
+    await pg.locator('[data-k="mh-dialogue-annuler"]').click();await pg.waitForTimeout(300);
+    ok(await pg.evaluate(()=>!DB.vus||!DB.vus['PAUSE|2026-10-13']),'Annuler : rien n’est enregistré');
+    await voir(pg,'13/10/2026','PAUSE|2026-10-13','pause prise en route');
+    let a1=await sc(pg);
+    ok(a1.warn===a0.warn-1&&a1.bad===a0.bad,'« à vérifier » : '+a0.warn+' → '+a1.warn+' ; critiques inchangés');
+    ok(a1.score===a0.score&&a1.ok===a0.ok,'score inchangé : '+a0.score+' → '+a1.score);
+    ok(/Vues, rien à traiter \(1\)/.test(a1.vues),'partie « Vues, rien à traiter (1) »');
+    ok(await pg.evaluate(()=>DB.vus['PAUSE|2026-10-13'].motif)==='pause prise en route','motif enregistré');
+    ok(await pg.evaluate(()=>JSON.parse(localStorage.getItem('mesheures_v3')).vus['PAUSE|2026-10-13']!=null),'enregistré dans les données de l’application');
+
+    console.log('2. Critique ignorable : semaine à 49h10');
+    await voir(pg,'Semaine du 05/10','SEMAINE|2026-10-05','');
+    const a2=await sc(pg),b2=await badge(pg);
+    ok(a2.bad===a0.bad-1&&a2.score===a0.score,'critiques : '+a0.bad+' → '+a2.bad+', score toujours '+a2.score);
+    ok(b2===b0-1,'pastille d’en-tête : '+b0+' → '+b2);
+
+    console.log('3. Rechargement : le choix est conservé');
+    await pg.close();pg=await ouvrir(ctx);
+    const a3=await sc(pg);ok(a3.bad===a2.bad&&a3.warn===a2.warn&&/\(2\)/.test(a3.vues),'après rechargement : mêmes compteurs, 2 anomalies vues');
+
+    console.log('4. Paie : anomalies de la période');
+    await pg.evaluate(()=>tab('paie'));await pg.waitForTimeout(600);
+    const paie=await pg.evaluate(()=>({n:document.getElementById('pAlCount').textContent,t:document.getElementById('pAl').innerText,
+      vues:(document.querySelector('#pAl [data-k="vues"] summary')||{}).textContent||'',actives:[...document.querySelectorAll('#pAl > .al')].map(x=>x.innerText)}));
+    ok(!paie.actives.some(x=>/Semaine à/.test(x))&&!paie.actives.some(x=>/13\/10.*sans pause/.test(x)),'les anomalies vues ne sont plus dans la liste active');
+    ok(/Vues, rien à traiter \(2\)/.test(paie.vues),'Paie : « Vues, rien à traiter (2) »');
+    const nAl=await pg.evaluate(()=>{const {AL}=calcPer('2026-10-05',1);return AL.length});
+    ok(paie.n===(nAl-2?(nAl-2)+' alerte(s)':''),'compte affiché : '+JSON.stringify(paie.n)+' (moteur : '+nAl+', dont 2 vues)');
+    await pg.locator('#pAl details[data-k="vues"] summary').click();
+    await pg.locator('#pAl [data-retablir="PAUSE|2026-10-13"]').click();await pg.waitForTimeout(500);
+    ok(await pg.evaluate(()=>!DB.vus['PAUSE|2026-10-13']),'« Rétablir » : l’anomalie redevient active');
+    ok(await pg.evaluate(()=>[...document.querySelectorAll('#pAl > .al')].some(x=>/13\/10/.test(x.innerText))),'Paie : la pause du 13/10 est de nouveau listée');
+
+    console.log('5. Journée modifiée : l’anomalie revient');
+    await pg.evaluate(()=>{DB.days['2026-10-06'].fin='15:45';save();mhRefresh('test')});await pg.evaluate(()=>tab('home'));await pg.waitForTimeout(600);
+    const a5=await sc(pg);ok(a5.bad===a0.bad,'semaine modifiée (06/10) : la critique revient ('+a5.bad+')');
+    ok(await pg.evaluate(()=>!!DB.vus['SEMAINE|2026-10-05']),'l’entrée n’est pas effacée (rien n’est supprimé)');
+
+    console.log('6. Dossier : les anomalies vues restent, avec la mention');
+    await pg.evaluate(()=>{DB.days['2026-10-06'].fin='15:40';save();mhRefresh('test')});await pg.waitForTimeout(300);
+    const dz=await pg.evaluate(()=>{const d=MHDossier.data(),h=MHDossier.html(d,{});const div=document.createElement('div');div.innerHTML=h;
+      return {vus:d.smartControl&&d.smartControl.vus,an:(d.anomalies||[]).filter(a=>a.vu).map(a=>a.message+' / '+a.vu),texte:div.innerText.replace(/\s+/g,' ')}});
+    ok(dz.vus===1,'Dossier : 1 point Smart Control vu (semaine)');
+    ok(dz.an.length>=1&&dz.an.every(x=>/vue le 16\/10\/2026, sans action/.test(x)),'anomalies réglementaires vues gardées avec la mention : '+dz.an.join(' | '));
+    ok(/Anomalies vues, sans action demandée/.test(dz.texte)&&/vue le 16\/10\/2026, sans action/.test(dz.texte),'texte du Dossier : mention présente');
+
+    console.log('7. Corrections d’affichage');
+    const romi=await pg.evaluate(()=>{window.MH_ROMI_SOURCE={list:()=>[{periodStart:'2026-08-24',periodEnd:'2026-09-20',ttePeriodH:150.25,hsPeriodH:39.42,presenceDays:16}]};
+      tab('paie');window.mhRomiReconciliation.render();const c=document.querySelector('.mh-romi35-card');if(!c)return null;
+      const l=[...c.querySelectorAll('tr')].map(r=>[...r.children].map(x=>x.innerText.trim()));return l.filter(r=>/^(TTE|HS période)$/.test(r[0]))});
+    ok(romi&&romi.length===2,'tableau ROMI1 ↔ MesHeures affiché : '+JSON.stringify(romi));
+    ok(romi&&romi[0][2]==='150,25 h'&&romi[1][2]==='39,42 h','colonne ROMI1 en heures : '+(romi&&romi[0][2])+' · '+(romi&&romi[1][2]));
+    ok(romi&&romi[0][3]==='+17h40','écart TTE inchangé : '+(romi&&romi[0][3]));
+    const fr=await pg.evaluate(()=>{const c=document.getElementById('mhRoadmapCard');return c?c.innerText:''});
+    ok(!/ENT \/ DOM \/ EXT/.test(fr)&&/choisi dans la saisie de la journée/.test(fr),'Feuille de route : texte du repas à la journée');
+
+    console.log('8. Fenêtre flottante et clavier (constaté sur le Pixel le 16/10 : le clavier recouvrait la fenêtre)');
+    await pg.evaluate(()=>tab('home'));await pg.waitForTimeout(500);
+    await pg.evaluate(()=>{const s=[...document.querySelectorAll('.mh37-card summary')].find(x=>x.innerText.includes('13/10/2026'));let e=s&&s.parentElement;
+      while(e&&!e.classList.contains('mh37-card')){if(e.tagName==='DETAILS')e.open=true;e=e.parentElement}});
+    await pg.locator('.mh37-card [data-vu="PAUSE|2026-10-13"]').first().click();await pg.locator('[data-k="mh-dialogue"]').waitFor();await pg.waitForTimeout(200);
+    const geo=()=>pg.evaluate(()=>{const d=document.querySelector('[data-k="mh-dialogue"]').getBoundingClientRect(),H=innerHeight;
+      return {haut:Math.round(d.top),bas:Math.round(d.bottom),H,centre:Math.round((d.top+d.bottom)/2),focus:document.activeElement&&document.activeElement.tagName}});
+    let g=await geo();
+    ok(g.bas<g.H-8&&Math.abs(g.centre-g.H/2)<24,'fenêtre flottante, centrée (haut '+g.haut+', bas '+g.bas+', écran '+g.H+')');
+    ok(g.focus!=='INPUT'&&g.focus!=='TEXTAREA','le champ motif ne prend pas le focus à l’ouverture : pas de clavier tant qu’on ne le touche pas ('+g.focus+')');
+    await pg.setViewportSize({width:412,height:520});await pg.waitForTimeout(300);   /* page réduite par le clavier (marge basse Android) */
+    await pg.locator('[data-k="mh-dialogue"] input').first().click();g=await geo();
+    ok(g.haut>=0&&g.bas<=g.H,'clavier ouvert (page réduite à '+g.H+' px) : fenêtre entièrement visible (haut '+g.haut+', bas '+g.bas+')');
+    ok(await pg.locator('[data-k="mh-dialogue-ok"]').isVisible(),'bouton « Ne plus signaler » visible avec le clavier ouvert');
+    await pg.locator('[data-k="mh-dialogue-annuler"]').click();await pg.setViewportSize({width:412,height:915});await pg.waitForTimeout(300);
+
+    console.log('9. Tout vu (points à vérifier)');
+    const avantTout=await sc(pg);
+    const bt=pg.locator('.mh37-card [data-tout="sc-warn"]');
+    ok(await bt.count()===1,'Smart Control : bouton « Tout vu » présent ('+(await bt.count()?await bt.innerText():'absent')+')');
+    await bt.click();await pg.locator('[data-k="mh-dialogue"]').waitFor();
+    ok(/Les critiques ne sont pas concernées/.test(await pg.locator('[data-k="mh-dialogue"]').innerText()),'la fenêtre précise que les critiques ne sont pas concernées');
+    await pg.locator('[data-k="mh-dialogue-ok"]').click();await pg.waitForTimeout(500);
+    const apresTout=await sc(pg);
+    ok(apresTout.warn===0&&apresTout.bad===avantTout.bad&&apresTout.score===avantTout.score,'après « Tout vu » : 0 à vérifier, critiques '+apresTout.bad+' (inchangé), score '+apresTout.score+' (inchangé)');
+    await pg.evaluate(()=>{DB.vus={};save();mhRefresh('test');tab('paie')});await pg.waitForTimeout(600);
+    const bp=pg.locator('#pAl [data-tout="paie-w"]');
+    ok(await bp.count()===1,'Paie : bouton « Tout vu » des alertes orange ('+(await bp.count()?await bp.innerText():'absent')+')');
+    if(await bp.count()){await bp.click();await pg.locator('[data-k="mh-dialogue"]').waitFor();await pg.locator('[data-k="mh-dialogue-ok"]').click();await pg.waitForTimeout(500);
+      const rest=await pg.evaluate(()=>[...document.querySelectorAll('#pAl > .al')].map(x=>x.className));
+      ok(rest.every(c=>!/\bw\b/.test(c)),'Paie : plus aucune alerte orange active, les rouges restent ('+rest.length+')')}
+
+    ok(pg.errs.length===0,'aucune erreur JavaScript '+pg.errs.join(' | '));
+    await ctx.close();
+  }catch(e){fails++;console.log('FAIL  exception : '+(e&&e.stack||e))}
+  await b.close();srv.close();
+  console.log(fails?`\n${fails} échec(s)`:'\nTest navigateur V37.6.0-F (anomalies vues) : OK');process.exit(fails?1:0);
+})();

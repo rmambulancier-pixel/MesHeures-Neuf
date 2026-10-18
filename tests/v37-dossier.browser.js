@@ -27,6 +27,11 @@ const srv=http.createServer((q,r)=>{const p=decodeURIComponent(q.url.split('?')[
 
 async function openApp(b,bridge){
   const ctx=await b.newContext({...PIXEL,serviceWorkers:'block',acceptDownloads:true}),pg=await ctx.newPage();
+  /* V37.6.0-D : date fixe. La synthèse Smart Control porte sur les 28 jours précédant « aujourd'hui » ; les journées de référence
+     s'arrêtent le 20/09/2026, donc à partir du 16/10/2026 la fenêtre réelle ne contenait plus aucune journée et le test échouait
+     selon le jour où il était lancé (l'application, elle, affichait correctement « Données insuffisantes »). setFixedTime fige
+     Date sans geler les minuteries. MH_DATE_TEST permet de vérifier une autre date. */
+  await pg.clock.setFixedTime(new Date(process.env.MH_DATE_TEST||'2026-10-01T10:00:00'));
   const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
   /* V37.4.1 : plus aucune fenêtre native dans ces parcours (fenêtres intégrées MHDialogue) ; toute fenêtre native est comptée */
   pg.on('dialog',d=>{pg.__natifs=(pg.__natifs||[]).concat(d.type()+' : '+d.message().slice(0,60));d.type()==='prompt'?d.accept('Inspection du travail'):d.accept()});

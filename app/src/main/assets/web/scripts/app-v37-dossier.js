@@ -13,7 +13,7 @@
  */
 (function(){
   'use strict';
-  const V='37.5.0';   // version de l'application inscrite dans le dossier
+  const V='37.6.0';   // version de l'application inscrite dans le dossier
   const NR='non renseigné';
   const NC='non comparable';
   const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
@@ -149,12 +149,16 @@
     try{if(window.MHControl&&typeof window.MHControl.analyze==='function'){const s=window.MHControl.analyze({end:now});
       smart={statut:s.status,libelle:s.label,score:s.score,conformes:s.counts?s.counts.ok:0,aVerifier:s.counts?s.counts.warn:0,critiques:s.counts?s.counts.bad:0,
         total:s.counts?s.counts.total:0,fenetre:s.window,explication:s.explanation,
-        points:(s.groups||[]).map(g=>({date:g.label,niveau:g.level,titres:g.alerts.map(a=>a.title).join(' · '),resultat:g.alerts[0]&&g.alerts[0].result||''}))}}}catch(e){smart=null}
+        points:(s.groups||[]).map(g=>({date:g.label,niveau:g.level,titres:g.alerts.map(a=>a.title).join(' · '),resultat:g.alerts[0]&&g.alerts[0].result||''})),
+        /* V37.6.0-F : anomalies vues sans action, jamais retirées du Dossier */
+        vus:(s.ignored||[]).length,
+        pointsVus:(s.ignored||[]).map(a=>({date:a.dateLabel,niveau:a.level,titres:a.title,resultat:a.result,vu:window.MHVu?window.MHVu.mention(a.vu):''}))}}}catch(e){smart=null}
 
     /* Anomalies réglementaires : mhLegalAudit sur toutes les quatorzaines saisies */
     let anomalies=[];
     try{if(first&&typeof window.mhLegalAudit==='function'){const st=mhQuatorzaine.start(first);
-      anomalies=(window.mhLegalAudit(st,Math.max(1,mhQuatorzaine.between(st,now).length))||[]).map(a=>({date:a.k,niveau:a.lvl==='b'?'Critique':'À vérifier',message:a.m,regle:a.rule||''}))
+      anomalies=(window.mhLegalAudit(st,Math.max(1,mhQuatorzaine.between(st,now).length))||[]).map(a=>{const vu=window.MHVu?window.MHVu.mention(window.MHVu.vuAlerte(a)):'';
+        return {date:a.k,niveau:a.lvl==='b'?'Critique':'À vérifier',message:a.m,regle:a.rule||'',vu}})
         .sort((a,b)=>String(a.date).localeCompare(String(b.date)))}}catch(e){anomalies=[]}
 
     /* ROMI1 : relevés enregistrés, comparés seulement sur des quatorzaines entières */
@@ -240,11 +244,14 @@
     if(!sm)P('Smart Control indisponible.');
     else if(sm.statut==='insufficient'){KV([['Niveau','Données insuffisantes'],['Score','aucun (aucune journée travaillée sur la fenêtre analysée)']])}
     else{
-      KV([['Niveau global',sm.libelle],['Score',sm.score+' % des contrôles conformes'],['Contrôles',sm.conformes+' conformes · '+sm.aVerifier+' à vérifier · '+sm.critiques+' critique'+(sm.critiques>1?'s':'')+' (sur '+sm.total+')'],
+      KV([['Niveau global',sm.libelle],['Score',sm.score+' % des contrôles conformes'],['Contrôles',sm.conformes+' conformes · '+sm.aVerifier+' à vérifier · '+sm.critiques+' critique'+(sm.critiques>1?'s':'')+(sm.vus?' · '+sm.vus+' vu'+(sm.vus>1?'s':'')+' sans action':'')+' (sur '+sm.total+')'],
         ['Fenêtre',dFr(sm.fenetre.start)+' → '+dFr(sm.fenetre.end)]]);
       T([{t:'Date',w:80},{t:'Niveau',w:62},{t:'Points',w:150},{t:'Résultat',w:223}],
         sm.points.slice(0,30).map(x=>[x.date,x.niveau==='bad'?'Critique':'À vérifier',x.titres,x.resultat]),'Aucune anomalie sur la fenêtre analysée.');
       if(sm.points.length>30)P('… et '+(sm.points.length-30)+' autres points (voir l’application).',true);
+      if(sm.pointsVus&&sm.pointsVus.length){P('Anomalies vues, sans action demandée (toujours comptées dans le score) :',true);
+        T([{t:'Date',w:80},{t:'Niveau',w:62},{t:'Point',w:120},{t:'Résultat',w:253}],
+          sm.pointsVus.slice(0,30).map(x=>[x.date,x.niveau==='bad'?'Critique':'À vérifier',x.titres,x.resultat+' ('+x.vu+')']),'');}
     }
 
     H2('3. Périodes de paie (relevés de 4 semaines)');
@@ -277,7 +284,7 @@
 
     H2('7. Anomalies réglementaires');
     T([{t:'Date',w:70},{t:'Niveau',w:62},{t:'Constat',w:263},{t:'Règle',w:120}],
-      d.anomalies.map(a=>[isoDay(a.date)?dFr(a.date):txt(a.date),a.niveau,a.message,a.regle]),'Aucune anomalie réglementaire détectée.');
+      d.anomalies.map(a=>[isoDay(a.date)?dFr(a.date):txt(a.date),a.niveau,a.message+(a.vu?' ('+a.vu+')':''),a.regle]),'Aucune anomalie réglementaire détectée.');
 
     H2('8. Constats enregistrés');
     T([{t:'Jour',w:62},{t:'Constat',w:220},{t:'Niveau',w:58},{t:'Source',w:110},{t:'Chiffrage',w:65,a:'r'}],

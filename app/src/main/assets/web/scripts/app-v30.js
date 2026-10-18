@@ -5,7 +5,7 @@
 (function(){
   'use strict';
 
-  const V='37.5.0';
+  const V='37.6.0';
   const SECTIONS=['home','jour','mois','paie','analyse','audit','bul','romi','reg','prevu'];   // V37.2 : « prevu » = planning prévisionnel
   const q=s=>document.querySelector(s);
   const el=id=>document.getElementById(id);
@@ -14,6 +14,7 @@
   const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   function day(){return today();}
+  function addLocalDays(k,n){const x=new Date(k+'T12:00:00');x.setDate(x.getDate()+n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');}
   function dayData(k=day()){return (DB.days&&DB.days[k])||{t:'REPOS',p:[]};}
   function ensureDay(k=day()){
     if(typeof gd==='function')return gd(k);
@@ -31,19 +32,29 @@
   /* ---------- Live service: DB-backed, restart-safe ---------- */
   const Live={
     tick:null,
-    active(){const d=dayData();return d.t==='T'&&!!d.running&&Number(d.startEpoch)>0;},
-    elapsedMs(){const d=dayData();if(!this.active())return 0;return Math.max(0,Date.now()-Number(d.startEpoch));},
+    /* V37.6.0 : un service (T ou NUIT) appartient à la date de son début. Après minuit, le service de la veille encore ouvert reste « en cours ». */
+    activeRecord(){
+      const k=day(),d=dayData(k);
+      if(['T','NUIT'].includes(d.t)&&!!d.running&&Number(d.startEpoch)>0)return {k,d};
+      const pk=addLocalDays(k,-1),p=dayData(pk);
+      if(['T','NUIT'].includes(p.t)&&!!p.running&&Number(p.startEpoch)>0&&!p.fin)return {k:pk,d:p};
+      return null;
+    },
+    active(){return !!this.activeRecord();},
+    activeKey(){return this.activeRecord()?.k||day();},
+    elapsedMs(){const a=this.activeRecord();if(!a)return 0;return Math.max(0,Date.now()-Number(a.d.startEpoch));},
     elapsedClock(){const s=Math.floor(this.elapsedMs()/1000);return `${Math.floor(s/3600)}h${String(Math.floor((s%3600)/60)).padStart(2,'0')}`;},
     start(){
       const k=day(),d=ensureDay(k),t=nowHHMM();
-      d.t='T';d.deb=d.deb||t;d.fin=null;d.running=true;d.startEpoch=debEpoch(k,d.deb);
+      if(!['T','NUIT'].includes(d.t))d.t='T';d.deb=d.deb||t;d.fin=null;d.running=true;d.startEpoch=debEpoch(k,d.deb);
       d.p=d.p||[];
       if(typeof save==='function')save();
       this.render();
       if(typeof mhRefresh==='function')mhRefresh('live-mutation');
     },
     stop(){
-      const k=day(),d=ensureDay(k);if(!this.active())return;
+      const act=this.activeRecord();if(!act)return;
+      const d=act.d;
       d.fin=nowHHMM();d.running=false;d.startEpoch=0;
       if(typeof save==='function')save();
       this.render();
@@ -51,8 +62,8 @@
     },
     toggle(){this.active()?this.stop():this.start();},
     render(){
-      const d=dayData(),r=typeof cd==='function'?cd(day()):null;
-      const live=this.active();
+      const act=this.activeRecord(),d=act?act.d:dayData(),r=typeof cd==='function'?cd(act?act.k:day()):null;
+      const live=!!act;
       document.querySelectorAll('[data-live-state]').forEach(x=>{x.textContent=live?'EN SERVICE':'SERVICE ARRÊTÉ';x.classList.toggle('is-live',live)});
       document.querySelectorAll('[data-live-clock]').forEach(x=>x.textContent=live?this.elapsedClock():fmt(r?.tte||0));
       document.querySelectorAll('[data-live-tte]').forEach(x=>x.textContent=fmt(r?.tte||0));
@@ -183,14 +194,17 @@
     }
     nav.className='mh-v30-nav mh30-nav';
     nav.setAttribute('aria-label','Navigation principale');
-    nav.innerHTML=`<button data-nav-tab="home" onclick="tab('home')">⌂<span>Accueil</span></button><button data-nav-tab="jour" onclick="tab('jour')">＋<span>Saisie</span></button><button data-nav-tab="mois" onclick="tab('mois')">▦<span>Planning</span></button><button data-nav-tab="paie" onclick="tab('paie')">€<span>Paie</span></button><button data-nav-tab="analyse" onclick="tab('analyse')">◌<span>Analyse</span></button><button data-nav-tab="prevu" onclick="tab('prevu')">📋<span>Prévu</span></button>`;
+    /* V37.7.0 : 5 onglets (Material 3) ; Prévu est dans Planning (bascule Réel / Prévu en haut des deux écrans). */
+    const ic=(n,o)=>window.MHIcone?window.MHIcone(n,o):'';
+    const b=(t,n,l)=>'<button data-nav-tab="'+t+'" onclick="tab(\''+t+'\')"><span class="mh377-pill">'+ic(n)+'</span><span>'+l+'</span></button>';
+    nav.innerHTML=b('home','home','Accueil')+b('jour','edit','Saisie')+b('mois','calendar_month','Planning')+b('paie','euro','Paie')+b('analyse','monitoring','Analyse');
     syncNav30();
   }
 
   function syncNav30(){
     const t=window.curTab||'home';
     document.querySelectorAll('#mhV30Nav [data-nav-tab]').forEach(b=>{
-      const on=b.getAttribute('data-nav-tab')===t;
+      const on=b.getAttribute('data-nav-tab')===(t==='prevu'?'mois':t);   /* V37.7.0 : Prévu fait partie de Planning */
       b.setAttribute('aria-current',on?'page':'false');
       b.classList.toggle('active',on);
     });
@@ -248,7 +262,7 @@
 
   function renderActive(){
     const t=window.curTab||'home';
-    if(t==='home')return renderHome();
+    if(t==='home'){renderHome();safe(window.renderBadge,'badge');return}
     if(!dirty.has(t))return;
     dirty.delete(t);
     if(t==='jour')safe(window.renderDay,'day');
@@ -268,12 +282,24 @@
       safe(window.mhV30DossierRefresh,'dossier');
     }
     safe(()=>window.MH30Live?.render?.(),'live');
+    safe(window.renderBadge,'badge');
+    safe(()=>planningBascule(t),'planning-bascule');   /* V37.7.0 : Prévu peut réécrire sa section */
   }
 
   function activate(t){
     t=t||'home'; window.curTab=t;
     SECTIONS.forEach(x=>{$('s-'+x)?.classList.toggle('on',x===t);$('t-'+x)?.classList.toggle('on',x===t)});
+    planningBascule(t);
     window.scrollTo(0,0);
+  }
+  /* V37.7.0 : bascule Réel / Prévu en tête de Planning (mois) et de Prévu ; aucune donnée, simple navigation */
+  function planningBascule(t){
+    ['mois','prevu'].forEach(x=>{const sec=$('s-'+x);if(!sec)return;let g=sec.querySelector(':scope > .mh377-seg');
+      if(!g){g=document.createElement('div');g.className='mh377-seg';g.setAttribute('role','group');g.setAttribute('aria-label','Planning');
+        const ic=n=>window.MHIcone?window.MHIcone(n,{taille:20}):'';
+        g.innerHTML='<button type="button" data-k="seg-reel" onclick="tab(\'mois\')">'+ic('event')+'Réel</button><button type="button" data-k="seg-prevu" onclick="tab(\'prevu\')">'+ic('calendar_month')+'Prévu</button>';
+        sec.insertBefore(g,sec.firstChild)}
+      g.querySelector('[data-k="seg-reel"]').setAttribute('aria-pressed',String(t==='mois'));g.querySelector('[data-k="seg-prevu"]').setAttribute('aria-pressed',String(t==='prevu'))});
   }
   function navigation(t){
     t=t||'home';
@@ -310,11 +336,16 @@
   function liveTick(){
     liveTimer=0;
     if(document.visibilityState!=='visible')return;
+    /* V37.6.0-E : rapprochement des services programmés à chaque passage (horloge murale). Les minuteries JavaScript sont suspendues
+       pendant la veille du téléphone : la minuterie de MHProgrammation ne suffit pas, cette boucle reprend dès que la page est visible. */
+    safe(()=>window.MHProgrammation?.rapprocher?.(),'programmation');
     const active=!!safe(()=>window.MH30Live?.active?.(),'live-active');
-    if(!active)return;
+    if(!active){liveTimer=setTimeout(liveTick,15000);return}/* V37.6.0 : la boucle continue de surveiller, un service démarré ensuite (bouton, saisie, programmation) est pris en compte sans relancer l'application */
     const now=new Date(), minute=now.getMinutes();
+    /* V37.6.0 : le service en cours évolue avec l'horloge, sans save() : le cache du moteur doit être invalidé à chaque nouvelle minute. */
+    if(minute!==lastLiveMinute)safe(()=>window.MH30DataEngine?.invalidate?.('live-minute'),'live-invalidate');
     safe(()=>window.MH30Live?.render?.(),'live-render');
-    try{const r=window.MH30DataEngine?.day(today())||{};const due=!!(Number(r.tte||0)>=360&&Number(r.pz||0)<20);if(due&&!window.__mh30PauseNotified){window.__mh30PauseNotified=true;notifySystem('MesHeures — pause obligatoire','20 min de pause à prévoir : le seuil de 6 h de TTE est atteint.','mh30-pause');}if(!due)window.__mh30PauseNotified=false;}catch(e){}
+    try{const r=window.MH30DataEngine?.day(window.MH30Live?.activeKey?.()||today())||{};const due=!!(Number(r.tte||0)>=360&&Number(r.pz||0)<20);if(due&&!window.__mh30PauseNotified){window.__mh30PauseNotified=true;notifySystem('MesHeures — pause obligatoire','20 min de pause à prévoir : le seuil de 6 h de TTE est atteint.','mh30-pause');}if(!due)window.__mh30PauseNotified=false;}catch(e){}
     if(minute!==lastLiveMinute){ lastLiveMinute=minute; schedule('live-minute'); }
     liveTimer=setTimeout(liveTick,15000);
   }
@@ -335,7 +366,7 @@
   async function syncBackgroundSnapshot(reg){
     try{
       if(!window.DB||!('indexedDB' in window))return;
-      const intel=window.mhV30IntelligenceData?.(); const todayKey=today(); const todayRec=window.MH30DataEngine?.day(todayKey)||{}; const pauseDue=!!(window.MH30Live?.active?.() && Number(todayRec.tte||0)>=360 && Number(todayRec.pz||0)<20); const payload={version:V,updatedAt:new Date().toISOString(),days:DB.days||{},settings:{base:DB.s?.base||0,anchor:mhQuatorzaine.anchor},alerts:{firstRisk:intel?.projection?.firstRisk||null,pauseDue}};
+      const intel=window.mhV30IntelligenceData?.(); const todayKey=window.MH30Live?.activeKey?.()||today(); const todayRec=window.MH30DataEngine?.day(todayKey)||{}; const pauseDue=!!(window.MH30Live?.active?.() && Number(todayRec.tte||0)>=360 && Number(todayRec.pz||0)<20); const payload={version:V,updatedAt:new Date().toISOString(),days:DB.days||{},settings:{base:DB.s?.base||0,anchor:mhQuatorzaine.anchor},alerts:{firstRisk:intel?.projection?.firstRisk||null,pauseDue}};
       const req=indexedDB.open('mesheures-v30',1);
       req.onupgradeneeded=()=>{try{req.result.createObjectStore('state')}catch(e){}};
       req.onsuccess=()=>{try{const db=req.result,tx=db.transaction('state','readwrite');tx.objectStore('state').put(payload,'snapshot');}catch(e){}};
@@ -346,8 +377,8 @@
   function boot(){
     if(booted)return; booted=true;
     document.documentElement.dataset.mhVersion=V;
-    if($('mhVersion'))$('mhVersion').textContent='V37.5.0';
-    document.title='MesHeures V37.5.0';
+    if($('mhVersion'))$('mhVersion').textContent='V37.6.0';
+    document.title='MesHeures V37.6.0';
     patchSave();
     if(window.__mh30PendingRefresh){ const pending=window.__mh30PendingRefresh; delete window.__mh30PendingRefresh; schedule(pending); }
     /* V30 est l’unique propriétaire du runtime. */
@@ -404,7 +435,7 @@
    (3) l'enregistrement passait par <a download>, ignoré par le WebView Android : aucun fichier.
    Désormais : données et mise en page par MHDossier (app-v37-dossier.js, lecture seule, moteur existant),
    enregistrement par le pont natif binaire (mhDownloadBinary). window.DB n'est pas réactivé. */
-const PDF_V='37.5.0';
+const PDF_V='37.6.0';
 async function sha(bytes){const h=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function keypair(){const k='mh30-signing-key';return new Promise((resolve,reject)=>{const r=indexedDB.open('mesheures-v30-keys',1);r.onupgradeneeded=()=>{try{r.result.createObjectStore('keys')}catch(e){}};r.onerror=()=>reject(r.error);r.onsuccess=async()=>{try{const db=r.result,tx=db.transaction('keys','readonly'),st=tx.objectStore('keys'),g=st.get(k);g.onsuccess=async()=>{if(g.result){resolve(g.result);return}const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);const pub=await crypto.subtle.exportKey('jwk',kp.publicKey),priv=await crypto.subtle.exportKey('jwk',kp.privateKey);const w=db.transaction('keys','readwrite');w.objectStore('keys').put({pub,priv},k);resolve({pub,priv})}}catch(e){reject(e)}}})}
 async function sign(hash){const kp=await keypair();const priv=await crypto.subtle.importKey('jwk',kp.priv,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},priv,new TextEncoder().encode(hash));return {algorithm:'ECDSA-P256-SHA256',hashAlgorithm:'SHA-256',hash,signature:btoa(String.fromCharCode(...new Uint8Array(sig))),publicKeyJwk:kp.pub,signedAt:new Date().toISOString(),note:'Signature detachee du PDF; verifier avec la cle publique et l empreinte SHA-256.'}}

@@ -416,7 +416,7 @@ document.addEventListener('touchend',e=>{
   else if(curTab==='mois'){dx<0?goMonth(1):goMonth(-1)}
 });
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js?v=37.5.0-B',{scope:'./'}).then(reg=>{
+  navigator.serviceWorker.register('./sw.js?v=37.6.0-I',{scope:'./'}).then(reg=>{
     try{
       window.mhServiceWorkerReady=!!reg;
       if(typeof reg.update==='function') reg.update().catch(()=>{});
@@ -428,7 +428,7 @@ if('serviceWorker' in navigator){
    V15 — INTELLIGENCE / SÉCURITÉ / MODE PRO
    Couche additive : ne modifie pas les règles de calcul historiques.
 ═══════════════════════════════════════════════ */
-const MH_V='37.5.0';
+const MH_V='37.6.0';
 
 function mhMonthStatsRaw(ym){
   const [y,m]=ym.split('-').map(Number), last=isoOf(new Date(y,m+1,0));
@@ -661,12 +661,14 @@ function mhDecoratePages(){
     if(!sec||sec.querySelector('.mh-page-hero'))return;
     const el=document.createElement('div');
     el.className='mh-page-hero';
-    el.innerHTML=`<div class="mh-page-icon">${v[0]}</div><div><div class="mh-page-kicker">MESHEURES · ${key.toUpperCase()}</div><div class="mh-page-title">${v[1]}</div><div class="mh-page-sub">${v[2]}</div></div>`;
+    /* V37.7.0 : icône Material à la place de l'émoji (repli sur l'émoji si le module d'icônes manque) */
+    const _ic={jour:'edit',mois:'calendar_month',paie:'euro',audit:'verified_user',bul:'payments',romi:'event',reg:'settings'}[key];
+    el.innerHTML=`<div class="mh-page-icon">${window.MHIcone&&_ic?MHIcone(_ic,{taille:26}):v[0]}</div><div><div class="mh-page-kicker">MESHEURES · ${key.toUpperCase()}</div><div class="mh-page-title">${v[1]}</div><div class="mh-page-sub">${v[2]}</div></div>`;
     sec.insertBefore(el,sec.firstChild);
   });
 }
 
-if($('mhVersion'))$('mhVersion').textContent='V37.5.0';
+if($('mhVersion'))$('mhVersion').textContent='V37.6.0';
 mhDecoratePages();
 mhAutoBackup();
 setTimeout(()=>{try{if(typeof mhRefresh==='function')mhRefresh('boot-legacy');else window.__mh30PendingRefresh='boot-legacy'}catch(e){console.error('V15 render',e)}},0);

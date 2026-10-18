@@ -462,6 +462,38 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                 android.util.Log.e("MesHeuresWidget", "updateWidgetData", e);
             }
         }
+
+        /* V37.6.0 (lot 2) — services programmés : le web transmet les échéances, Android règle l'alarme exacte et notifie.
+         * Aucune journée n'est écrite ici : le JavaScript rattrape les échéances à l'ouverture (rapprocher()). */
+        @JavascriptInterface
+        public void programmationSync(String lignes) {
+            try {
+                com.mesheures.app.programmation.ProgrammationNative.synchroniser(LegacyWebViewActivity.this, lignes);
+            } catch (Exception e) {
+                android.util.Log.e("MesHeuresProgrammation", "programmationSync", e);
+            }
+        }
+
+        @JavascriptInterface
+        public String programmationStatut() {
+            try {
+                return com.mesheures.app.programmation.ProgrammationNative.statut(LegacyWebViewActivity.this);
+            } catch (Exception e) {
+                android.util.Log.e("MesHeuresProgrammation", "programmationStatut", e);
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void programmationDemanderNotifications() {
+            runOnUiThread(() -> {
+                try {
+                    com.mesheures.app.programmation.ProgrammationNative.demanderNotifications(LegacyWebViewActivity.this);
+                } catch (Exception e) {
+                    android.util.Log.e("MesHeuresProgrammation", "demanderNotifications", e);
+                }
+            });
+        }
     }
 
     private WebView printWebView;
@@ -657,11 +689,14 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                             | WindowInsetsCompat.Type.displayCutout()
             );
 
+            /* V37.6.0-F : clavier virtuel. En plein écran imposé (Android 15+), adjustResize ne redimensionne plus la page :
+               le clavier recouvrait la fenêtre de saisie. La marge basse suit maintenant le clavier quand il est ouvert. */
+            Insets clavier = insets.getInsets(WindowInsetsCompat.Type.ime());
             view.setPadding(
                     bars.left,
                     bars.top,
                     bars.right,
-                    bars.bottom
+                    margeBasse(bars.bottom, clavier.bottom)
             );
 
             return WindowInsetsCompat.CONSUMED;
@@ -855,6 +890,25 @@ public final class LegacyWebViewActivity extends ComponentActivity {
         activeExport = null;
         launchNextExport();
     }
+
+    /* V37.6.0-E : retour au premier plan (déverrouillage, retour depuis une autre application, notification « Service en cours »).
+     * Les minuteries JavaScript du WebView ne tiennent pas compte de la veille du téléphone et la page ne reçoit pas toujours
+     * « visibilitychange » : on demande explicitement le rapprochement des services programmés. Le calcul se fait toujours à partir
+     * des heures programmées enregistrées (rien n'est compté pendant l'absence par un compteur). Sans effet tant que la page n'est
+     * pas chargée (premier lancement : le module rapproche lui-même à son chargement). */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) {
+            web.evaluateJavascript(PROGRAMMATION_REPRISE, null);
+        }
+    }
+
+    /** Marge basse de la page : barre de navigation, ou clavier virtuel s'il est plus haut (V37.6.0-F). */
+    static int margeBasse(int barres, int clavier) { return Math.max(barres, clavier); }
+
+    static final String PROGRAMMATION_REPRISE =
+            "(function(){try{if(window.MHProgrammation){window.MHProgrammation.rapprocher();window.MHProgrammation.planifier();}}catch(e){}})()";
 
     @Override
     protected void onDestroy() {

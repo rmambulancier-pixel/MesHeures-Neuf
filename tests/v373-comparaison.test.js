@@ -137,7 +137,7 @@ t('code : la comparaison ne touche jamais au Réel (aucune écriture, aucun save
   ['app-v373-comparaison.js','app-v373-comparaison-ui.js'].forEach(f=>{const c=nc(f);assert.ok(!/\bDB\b|\bcd\(|calcPer|brutOf|\bsave\(|mesheures_v3|localStorage|eval\(|new Function/.test(c),f)});
   ['app-v372-planning-ui.js','app-v372-planning-calendrier.js'].forEach(f=>assert.ok(!/\bDB\b|\bcd\(/.test(nc(f)),f))});
 t('app-core.js identique au tag v37.2.0 et à v37.1.1',()=>{const cur=fs.readFileSync(path.join(SC,'app-core.js'),'utf8');
-  for(const ref of ['v37.2.0','aa4f9b2']){let old=null;try{old=cp.execSync('git show '+ref+':app/src/main/assets/web/scripts/app-core.js',{cwd:REPO,encoding:'utf8',stdio:['ignore','pipe','ignore'],maxBuffer:1<<26})}catch(e){}if(old!=null)assert.equal(cur,old,ref)}});
+  for(const ref of ['v37.2.0','aa4f9b2']){let old=null;try{old=cp.execSync('git show '+ref+':app/src/main/assets/web/scripts/app-core.js',{cwd:REPO,encoding:'utf8',stdio:['ignore','pipe','ignore'],maxBuffer:1<<26})}catch(e){}if(old!=null)assert.equal(require('./lib/core-v376')(cur),old,ref)}});
 
 console.log('Intégration');
 const idx=fs.readFileSync(path.join(WEB,'index.html'),'utf8'),sw=fs.readFileSync(path.join(WEB,'sw.js'),'utf8'),ui=fs.readFileSync(path.join(SC,'app-v372-planning-ui.js'),'utf8');

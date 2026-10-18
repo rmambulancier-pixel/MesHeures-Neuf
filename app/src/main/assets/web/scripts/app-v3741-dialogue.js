@@ -35,11 +35,11 @@
 
   /* ---------- styles ---------- */
   function css(){if(doc.getElementById('mhdlgCss'))return;const s=doc.createElement('style');s.id='mhdlgCss';s.textContent=
-    '.mhdlg-fond{position:fixed;left:0;right:0;top:0;height:var(--mhdlg-h,100%);z-index:1000;display:flex;align-items:flex-end;justify-content:center;'+
-      'background:rgba(0,0,0,.55);box-sizing:border-box;padding:12px 0 0}'+
+    /* V37.6.0-F : fenêtre flottante, centrée dans la partie visible (au-dessus du clavier), à toutes les largeurs */
+    '.mhdlg-fond{position:fixed;left:0;right:0;top:0;height:var(--mhdlg-h,100%);z-index:1000;display:flex;align-items:center;justify-content:center;'+
+      'background:rgba(0,0,0,.55);box-sizing:border-box;padding:16px}'+
     '.mhdlg{box-sizing:border-box;width:100%;max-width:560px;max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card);color:var(--txt);'+
-      'border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;padding:18px 16px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px rgba(0,0,0,.35);outline:none}'+
-    '@media(min-width:600px){.mhdlg-fond{align-items:center;padding:16px}.mhdlg{border-radius:18px;border-bottom:1px solid var(--line)}}'+
+      'border:1px solid var(--line);border-radius:18px;padding:18px 16px 14px;box-shadow:0 10px 36px rgba(0,0,0,.45);outline:none}'+
     '.mhdlg h3{margin:0 0 8px;font-size:17px;line-height:1.3}'+
     '.mhdlg .mhdlg-msg{margin:0 0 12px;white-space:pre-line;overflow-wrap:anywhere;font-size:14.5px;line-height:1.45}'+
     '.mhdlg .mhdlg-details{display:block;margin:0 0 12px;padding:8px 10px;font:12px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;white-space:pre-wrap;'+
@@ -129,7 +129,7 @@
       doc.addEventListener('keydown',clavier,true);
       doc.body.appendChild(fond);stopClavier=suivreClavier(fond);
       ouverte={annuler};pont('dialogueEtat',true);
-      const premier=o.danger?bAnnuler:(champs[0]&&champs[0].i)||bOk;
+      const premier=o.danger?bAnnuler:(o.focusChamp===false?bOk:(champs[0]&&champs[0].i)||bOk);
       try{premier.focus({preventScroll:true});if(champs[0]&&premier===champs[0].i&&champs[0].i.select&&champs[0].i.value)champs[0].i.select()}catch(e){}
     });
   }

@@ -26,6 +26,9 @@ const srv=http.createServer((q,r)=>{const p=decodeURIComponent(q.url.split('?')[
   fs.readFile(path.join(ROOT,p),(e,b)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':types[path.extname(p)]||'application/octet-stream'});r.end(b)})});
 srv.listen(0,async()=>{
   const b=await chromium.launch(),ctx=await b.newContext({serviceWorkers:'block'}),pg=await ctx.newPage();
+  /* V37.6.0-D : date fixe (Smart Control analyse les 28 jours précédant « aujourd'hui » ; les journées de référence s'arrêtent le
+     20/09/2026 : à partir du 16/10/2026 le test échouait selon le jour de lancement). Date figée, minuteries actives. */
+  await pg.clock.setFixedTime(new Date(process.env.MH_DATE_TEST||'2026-10-01T10:00:00'));
   const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
   await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('seed')){localStorage.setItem('mesheures_v3',JSON.stringify(d));sessionStorage.setItem('seed','1')}}catch(e){}},DBSEED);
   await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(2500);

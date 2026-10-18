@@ -233,7 +233,7 @@
       <div class="al ${ok?'k':'w'}"><b>${ok?'Contrôle terminé':'Écarts à vérifier'}</b><br><small>Période ROMI1 utilisée : ${esc(b.r.start)} → ${esc(b.r.end)} · ${b.local.span} jours. La quatorzaine Paie sélectionnée n'intervient pas.</small></div>
       <div class="kpis"><div class="kpi"><b>${hh(b.romi.tteH)}</b><span>TTE ROMI1</span></div><div class="kpi"><b>${hh(b.romi.hsH)}</b><span>HS ROMI1</span></div><div class="kpi"><b>${b.romi.presence??'—'}</b><span>Jours ROMI1</span></div><div class="kpi"><b>${hh(b.romi.rcCumH)}</b><span>RC cumulé ROMI1</span></div></div>
       <div style="overflow:auto;margin-top:10px"><table><thead><tr><th>Indicateur</th><th class="n">MesHeures</th><th class="n">ROMI1</th><th class="n">Écart</th></tr></thead><tbody>
-      ${row(b.checks[0],x=>hh(x/1))}${row(b.checks[1],x=>hh(x/1))}${row(b.checks[2],x=>String(x))}
+      ${row(b.checks[0],x=>hh(x/60))}${row(b.checks[1],x=>hh(x/60))}${row(b.checks[2],x=>String(x))}
       </tbody></table></div>
       <div style="margin-top:10px"><div class="al i">ROMI1 : TTE <b>${hh(b.romi.tteH)}</b> · HS <b>${hh(b.romi.hsH)}</b> · RC acquis employeur <b>${hh(b.romi.rcAcqH)}</b> · RC cumulé employeur <b>${hh(b.romi.rcCumH)}</b>.</div></div>
       <details style="margin-top:10px"><summary><b>HS ROMI1 — détail employeur</b></summary><p class="mut">125 % : ${hh(b.romi.hs125EligH)} éligibles · ${hh(b.romi.hs125PayH)} payées. 150 % : ${hh(b.romi.hs150EligH)} éligibles · ${hh(b.romi.hs150PayH)} payées.</p></details>

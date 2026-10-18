@@ -15,8 +15,10 @@ let base=null;try{git('cat-file -e '+BASE+'^{commit}');base=BASE}catch(e){}
 console.log('Périmètre');
 t('app-core.js, modules Planning (app-v372-*) et Comparaison (app-v373-*) identiques à V37.4.0',()=>{
   if(!base){console.log('      (commit '+BASE+' absent : contrôle par le tag v37.3.0 fait dans v374-dossier-planning.test.js)');return}
-  const f=['app-core.js'].concat(fs.readdirSync(SC).filter(x=>/^app-v37[23]-/.test(x))).map(x=>'app/src/main/assets/web/scripts/'+x);
-  assert.equal(git('diff --name-only '+base+' -- '+f.join(' ')),'')});
+  const f=[].concat(fs.readdirSync(SC).filter(x=>/^app-v37[23]-/.test(x))).map(x=>'app/src/main/assets/web/scripts/'+x);
+  assert.equal(git('diff --name-only '+base+' -- '+f.join(' ')),'');
+  /* V37.6.0 : app-core.js ne diffère que par le correctif D1, annulé ici */
+  assert.equal(require('./lib/core-v376')(fs.readFileSync(path.join(SC,'app-core.js'),'utf8')).trim(),git('show '+base+':app/src/main/assets/web/scripts/app-core.js'))});
 t('version des sauvegardes : convention formatVersion du lot V37.5.0 (remplace BACKUP_VERSION figé à 37.3.0)',()=>{const b=read('app/src/main/assets/web/scripts/app-backup.js');assert.ok(/BACKUP_FORMAT_VERSION=3;/.test(b)&&!/BACKUP_VERSION=/.test(b))});
 t('module chargé avant les écrans (juste après app-core.js) et mis en cache par le service worker',()=>{
   const h=read('app/src/main/assets/web/index.html'),i=h.indexOf('app-v3741-dialogue.js'),c=h.indexOf('app-core.js'),u=h.indexOf('app-ui.js');

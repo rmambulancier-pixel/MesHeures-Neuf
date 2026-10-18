@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const V = '37.5.0';
+  const V = '37.6.0';
   const WORK = ['T', 'NUIT'];
   const WINDOW_DAYS = 28;
   const NB = '\u00a0';
@@ -133,6 +133,9 @@
 
   /* Date future : journée réelle si elle existe (elle prime), sinon service prévu ; null = rien à compter. */
   function futureDay(k, days, idx) {
+    /* V37.6.0 : service programmé (pas encore appliqué) : compté une seule fois, avant Prévu ; durée effective inconnue.
+       V37.6.0-E : vérifié AVANT la journée réelle, car une journée « Travail » sans aucune heure peut porter une programmation. */
+    if (safe(() => window.MHProgrammation?.service?.(k), null)) return { src: 'programme', tte: 0 };
     if (hasRealEntry(days[k])) return isWork(days[k]) ? { src: 'reel', tte: num(engineDay(k).tte) } : null;
     const p = prevuService(idx, k);
     if (!p) return null;
@@ -261,6 +264,15 @@
 
   function collectNextService(now, days, idx) {
     const k = Object.keys(days).filter(x => x > now && isWork(days[x])).sort()[0] || null;
+    /* V37.6.0 : service programmé non encore appliqué (aujourd'hui compris s'il est encore à venir) */
+    const pk = Object.keys(days).filter(x => x >= now && (!k || x < k) && safe(() => window.MHProgrammation?.service?.(x), null)).sort()[0];
+    if (pk) {
+      const pr = window.MHProgrammation.service(pk);
+      let pv = null;
+      if (idx) [...idx.keys()].filter(x => x > now && x < pk && !hasRealEntry(days[x])).sort()
+        .some(x => { const p = prevuService(idx, x); if (p && !p.conflit) pv = p; return !!pv; });
+      if (!pv) return { k: pk, programme: pr };
+    }
     let prevu = null;
     if (idx) {
       [...idx.keys()].filter(x => x > now && !hasRealEntry(days[x]) && (!k || x < k)).sort()
@@ -287,8 +299,9 @@
     const now = today();
     const days = data.days;
     const live = !!window.MH30Live?.active?.();
-    const d = days[now] || null;
-    const r = engineDay(now);
+    const lk = live ? (window.MH30Live?.activeKey?.() || now) : now;   /* V37.6.0 : service de nuit ouvert la veille, encore en cours après minuit */
+    const d = days[lk] || null;
+    const r = engineDay(lk);
     const idx = prevuIndex();
 
     return {
@@ -432,7 +445,11 @@
   function buildNextAction(c) {
     const { d, r, live, now, dossier, next } = c;
 
-    const service = next && (next.prevu ? {
+    const service = next && (next.programme ? {
+      tone: 'info', icon: '⏱️', title: 'Prochain service (programmé)',
+      text: shortDate(next.k) + ' · ' + next.programme.deb + (next.programme.fin ? ' → ' + next.programme.fin : ' · fin non programmée'),
+      go: goDay(next.k)
+    } : next.prevu ? {
       tone: 'info', icon: '📅', title: 'Prochain service (prévu)',
       text: shortDate(next.k) + ' · ' + next.prevu.libelle +
         (next.prevu.horaires ? ' · ' + next.prevu.horaires.debut + ' → ' + next.prevu.horaires.fin : ''),
@@ -624,14 +641,25 @@
   function build() {
     const c = collect();
     return '<div class="mh31-home">' +
+      /* V37.7.0 : l'essentiel d'abord (aujourd'hui, ce qui est à traiter, la suite), le détail ensuite. Mêmes blocs, mêmes données. */
       block('Aujourd’hui', () => heroBlock(c)) +
-      block('Pilotage', () => pilotBlock(c)) +
-      block('Compteur heures', () => (window.MHCompteur ? window.MHCompteur.html() : '')) +   /* V37.0-E : lecture seule */
-      block('Intelligence', () => intelBlock(c)) +
       block('Smart Control', () => dossierBlock(c)) +
       block('Prochaine action', () => nextBlock(c)) +
+      block('Pilotage', () => pilotBlock(c)) +
+      block('Intelligence', () => intelBlock(c)) +
+      block('Compteur heures', () => (window.MHCompteur ? window.MHCompteur.html() : '')) +   /* V37.0-E : lecture seule */
       footerBlock() +
     '</div>';
+  }
+
+  /* V37.7.0 : les pictogrammes des lignes (émojis) deviennent des icônes Material Symbols ; le texte ne change pas. */
+  const ICONES = { '⏱️': 'schedule', '⏱': 'schedule', '◌': 'info', '☕': 'coffee', '⚠️': 'warning', '✎': 'edit', '✓': 'check', '＋': 'add',
+    '🎯': 'monitoring', '📅': 'event', '🔁': 'monitoring', '🔎': 'visibility', '🔴': 'error', '🟠': 'warning', '🛡️': 'verified_user' };
+  function iconesMaterial(html) {
+    if (typeof window.MHIcone !== 'function') return html;
+    return html.replace(/<i( class="[^"]*")?>([^<]{1,3})<\/i>/g, (m, cls, e) => {
+      const n = ICONES[e.trim()]; return n ? '<i' + (cls || '') + '>' + window.MHIcone(n, { taille: 22 }) + '</i>' : m;
+    });
   }
 
   let lastHtml = '';
@@ -650,6 +678,7 @@
         '<button class="mh31-link" onclick="location.reload()">Recharger <em>↻</em></button></div></div>';
     }
 
+    html = iconesMaterial(html);
     const mounted = host.firstElementChild?.classList.contains('mh31-home');
     if (html !== lastHtml || !mounted) {
       host.innerHTML = html;

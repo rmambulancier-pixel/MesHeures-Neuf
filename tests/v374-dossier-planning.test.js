@@ -147,10 +147,13 @@ console.log('E — Non-régression');
    V37.5.0 : BACKUP_VERSION figé remplacé par la convention formatVersion (docs/V37.5-SAUVEGARDES.md). */
 t('fichiers hors périmètre identiques au tag v37.3.0 : app-core.js, modules Planning, Comparaison V37.3 ; convention de version des sauvegardes V37.5.0',()=>{
   const b=fs.readFileSync(path.join(SC,'app-backup.js'),'utf8');assert.ok(/BACKUP_FORMAT_VERSION=3;/.test(b)&&!/BACKUP_VERSION=/.test(b),'convention de version des sauvegardes');
-  const fichiers=['app-core.js'].concat(fs.readdirSync(SC).filter(f=>/^app-v37[23]-/.test(f))).map(f=>'app/src/main/assets/web/scripts/'+f);
+  const fichiers=[].concat(fs.readdirSync(SC).filter(f=>/^app-v37[23]-/.test(f))).map(f=>'app/src/main/assets/web/scripts/'+f);
   let base;try{base=cp.execSync('git rev-parse --verify -q v37.3.0^{commit} || git ls-remote origin "refs/tags/v37.3.0^{}" | cut -f1',{cwd:REPO,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim().split('\n')[0]}catch(e){base=''}
   if(!base)base='bad6ce635c0f521c07da0038c2eea9c760c238b4';
-  const diff=cp.execSync('git diff --name-only '+base+' -- '+fichiers.join(' '),{cwd:REPO,encoding:'utf8'}).trim();assert.equal(diff,'')});
+  const diff=cp.execSync('git diff --name-only '+base+' -- '+fichiers.join(' '),{cwd:REPO,encoding:'utf8'}).trim();assert.equal(diff,'');
+  /* V37.6.0 : app-core.js ne diffère du tag que par le correctif D1 (minute de début d'un service en cours), annulé ici */
+  const coreRef=cp.execSync('git show '+base+':app/src/main/assets/web/scripts/app-core.js',{cwd:REPO,encoding:'utf8',maxBuffer:1<<26});
+  assert.equal(require('./lib/core-v376')(fs.readFileSync(path.join(SC,'app-core.js'),'utf8')),coreRef)});
 
 for(const [n,f] of tests){try{await f();console.log('  ok  '+n)}catch(e){fails++;console.log('FAIL  '+n+'\n      '+(e&&e.message))}}
 console.log(fails?`\n${fails} échec(s)`:'\nTous les tests V37.4.0 (Dossier : plannings prévisionnels) passent ('+tests.length+').');process.exit(fails?1:0);

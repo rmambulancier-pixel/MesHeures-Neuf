@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
  <uses-permission android:name="android.permission.INTERNET" />
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+ <!-- V37.6.0 lot 2 : services programmés. USE_EXACT_ALARM : accordée à l'installation (aucune boîte de dialogue), non retirable par l'utilisateur, requise pour une alarme
+      exacte en veille profonde sans SCHEDULE_EXACT_ALARM. Application installée hors Google Play : la politique de la boutique ne s'applique pas. -->
+ <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+ <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
  <application android:theme="@style/Theme.MesHeures" android:enableOnBackInvokedCallback="true" android:hardwareAccelerated="true" android:name=".MesHeuresApplication" android:label="MesHeures" android:icon="@drawable/icon_512" android:allowBackup="true" android:supportsRtl="true" android:usesCleartextTraffic="false">
   <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
@@ -15,6 +19,15 @@
     <action android:name="com.mesheures.app.widget.REFRESH"/>
    </intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/mh_widget_info"/>
+  </receiver>
+  <receiver android:name=".programmation.ProgrammationReceiver" android:exported="false"/>
+  <receiver android:name=".programmation.ProgrammationSystemReceiver" android:exported="true">
+   <intent-filter>
+    <action android:name="android.intent.action.BOOT_COMPLETED"/>
+    <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+    <action android:name="android.intent.action.TIME_SET"/>
+    <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+   </intent-filter>
   </receiver>
      <activity
         android:name=".LegacyWebViewActivity"

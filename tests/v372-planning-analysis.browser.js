@@ -60,7 +60,9 @@ async function open(b,W,theme){
   await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(2200);
   return {ctx,pg,errs};
 }
-const tabPrevu=async pg=>{await pg.locator('#mhV30Nav [data-nav-tab="prevu"]').click();await pg.waitForTimeout(250)};
+/* V37.7 : Prévu est dans Planning (bascule Réel / Prévu). Le bouton « Prévu » de la bascule est actionné sans afficher d'abord le calendrier réel :
+   l'affichage du mois crée en mémoire des journées vides (comportement existant), ce qui fausserait la comparaison « journées inchangées ». */
+const tabPrevu=async pg=>{await pg.evaluate(()=>document.querySelector('#s-mois [data-k="seg-prevu"]').click());await pg.waitForTimeout(250)};
 const txt=pg=>pg.evaluate(()=>document.getElementById('s-prevu').innerText);
 const moteur=pg=>pg.evaluate(()=>JSON.stringify({cd:Object.keys(DB.days).sort().map(k=>{const r=cd(k);return [k,r.tte,r.amp,r.pz,r.nuit,r.idaj,r.ir,r.iru]}),
   per:calcPer('2026-08-24',2).G,brut:brutOf(calcPer('2026-08-24',2).G),sc:MHControl.analyze({end:'2026-10-08'}).counts,days:JSON.parse(localStorage.getItem('mesheures_v3')).days}));

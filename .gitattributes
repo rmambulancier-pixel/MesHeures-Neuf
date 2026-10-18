@@ -1,0 +1,6 @@
+# V37.6.0-D : fichiers à conserver octet pour octet (bibliothèque pdf.js officielle, PDF de test).
+# Traités comme binaires : jamais de conversion de fin de ligne ni de contrôle d’espaces, empreintes SHA-256 préservées.
+app/src/main/assets/web/vendor/pdfjs/** binary
+tests/fixtures/**/*.pdf binary
+# V37.7 : police et licences officielles (Google Sans Flex, Material Symbols) gardées octet pour octet
+app/src/main/assets/web/fonts/** binary
