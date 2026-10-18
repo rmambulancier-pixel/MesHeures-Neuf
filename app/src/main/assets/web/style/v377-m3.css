@@ -430,3 +430,5 @@ th{font-weight:600;text-transform:none;letter-spacing:0}
 /* V37.7-J : « Tout vu » de l'Audit dans la ligne du titre « Anomalies critiques » (aucune hauteur ajoutée à l'écran dense) */
 :root:not(#_) body #s-audit .card:has(#aAl){position:relative}
 :root:not(#_) body #s-audit #aAl>button.mh376-tout{position:absolute;top:8px;right:10px;margin:0;min-height:38px;padding:4px 12px!important;font-size:12px}
+/* V37.7-L : constat dont l'anomalie est « vue, rien à traiter » : mention discrète, constat conservé */
+:root:not(#_) body .mh-v30-proof .mh377-vu-note{display:block;margin-top:4px;color:var(--m-t);font-weight:500}

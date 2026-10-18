@@ -132,6 +132,13 @@ t('V37.7-K : « Vues, rien à traiter » affiche le total réel (74) même si 50
   const h2=L.V.section(lignes.slice(0,17),50);assert.match(h2,/\(17\)/);assert.equal((h2.match(/mh376-vue"/g)||[]).length,17);assert.ok(!/mh376-reste/.test(h2));
   assert.match(L.V.section(lignes),/\(74\)/);assert.equal((L.V.section(lignes).match(/mh376-vue"/g)||[]).length,74,'sans limite : tout est listé (Smart Control, Paie)');
   const ui=fs.readFileSync(path.join(WEB,'app-ui.js'),'utf8');assert.ok(!/_VU\.section\(_al\.vues\.slice\(/.test(ui),'l’Audit ne doit plus tronquer avant de compter')});
+t('V37.7-L : constats du Dossier, mention « vu » à l’écran seulement ; export PDF et estimation inchangés',()=>{
+  const ev=fs.readFileSync(path.join(WEB,'app-evidence.js'),'utf8');
+  const pdf=ev.slice(ev.indexOf('function constatsPdfBytes'),ev.indexOf('function',ev.indexOf('function constatsPdfBytes')+10));
+  assert.ok(pdf.length>100,'fonction PDF trouvée');assert.ok(!/vuDe|MHVu|rien à traiter/.test(pdf),'le PDF ne doit pas porter la mention');
+  const rend=ev.slice(ev.indexOf('function renderEvidence'),ev.indexOf('function constatsPdfBytes'));
+  assert.ok(/vuDe\(x\)/.test(rend)&&/mh377-vu-note/.test(rend),'mention à l’écran');
+  const cache=ev.slice(ev.indexOf('function buildCache'),ev.indexOf('function journalHtml'));assert.ok(!/vuDe|MHVu/.test(cache),'total chiffré calculé sans les vues')});
 t('Tout vu : lot vide ou identifiants invalides, rien enregistré',()=>{const L=load(semaine());assert.equal(L.V.ignorerTout([]),0);assert.equal(L.V.ignorerTout([{id:'x'},{}]),0);
   assert.equal(L.saves.length,0);assert.equal(L.X.DB.vus,undefined)});
 t('bouton « Tout vu » proposé seulement à partir de 2 anomalies',()=>{const {V}=load({});assert.equal(V.boutonTout('a',[{id:'PAUSE|2026-10-13'}]),'');

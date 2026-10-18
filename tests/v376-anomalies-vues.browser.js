@@ -152,6 +152,17 @@ async function voir(pg,groupe,id,motif){
     await pg.evaluate(()=>{DB.vus={};DB.periods=[{start:'2026-08-24',nb:2},{start:'2026-10-05',nb:1}];save();mhRefresh('test');tab('audit')});await pg.waitForTimeout(700);
     const kpi=()=>pg.evaluate(()=>{const h=document.querySelector('#aKpi .audit-health'),s=document.querySelector('#aKpi .audit-strip');
       return {score:h&&h.dataset.score,etat:h?(h.querySelector('strong')||{}).textContent:'',detail:h?(h.querySelector('small')||{}).textContent:'',strip:s?s.textContent:''}});
+    /* V37.7-L : constats du Dossier issus des mêmes anomalies, plus un constat étranger (hors périodes, jamais vu) */
+    const nC=await pg.evaluate(()=>{const al=[...window.mhLegalAudit('2026-08-24',2),...window.mhLegalAudit('2026-10-05',1)];
+      DB.constats=al.map((a,i)=>({id:'C18-t'+i,date_constat:'2026-10-18T10:00:00Z',jour_concerne:a.k,regle_violie:a.m,message:a.m,article_source:'test',calcul_montant_du:i%2?7.38:0,niveau:'critique'}));
+      DB.constats.push({id:'C18-autre',date_constat:'2026-10-18T10:00:00Z',jour_concerne:'2025-03-03',regle_violie:'TTE > 10 h : dépassement quotidien encadré à justifier.',message:'',article_source:'test',calcul_montant_du:7.38,niveau:'critique'});
+      save();mhRefresh('test');tab('audit');return DB.constats.length});await pg.waitForTimeout(500);
+    const preuves=()=>pg.evaluate(()=>{const d=[...document.querySelectorAll('#mhV30Evidence details')].find(x=>/Constats persistants/.test(x.querySelector('summary').textContent));
+      return d?{titre:d.querySelector('summary').textContent,n:d.querySelectorAll('.mh-v30-proof').length,vus:d.querySelectorAll('.mh-v30-proof[data-vu]').length,
+        autreVu:!!d.querySelector('.mh-v30-proof[data-vu] b')&&[...d.querySelectorAll('.mh-v30-proof[data-vu] b')].some(b=>b.textContent==='C18-autre'),
+        note:(d.querySelector('.mh377-vu-note')||{}).textContent||'',total:(document.querySelector('#mhV30Evidence .mh-v30-kpis')||{}).textContent||''}:null});
+    const pAvant=await preuves();
+    ok(pAvant&&pAvant.n>=nC&&pAvant.vus===0&&!/dont/.test(pAvant.titre),'Dossier avant : '+(pAvant&&pAvant.n)+' constats (dont '+nC+' du test), aucune mention « vu »');
     const kAvant=await kpi();
     const ba=pg.locator('#aAl [data-tout="audit"]');const nA=await pg.evaluate(()=>document.querySelectorAll('#aAl > .al').length);
     ok(await ba.count()===1&&nA>=2,'Audit : bouton « Tout vu » présent ('+(await ba.count()?await ba.innerText():'absent')+', '+nA+' lignes)');
@@ -164,6 +175,10 @@ async function voir(pg,groupe,id,motif){
       ok(/[1-9]\d* critique/.test(kAvant.strip)&&/🔴/.test(kAvant.etat),'Vue globale avant : critiques affichées ('+kAvant.etat.trim()+' · '+kAvant.strip.trim()+')');
       ok(/\b0 critique\(s\)/.test(kApres.strip)&&/\b0 attention\(s\)/.test(kApres.strip)&&/Points vus, rien à traiter/.test(kApres.etat)&&kApres.score===kAvant.score,
         'Vue globale après : '+kApres.etat.trim()+' · '+kApres.strip.trim()+' · score '+kApres.score+' % (avant '+kAvant.score+' %)');
+      const pApres=await preuves();
+      ok(pApres&&pApres.n===pAvant.n&&pApres.vus>=nC-1&&pApres.vus<pApres.n&&!pApres.autreVu&&/dont \d+ vus?, rien à traiter/.test(pApres.titre)&&pApres.total===pAvant.total,
+        'Dossier après : '+pApres.n+' constats conservés, '+pApres.vus+' marqués « vu », constat étranger sans mention, total inchangé ('+pApres.titre.trim()+')');
+      ok(/vue le \d{2}\/\d{2}(\/\d{4})?, sans action/.test(pApres.note)&&/conservés/.test(pApres.note),'mention : '+pApres.note.trim());
       ok(new RegExp('dont '+nV+' vu\\(s\\), rien à traiter').test(kApres.detail),'Vue globale : « dont '+nV+' vu(s) » ('+kApres.detail.trim()+')')}
     /* le bouton tient dans la ligne du titre sans le chevaucher, à 360 px */
     await pg.setViewportSize({width:360,height:800});await pg.evaluate(()=>{DB.vus={};save();mhRefresh('test');tab('audit')});await pg.waitForTimeout(600);
