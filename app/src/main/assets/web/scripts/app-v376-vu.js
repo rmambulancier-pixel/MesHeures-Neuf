@@ -125,9 +125,12 @@
   /* « Tout vu » : lot mémorisé à l'affichage du bouton (nom → anomalies affichées), confirmé avec un motif facultatif commun */
   const LOTS=new Map();
   async function demanderTout(nom){
-    const items=LOTS.get(nom)||[];if(!items.length)return false;
-    const message=items.length+' anomalie'+(items.length>1?'s':'')+' « à vérifier » ne seront plus comptées dans les alertes. Les critiques ne sont pas concernées. '+
-      'Elles restent dans le Dossier, avec cette mention, et chacune reviendra si sa journée est modifiée. Le score du Smart Control ne change pas.';
+    const lot=LOTS.get(nom)||{items:[]},items=lot.items||[];if(!items.length)return false;
+    const n=items.length,pl=n>1?'s':'';
+    /* V37.7-J : l'Audit (liste « Anomalies critiques ») peut tout marquer d'un coup, critiques comprises ; ailleurs, seulement les points à vérifier */
+    const quoi=lot.critiques?n+' anomalie'+pl+' de l’Audit, critiques comprises, ne seront plus comptées dans les alertes. ':
+      n+' anomalie'+pl+' « à vérifier » ne seront plus comptées dans les alertes. Les critiques ne sont pas concernées. ';
+    const message=quoi+'Elles restent dans le Dossier, avec cette mention, et chacune reviendra si sa journée est modifiée. Le score du Smart Control ne change pas.';
     let motif='';
     try{
       if(root.MHDialogue&&typeof root.MHDialogue.saisir==='function'){
@@ -152,8 +155,9 @@
         '.mh376-vus{margin-top:6px}.mh376-vus summary{cursor:pointer;font-size:12px;opacity:.85;padding:8px 0}.mh376-vue button{margin-top:4px;width:auto}';
       d.head.appendChild(s)}catch(e){}
   }
-  function boutonTout(nom,items,libelle){
-    items=(items||[]).filter(x=>x&&x.id);if(items.length<2)return '';LOTS.set(nom,items);styler();
+  /* options : {critiques:true} quand le lot peut contenir des critiques (Audit) */
+  function boutonTout(nom,items,libelle,options){
+    items=(items||[]).filter(x=>x&&x.id);if(items.length<2)return '';LOTS.set(nom,{items,critiques:!!(options&&options.critiques)});styler();
     return '<button class="mh31-mini mh376-tout" data-tout="'+esc(nom)+'" onclick="'+appel('demanderTout',nom)+'">'+esc(libelle||('✓ Tout vu ('+items.length+')'))+'</button>'}
   function boutonRetablir(id){return '<button class="mh31-mini mh376-retablir" data-retablir="'+esc(id)+'" onclick="'+appel('retablir',id)+'">↺ Rétablir</button>'}
   /* Partie repliée des anomalies vues : lignes = [{id, libelle, texte}] */

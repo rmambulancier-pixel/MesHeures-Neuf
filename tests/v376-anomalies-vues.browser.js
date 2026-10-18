@@ -148,6 +148,21 @@ async function voir(pg,groupe,id,motif){
       const rest=await pg.evaluate(()=>[...document.querySelectorAll('#pAl > .al')].map(x=>x.className));
       ok(rest.every(c=>!/\bw\b/.test(c)),'Paie : plus aucune alerte orange active, les rouges restent ('+rest.length+')')}
 
+    console.log('10. Audit : « Tout vu » sur toute la liste (V37.7-J)');
+    await pg.evaluate(()=>{DB.vus={};DB.periods=[{start:'2026-08-24',nb:2},{start:'2026-10-05',nb:1}];save();mhRefresh('test');tab('audit')});await pg.waitForTimeout(700);
+    const ba=pg.locator('#aAl [data-tout="audit"]');const nA=await pg.evaluate(()=>document.querySelectorAll('#aAl > .al').length);
+    ok(await ba.count()===1&&nA>=2,'Audit : bouton « Tout vu » présent ('+(await ba.count()?await ba.innerText():'absent')+', '+nA+' lignes)');
+    if(await ba.count()){await ba.click();await pg.locator('[data-k="mh-dialogue"]').waitFor();
+      const tx=await pg.locator('[data-k="mh-dialogue"]').innerText();await pg.locator('[data-k="mh-dialogue-ok"]').click();await pg.waitForTimeout(600);
+      const reste=await pg.evaluate(()=>({actives:document.querySelectorAll('#aAl > .al.mh376-ligne').length,vues:(document.querySelector('#aAl [data-k="vues"] summary')||{}).textContent||''}));
+      ok(/Audit/.test(tx)&&reste.actives===0&&/Vues, rien à traiter \(\d+\)/.test(reste.vues),'Audit : une confirmation, plus aucune ligne active, tout dans « Vues » ('+reste.vues+')')}
+    /* le bouton tient dans la ligne du titre sans le chevaucher, à 360 px */
+    await pg.setViewportSize({width:360,height:800});await pg.evaluate(()=>{DB.vus={};save();mhRefresh('test');tab('audit')});await pg.waitForTimeout(600);
+    const chev=await pg.evaluate(()=>{const b=document.querySelector('#aAl [data-tout="audit"]'),h=b&&b.closest('.card').querySelector('h2');if(!b||!h)return null;
+      const r=document.createRange();r.selectNodeContents(h);const t=r.getBoundingClientRect(),q=b.getBoundingClientRect();return {titreFin:Math.round(t.right),bouton:Math.round(q.left),droite:Math.round(q.right),W:innerWidth}});
+    ok(chev&&chev.bouton>chev.titreFin&&chev.droite<=chev.W,'360 px : « Tout vu » à droite du titre, sans chevauchement '+JSON.stringify(chev));
+    await pg.setViewportSize({width:412,height:915});
+
     ok(pg.errs.length===0,'aucune erreur JavaScript '+pg.errs.join(' | '));
     await ctx.close();
   }catch(e){fails++;console.log('FAIL  exception : '+(e&&e.stack||e))}

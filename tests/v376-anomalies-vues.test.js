@@ -155,5 +155,12 @@ t('fenêtre de confirmation : le champ motif ne prend pas le focus (le clavier n
   try{assert.ok(vide,'Annuler');assert.equal(r,true);assert.equal(Object.keys(L2.X.DB.vus).length,w.length);assert.equal(L2.saves.length,1);assert.match(L2.vuOpts.message,/Les critiques ne sont pas concernées/);
     assert.equal(L2.vuOpts.focusChamp,false);console.log('  ok  « Tout vu » : Annuler ne fait rien, Valider marque tout le lot en un enregistrement')}
   catch(e){fails++;console.log('FAIL  « Tout vu » confirmation\n      '+e.message)}
+  /* V37.7-J : lot de l'Audit, critiques comprises */
+  const L3=load(semaine());const tous=L3.C.analyze({end:END}).alerts;L3.V.boutonTout('audit',tous.map(a=>({id:a.id})),'',{critiques:true});
+  L3.win.MHDialogue={saisir:async o=>{L3.opts=o;return ''}};await L3.V.demanderTout('audit');
+  try{assert.match(L3.opts.message,/de l’Audit, critiques comprises/);assert.ok(!/Les critiques ne sont pas concernées/.test(L3.opts.message));
+    assert.equal(Object.keys(L3.X.DB.vus).length,tous.length);assert.equal(L3.C.analyze({end:END}).counts.bad,0);assert.equal(L3.saves.length,1);
+    console.log('  ok  Audit : « Tout vu » critiques comprises, message adapté, un seul enregistrement')}
+  catch(e){fails++;console.log('FAIL  Audit « Tout vu »\n      '+e.message)}
   console.log(fails?`\n${fails} échec(s)`:'\nTests V37.6.0-F (anomalies vues) : OK');process.exit(fails?1:0);
 })();

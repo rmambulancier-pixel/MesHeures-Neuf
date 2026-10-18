@@ -639,7 +639,9 @@ ${rcSol>S.rcAlerte?`<div class="al b" style="margin-top:6px">🚨 Solde RC théo
   /* V37.6.0-F : anomalies vues (MHVu) hors liste et hors compte, consultables dans « Vues, rien à traiter » */
   const _VU=window.MHVu,_al=_VU?_VU.partager(uniqueAlerts):{actives:uniqueAlerts,vues:[]},actives=_al.actives;
   const crit=actives.filter(a=>a.lvl==='b'),shown=(crit.length?crit:actives);
-  $('aAl').innerHTML=(actives.length
+  /* V37.7-J : « Tout vu » pour toutes les anomalies actives de l'Audit (critiques affichées d'abord, puis les autres), une seule confirmation */
+  const _ids=[...new Set(actives.map(a=>_VU?_VU.idAlerte(a):''))].filter(Boolean);
+  $('aAl').innerHTML=(_VU&&_ids.length>=2?_VU.boutonTout('audit',_ids.map(id=>({id})),'✓ Tout vu ('+_ids.length+')',{critiques:crit.length>0}):'')+(actives.length
     ?shown.slice(0,50).map(a=>_VU?_VU.ligne(a.lvl,`<b>${shortY(a.k)}</b> — ${esc(a.m)}`,_VU.idAlerte(a)):`<div class="al ${a.lvl}"><b>${shortY(a.k)}</b> — ${esc(a.m)}</div>`).join('')
     +(actives.length>50?`<div class="mut">… et ${actives.length-50} autres anomalies</div>`:'')
     :'<div class="al k">✅ '+(_al.vues.length?'Aucune anomalie à traiter sur les périodes enregistrées':'Aucune anomalie sur les périodes enregistrées')+'</div>')

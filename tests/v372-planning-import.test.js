@@ -157,7 +157,7 @@ t('moteur : app-core.js identique au tag v37.1.1 ; modules Planning sans accès 
 console.log('Intégration (fichiers)');
 const idx=fs.readFileSync(path.join(WEB,'index.html'),'utf8'),sw=fs.readFileSync(path.join(WEB,'sw.js'),'utf8'),v30=fs.readFileSync(path.join(SC,'app-v30.js'),'utf8');
 const man=fs.readFileSync(path.join(REPO,'app/src/main/AndroidManifest.xml'),'utf8'),paths=fs.readFileSync(path.join(REPO,'app/src/main/res/xml/file_paths.xml'),'utf8');
-/* V37.7 (cache 37.6.0-I) : barre à 5 onglets ; Prévu est atteint par la bascule Réel / Prévu en tête de Planning (et de Prévu). */
+/* V37.7 (cache 37.6.0-J) : barre à 5 onglets ; Prévu est atteint par la bascule Réel / Prévu en tête de Planning (et de Prévu). */
 t('Prévu accessible depuis Planning (bascule Réel / Prévu), section s-prevu, rendu branché ; onglet « Planning » (Mois) conservé',()=>{
   assert.ok(v30.includes(`b('mois','calendar_month','Planning')`));assert.ok(!/b\('prevu'/.test(v30),'plus de 6e onglet');
   assert.ok(v30.includes(`data-k="seg-prevu" onclick="tab(\\'prevu\\')"`));assert.ok(v30.includes(`data-k="seg-reel" onclick="tab(\\'mois\\')"`));
