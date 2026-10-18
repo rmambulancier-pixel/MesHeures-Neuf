@@ -416,7 +416,7 @@ document.addEventListener('touchend',e=>{
   else if(curTab==='mois'){dx<0?goMonth(1):goMonth(-1)}
 });
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js?v=37.6.0-K',{scope:'./'}).then(reg=>{
+  navigator.serviceWorker.register('./sw.js?v=37.6.0-L',{scope:'./'}).then(reg=>{
     try{
       window.mhServiceWorkerReady=!!reg;
       if(typeof reg.update==='function') reg.update().catch(()=>{});
@@ -577,15 +577,18 @@ function renderAudit(){
   const host=$('aKpi');if(!host)return;
   const periods=DB.periods||[], seen=new Set(), all=[];periods.forEach(p=>{const pk=p.start+'|'+p.nb;if(seen.has(pk))return;seen.add(pk);all.push(...calcPer(p.start,p.nb).AL)});
   const unique=[];const ua=new Set();all.forEach(a=>{const k=a.k+'|'+a.lvl+'|'+a.m;if(!ua.has(k)){ua.add(k);unique.push(a)}});
-  const hard=unique.filter(a=>a.lvl==='b').length,warn=unique.filter(a=>a.lvl==='w').length;
+  /* V37.7-L : anomalies « vues, rien à traiter » (MHVu) retirées des compteurs et de l'état, comme dans la liste et le
+     Smart Control ; le score (journées conformes) reste inchangé (choix V37.6.0-F). */
+  const _vu=a=>!!(window.MHVu&&window.MHVu.vuAlerte(a)),actives=unique.filter(a=>!_vu(a)),vusN=unique.length-actives.length;
+  const hard=actives.filter(a=>a.lvl==='b').length,warn=actives.filter(a=>a.lvl==='w').length;
   /* V37.0.0 : « État des périodes » = journées conformes / journées évaluées (journées de travail des périodes enregistrées,
      conformes = aucune alerte du moteur sur la journée). Ancienne formule (100 − 5 × pénalités) retirée : elle affichait 100/100
      sans aucune donnée. Le statut reste celui des alertes réglementaires réelles. Périmètre distinct du Smart Control. */
   const evalDays=new Set();let conf=0;
   periods.forEach(p=>{for(let i=0;i<p.nb*14;i++){const k=addD(p.start,i),d=DB.days[k];if(!d||!['T','NUIT'].includes(d.t)||evalDays.has(k))continue;evalDays.add(k);if(!(cd(k).al||[]).length)conf++}});
   const evals=evalDays.size,score=evals?Math.round(conf/evals*100):null;
-  const etat=!evals?'⚪ Données insuffisantes':hard?'🔴 Contrôle nécessaire':warn?'🟠 Points à vérifier':'🟢 Planning cohérent';
-  host.innerHTML=`<div class="audit-health" data-score="${score==null?'':score}"><div><span>ÉTAT DES PÉRIODES</span><b>${score==null?'—':score+' %'}</b></div><strong>${etat}</strong><small>${evals?'Journées conformes : '+conf+' / '+evals+' évaluées · '+(unique.length?unique.length+' point(s) détecté(s)':'aucune anomalie détectée'):'Aucune journée de travail dans les périodes enregistrées : aucun score.'}</small></div><div class="audit-strip"><span>🔎 ${seen.size} période(s)</span><span class="${hard?'bad-text':'ok-text'}">🔴 ${hard} critique(s)</span><span class="${warn?'warn-text':'ok-text'}">🟠 ${warn} attention(s)</span><span>🔵 contrôle effectué</span></div>`+host.innerHTML;
+  const etat=!evals?'⚪ Données insuffisantes':hard?'🔴 Contrôle nécessaire':warn?'🟠 Points à vérifier':vusN?'🟢 Points vus, rien à traiter':'🟢 Planning cohérent';
+  host.innerHTML=`<div class="audit-health" data-score="${score==null?'':score}"><div><span>ÉTAT DES PÉRIODES</span><b>${score==null?'—':score+' %'}</b></div><strong>${etat}</strong><small>${evals?'Journées conformes : '+conf+' / '+evals+' évaluées · '+(unique.length?unique.length+' point(s) détecté(s)'+(vusN?' dont '+vusN+' vu(s), rien à traiter':''):'aucune anomalie détectée'):'Aucune journée de travail dans les périodes enregistrées : aucun score.'}</small></div><div class="audit-strip"><span>🔎 ${seen.size} période(s)</span><span class="${hard?'bad-text':'ok-text'}">🔴 ${hard} critique(s)</span><span class="${warn?'warn-text':'ok-text'}">🟠 ${warn} attention(s)</span><span>🔵 contrôle effectué</span></div>`+host.innerHTML;
 }
 
 /* Export V15 : enveloppe versionnée, import compatible avec les anciens JSON. */

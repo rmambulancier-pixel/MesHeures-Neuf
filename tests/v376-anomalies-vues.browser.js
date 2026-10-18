@@ -150,12 +150,21 @@ async function voir(pg,groupe,id,motif){
 
     console.log('10. Audit : « Tout vu » sur toute la liste (V37.7-J)');
     await pg.evaluate(()=>{DB.vus={};DB.periods=[{start:'2026-08-24',nb:2},{start:'2026-10-05',nb:1}];save();mhRefresh('test');tab('audit')});await pg.waitForTimeout(700);
+    const kpi=()=>pg.evaluate(()=>{const h=document.querySelector('#aKpi .audit-health'),s=document.querySelector('#aKpi .audit-strip');
+      return {score:h&&h.dataset.score,etat:h?(h.querySelector('strong')||{}).textContent:'',detail:h?(h.querySelector('small')||{}).textContent:'',strip:s?s.textContent:''}});
+    const kAvant=await kpi();
     const ba=pg.locator('#aAl [data-tout="audit"]');const nA=await pg.evaluate(()=>document.querySelectorAll('#aAl > .al').length);
     ok(await ba.count()===1&&nA>=2,'Audit : bouton « Tout vu » présent ('+(await ba.count()?await ba.innerText():'absent')+', '+nA+' lignes)');
     if(await ba.count()){await ba.click();await pg.locator('[data-k="mh-dialogue"]').waitFor();
       const tx=await pg.locator('[data-k="mh-dialogue"]').innerText();await pg.locator('[data-k="mh-dialogue-ok"]').click();await pg.waitForTimeout(600);
       const reste=await pg.evaluate(()=>({actives:document.querySelectorAll('#aAl > .al.mh376-ligne').length,vues:(document.querySelector('#aAl [data-k="vues"] summary')||{}).textContent||''}));
-      ok(/Audit/.test(tx)&&reste.actives===0&&/Vues, rien à traiter \(\d+\)/.test(reste.vues),'Audit : une confirmation, plus aucune ligne active, tout dans « Vues » ('+reste.vues+')')}
+      ok(/Audit/.test(tx)&&reste.actives===0&&/Vues, rien à traiter \(\d+\)/.test(reste.vues),'Audit : une confirmation, plus aucune ligne active, tout dans « Vues » ('+reste.vues+')');
+      /* V37.7-L : la Vue globale suit la liste (0 critique, 0 attention, état « vus »), score inchangé */
+      const kApres=await kpi(),nV=+((reste.vues.match(/\((\d+)\)/)||[])[1]||0);
+      ok(/[1-9]\d* critique/.test(kAvant.strip)&&/🔴/.test(kAvant.etat),'Vue globale avant : critiques affichées ('+kAvant.etat.trim()+' · '+kAvant.strip.trim()+')');
+      ok(/\b0 critique\(s\)/.test(kApres.strip)&&/\b0 attention\(s\)/.test(kApres.strip)&&/Points vus, rien à traiter/.test(kApres.etat)&&kApres.score===kAvant.score,
+        'Vue globale après : '+kApres.etat.trim()+' · '+kApres.strip.trim()+' · score '+kApres.score+' % (avant '+kAvant.score+' %)');
+      ok(new RegExp('dont '+nV+' vu\\(s\\), rien à traiter').test(kApres.detail),'Vue globale : « dont '+nV+' vu(s) » ('+kApres.detail.trim()+')')}
     /* le bouton tient dans la ligne du titre sans le chevaucher, à 360 px */
     await pg.setViewportSize({width:360,height:800});await pg.evaluate(()=>{DB.vus={};save();mhRefresh('test');tab('audit')});await pg.waitForTimeout(600);
     const chev=await pg.evaluate(()=>{const b=document.querySelector('#aAl [data-tout="audit"]'),h=b&&b.closest('.card').querySelector('h2');if(!b||!h)return null;
