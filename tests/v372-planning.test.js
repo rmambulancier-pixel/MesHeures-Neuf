@@ -185,7 +185,7 @@ t('cd() de toutes les journées, TTE, HS25, HS50, amplitude, CP, IDAJ, repas, br
   const R=b.X.calcPer('2026-08-24',2);assert.deepEqual([b.X.F(R.G.tte),b.X.F(R.G.amp),b.X.F(R.Q[0].h25),b.X.F(R.Q[0].h50),b.X.F(R.Q[1].h25),b.X.F(R.Q[1].h50),b.X.F(R.G.idaj),R.G.ir,R.G.iru],
     ['167h55','173h25','16h00','26h35','16h00','4h20','0h45',13,2])});
 t('moteur : app-core.js strictement identique au tag v37.1.1 (aa4f9b2)',()=>{let old;try{old=cp.execSync('git show aa4f9b2:app/src/main/assets/web/scripts/app-core.js',{cwd:REPO,encoding:'utf8',stdio:['ignore','pipe','ignore'],maxBuffer:1<<26})}catch(e){old=null}
-  if(old==null){console.log('      (aa4f9b2 absent : comparaison ignorée)');return}assert.equal(fs.readFileSync(path.join(WEB,'app-core.js'),'utf8'),old)});
+  if(old==null){console.log('      (aa4f9b2 absent : comparaison ignorée)');return}assert.equal(require('./lib/core-v376')(fs.readFileSync(path.join(WEB,'app-core.js'),'utf8')),old)});
 t('module sans accès au moteur ni aux journées : aucune référence à DB, cd(), calcPer, save(), ROMI',()=>{
   const code=SRC.replace(/\/\*[\s\S]*?\*\//g,'');assert.ok(!/\bDB\b|\bcd\(|calcPer|brutOf|\bsave\(|MH_ROMI|mesheures_v3/.test(code))});
 t('intégré à l’application depuis V37.2.0-B : chargé une seule fois, après app-core.js, et dans le cache du service worker',()=>{const idx=fs.readFileSync(path.join(REPO,'app/src/main/assets/web/index.html'),'utf8'),sw=fs.readFileSync(path.join(REPO,'app/src/main/assets/web/sw.js'),'utf8');

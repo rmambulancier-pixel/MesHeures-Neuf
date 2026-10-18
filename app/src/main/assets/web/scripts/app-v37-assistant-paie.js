@@ -98,8 +98,10 @@
     else if(!paid.length)add('hsPayees','HS payées','bad','HS payées non renseignées : '+hm(hs)+' d’HS calculées, aucun paiement saisi, importé ou relevé.','saisie Paie · ROMI1 · bulletin','paie','direct');
     else{const p=paid[0],d25=p.h25==null?null:G.h25-p.h25,d50=p.h50==null?null:G.h50-p.h50,off=[d25,d50].some(d=>d==null||Math.abs(d)>TOL);
       add('hsPayees','HS payées',off?'warn':'ok',(off?'Écart entre HS calculées et HS payées':'HS payées conformes au calcul')+' ('+p.source+') : HS 25 % '+sgnHm(d25)+' · HS 50 % '+sgnHm(d50)+'.','HS payées ('+p.source+')','paie',off?'direct':'aucun')}
-    const regl=AL.filter(a=>a.lvl==='b'&&!/Horaires incomplets/.test(a.m||'')).length;
-    add('reglementaire','Alertes réglementaires',!worked?'na':regl?'warn':'ok',!worked?'Aucune journée travaillée.':regl?regl+' alerte(s) critique(s) sur le relevé (voir Audit). Sans effet calculé sur le brut.':'Aucune alerte critique sur le relevé.','moteur (alertes de période) · Audit','audit',regl?'information':'aucun');
+    /* V37.6.0-F : alertes « vues, rien à traiter » (MHVu) non comptées comme point à traiter */
+    const reglAll=AL.filter(a=>a.lvl==='b'&&!/Horaires incomplets/.test(a.m||'')),reglVus=window.MHVu?reglAll.filter(a=>window.MHVu.vuAlerte(a)).length:0,regl=reglAll.length-reglVus;
+    const vusTxt=reglVus?' '+reglVus+' alerte(s) critique(s) vue(s), rien à traiter.':'';
+    add('reglementaire','Alertes réglementaires',!worked?'na':regl?'warn':'ok',!worked?'Aucune journée travaillée.':regl?regl+' alerte(s) critique(s) sur le relevé (voir Audit). Sans effet calculé sur le brut.'+vusTxt:(reglVus?'Aucune alerte critique à traiter sur le relevé.'+vusTxt:'Aucune alerte critique sur le relevé.'),'moteur (alertes de période) · Audit','audit',regl?'information':'aucun');
     return L;
   }
 

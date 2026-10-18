@@ -216,22 +216,30 @@
   function finish(out){
     out.alerts.sort((a,b)=>LEVELS[a.level].rank-LEVELS[b.level].rank||(a.key<b.key?1:a.key>b.key?-1:0)||a.code.localeCompare(b.code));
     out.failed=out.alerts.length;
-    const bad=out.alerts.filter(a=>a.level==='bad').length,warn=out.failed-bad,ok=Math.max(0,out.controls-out.failed);
-    out.counts={bad,warn,ok,total:out.controls};
+    /* V37.6.0-F : anomalies « vues, rien à traiter » (MHVu) retirées des alertes et des compteurs ; le score reste calculé sur
+       toutes les anomalies (ignorer ne rend pas la journée conforme). out.alertsAll garde la liste complète (Dossier). */
+    out.alertsAll=out.alerts.slice();
+    const VU=window.MHVu,ctx=a=>a.code==='ROMI_TTE'?a.result:undefined;
+    out.ignored=VU?out.alerts.filter(a=>{const e=VU.vu(a.id,ctx(a));if(e)a.vu=e;return !!e}):[];
+    if(out.ignored.length)out.alerts=out.alerts.filter(a=>!a.vu);
+    const bad=out.alerts.filter(a=>a.level==='bad').length,warn=out.alerts.length-bad,ok=Math.max(0,out.controls-out.failed);
+    out.counts={bad,warn,ok,total:out.controls};out.vus=out.ignored.length;
     if(!out.workedDays){
       out.status='insufficient';out.score=null;out.label='Données insuffisantes';out.icon='◌';
       out.explanation='Aucune journée travaillée dans les '+WINDOW_DAYS+' derniers jours : rien à analyser.';
     }else{
       out.status=bad?'bad':warn?'warn':'ok';
-      out.label={bad:'Contrôle prioritaire',warn:'Points à vérifier',ok:'Dossier maîtrisé'}[out.status];
+      out.label={bad:'Contrôle prioritaire',warn:'Points à vérifier',ok:out.ignored.length?'Points vus, rien à traiter':'Dossier maîtrisé'}[out.status];
       out.icon=LEVELS[out.status].icon;
       out.score=out.controls?Math.round(100*ok/out.controls):null;
-      out.explanation='Score = contrôles conformes / contrôles évalués = '+ok+'/'+out.controls+' ('+out.workedDays+' journée'+(out.workedDays>1?'s':'')+' travaillée'+(out.workedDays>1?'s':'')+' du '+dShort(out.window.start)+' au '+dShort(out.window.end)+'). Le niveau affiché est celui de l’anomalie la plus grave.';
+      out.explanation='Score = contrôles conformes / contrôles évalués = '+ok+'/'+out.controls+' ('+out.workedDays+' journée'+(out.workedDays>1?'s':'')+' travaillée'+(out.workedDays>1?'s':'')+' du '+dShort(out.window.start)+' au '+dShort(out.window.end)+'). Le niveau affiché est celui de l’anomalie la plus grave.'+
+        (out.ignored.length?' '+out.ignored.length+' anomalie'+(out.ignored.length>1?'s':'')+' vue'+(out.ignored.length>1?'s':'')+' sans action : retirée'+(out.ignored.length>1?'s':'')+' des alertes, toujours comptée'+(out.ignored.length>1?'s':'')+' dans le score.':'');
     }
     /* Regroupement par date pour l'affichage : un jour = une carte, ses contrôles en anomalie dessous. */
     const g=new Map();
     out.alerts.forEach(a=>{const k=a.scope+'|'+a.key;if(!g.has(k))g.set(k,{key:a.key,scope:a.scope,label:a.dateLabel,level:a.level,alerts:[]});const x=g.get(k);x.alerts.push(a);if(LEVELS[a.level].rank<LEVELS[x.level].rank)x.level=a.level});
     out.groups=[...g.values()].sort((a,b)=>LEVELS[a.level].rank-LEVELS[b.level].rank||(a.key<b.key?1:a.key>b.key?-1:0));
+    out.ignored.sort((a,b)=>(a.key<b.key?1:a.key>b.key?-1:0)||a.code.localeCompare(b.code));
     const first=out.groups[0];
     out.next=first?{level:first.level,title:'Contrôler '+(first.scope==='day'?'le '+dShort(first.key):first.label.charAt(0).toLowerCase()+first.label.slice(1)),
       text:first.alerts.map(a=>a.title).join(' · '),action:first.alerts[0].actions[0]}:null;
@@ -259,22 +267,23 @@
   const call=a=>"MHControl.open('"+a.kind+"',"+(a.target==null?'null':"'"+esc(a.target)+"'")+")";
   function detail(a){
     return '<div class="mh37-item" data-tone="'+tone(a.level)+'">'+
-      '<div class="mh37-k"><span>'+LEVELS[a.level].icon+' '+esc(a.title)+'</span><em>'+LEVELS[a.level].label+'</em></div>'+
+      '<div class="mh37-k"><span><i class="mh377-dot" data-tone="'+tone(a.level)+'" aria-hidden="true"></i>'+esc(a.title)+'</span><em>'+LEVELS[a.level].label+'</em></div>'+
       '<dl><dt>Date</dt><dd>'+esc(a.dateLabel)+'</dd>'+
       '<dt>Règle</dt><dd>'+esc(a.rule)+'<small>'+esc(a.source)+'</small></dd>'+
       '<dt>Données</dt><dd>'+a.data.map(([l,v])=>'<span>'+esc(l)+' : <b>'+esc(v)+'</b></span>').join('')+'</dd>'+
       '<dt>Résultat</dt><dd>'+esc(a.result)+(a.engineMessages.length&&!(a.engineMessages.length===1&&a.engineMessages[0]===a.result)?'<small>Aussi signalé par le moteur : '+a.engineMessages.map(esc).join(' · ')+'</small>':'')+'</dd>'+
       '<dt>Classement</dt><dd>'+esc(a.reason)+'</dd></dl>'+
-      '<div class="mh37-acts">'+a.actions.map(x=>'<button class="mh31-mini" onclick="'+call(x)+'">→ '+esc(x.label)+'</button>').join('')+'</div></div>';
+      '<div class="mh37-acts">'+a.actions.map(x=>'<button class="mh31-mini" onclick="'+call(x)+'">→ '+esc(x.label)+'</button>').join('')+
+      (window.MHVu?window.MHVu.bouton(a.id,a.code==='ROMI_TTE'?a.result:undefined):'')+'</div></div>';
   }
   function groupRow(gp){
     const titles=gp.alerts.map(a=>a.title).join(' · ');
-    return '<details class="mh37-g" data-tone="'+tone(gp.level)+'"><summary class="mh31-row" data-tone="'+tone(gp.level)+'"><i>'+LEVELS[gp.level].icon+'</i>'+
+    return '<details class="mh37-g" data-tone="'+tone(gp.level)+'"><summary class="mh31-row" data-tone="'+tone(gp.level)+'"><i class="mh377-dot" aria-hidden="true"></i>'+
       '<div><b>'+esc(gp.label)+'</b><small>'+esc(titles)+'</small></div><em>›</em></summary>'+gp.alerts.map(detail).join('')+'</details>';
   }
   function cardHtml(s,extraRows){
     const count=(t,n,l)=>'<div class="mh31-count" data-tone="'+t+'"><strong>'+n+'</strong><span>'+l+'</span></div>';
-    const head='<div class="mh31-card-head"><div><span class="mh31-eyebrow">SMART CONTROL · '+WINDOW_DAYS+' DERNIERS JOURS</span><b>'+esc(s.icon+' '+s.label)+'</b></div>'+
+    const head='<div class="mh31-card-head"><div><span class="mh31-eyebrow">SMART CONTROL · '+WINDOW_DAYS+' DERNIERS JOURS</span><b><i class="mh377-dot" data-tone="'+(s.status==='insufficient'?'mut':tone(s.status))+'" aria-hidden="true"></i>'+esc(s.label)+'</b></div>'+
       '<strong class="mh31-badge" data-tone="'+(s.status==='insufficient'?'mut':tone(s.status))+'">'+(s.score==null?'—':s.score+'%')+'</strong></div>';
     if(s.status==='insufficient')
       return '<div class="mh31-card mh37-card" data-mh37="insufficient">'+head+'<div class="mh31-note">'+esc(s.explanation)+'</div>'+(extraRows||'')+'</div>';
@@ -284,7 +293,11 @@
     return '<div class="mh31-card mh37-card" data-mh37="'+s.status+'">'+head+
       '<div class="mh31-counts">'+count('bad',s.counts.bad,'critique'+(s.counts.bad>1?'s':''))+count('warn',s.counts.warn,'à vérifier')+count('ok',s.counts.ok,'contrôles OK')+'</div>'+
       '<div class="mh31-note">'+esc(s.explanation)+'</div>'+
-      section(bad,'🔴 Critiques')+section(warn,'🟠 À vérifier')+
+      section(bad,'<i class="mh377-dot" data-tone="bad" aria-hidden="true"></i>Critiques')+section(warn,'<i class="mh377-dot" data-tone="warn" aria-hidden="true"></i>À vérifier')+
+      /* V37.6.0-F : « Tout vu » pour les points à vérifier (jamais pour les critiques) */
+      (()=>{const w=[].concat(...warn.map(g=>g.alerts.filter(a=>a.level==='warn')));
+        return window.MHVu&&w.length>=2?window.MHVu.boutonTout('sc-warn',w.map(a=>({id:a.id,contexte:a.code==='ROMI_TTE'?a.result:undefined})),'✓ Tout vu : '+w.length+' points à vérifier'):''})()+
+      (window.MHVu&&s.ignored&&s.ignored.length?window.MHVu.section(s.ignored.map(a=>({id:a.id,libelle:a.dateLabel+' · '+a.title,texte:a.result}))):'')+
       (s.notEvaluated.length?'<div class="mh31-note">Non évalué : '+s.notEvaluated.map(esc).join(' · ')+'</div>':'')+
       (extraRows||'')+'</div>';
   }

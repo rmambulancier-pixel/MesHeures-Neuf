@@ -82,8 +82,14 @@ function bindMonthLongPress(){
 
 function setD(f,v){
   const d=gd(curDate);
+  /* V37.6.0-E : un Début (ou une Fin) à venir saisi dans la journée PROGRAMME le service (démarrage automatique) au lieu d'écrire
+     une heure réelle jamais démarrée. Règles : MHProgrammation.saisie (app-v376-programmation.js). */
+  if(f==='deb'||f==='fin'||f==='t'){try{if(window.MHProgrammation&&typeof MHProgrammation.saisie==='function'&&MHProgrammation.saisie(curDate,f,v)){mhRefresh('day-field');return}}catch(e){console.warn('MesHeures programmation',e)}}
   if(f==='t'&&d.t!==v)pushUndo('Changement type '+d.t+'→'+v+' le '+short(curDate));
-  d[f]=v; if(f==='panier')d.mealV=3; save(); mhRefresh('day-field');
+  d[f]=v; if(f==='panier')d.mealV=3;
+  /* V37.6.0-E : une fin saisie arrête le service en cours (comme « Arrêter le service ») ; avant, le compteur restait « En service ». */
+  if(f==='fin'&&v&&d.running){d.running=false;d.startEpoch=0}
+  save(); mhRefresh('day-field');
 }
 
 function setP(i,f,v){const d=gd(curDate);if(!d.p[i])d.p[i]={};d.p[i][f]=v;save();mhRefresh('day-pause');}
@@ -108,7 +114,8 @@ function dupliConfirm(){
   if(!prev)return mhInformer('Copier la veille','Rien la veille à copier.');
   const d=gd(k);
   const faire=()=>{pushUndo('Copie veille → '+short(k));
-    DB.days[k]=JSON.parse(JSON.stringify(prev));
+    const prog=DB.days[k]&&DB.days[k].prog;   /* V37.6.0 : la programmation de la veille n'est jamais recopiée */
+    DB.days[k]=JSON.parse(JSON.stringify(prev));delete DB.days[k].prog;if(prog)DB.days[k].prog=prog;
     save(); mhRefresh('day-copy')};
   if(d.t!=='REPOS'||d.deb)return mhDemanderPuis({titre:'Écraser le '+short(k)+' avec la veille ?',message:'Le jour courant a déjà des données. Elles seront remplacées par celles de la veille.',action:'Écraser',danger:true},
     'Le jour courant a déjà des données. Écraser avec la veille ?',faire);
@@ -133,24 +140,28 @@ function renderDay(){
   REUNION:'Réunion',
   AUTRE_ACTIVITE:'Autre activité'
 };
-  $('dType').innerHTML=Object.entries(TYPES).map(([x,l])=>
-    `<button class="${d.t===x?'on':''}" onclick="setD('t','${x}')">${l}</button>`).join('');
-  let h='';
+  /* V37.7.0 : Travail / Repos / Nuit en accès direct, les autres types sous « Autre » (même setD, mêmes valeurs) */
+  const _TP=['T','REPOS','NUIT'],_autres=Object.entries(TYPES).filter(([x])=>!_TP.includes(x)),_autreSel=_autres.find(([x])=>x===d.t);
+  const _bt=([x,l])=>`<button class="${d.t===x?'on':''}" aria-pressed="${d.t===x}" onclick="setD('t','${x}')">${l}</button>`;
+  $('dType').innerHTML=`<div class="mh377-types" role="group" aria-label="Type de journée">${_TP.map(x=>_bt([x,TYPES[x]])).join('')}`+
+    `<button type="button" class="mh377-autre ${_autreSel?'on':''}" aria-pressed="${!!_autreSel}" aria-expanded="false" onclick="const t=document.getElementById('dType');const o=t.classList.toggle('ouvert');this.setAttribute('aria-expanded',String(o))">${_autreSel?_autreSel[1]:'Autre'}${window.MHIcone?MHIcone('expand_more',{taille:18}):' ▾'}</button></div>`+
+    `<div class="mh377-autres" role="group" aria-label="Autres types">${_autres.map(_bt).join('')}</div>`;
+  let h='';const _prog=d.prog||null;   /* V37.6.0-E : heures programmées affichées dans les champs habituels */
   if(d.t==='T'||d.t==='NUIT'){
     h=`<div class="g2">
-<div><label>Début</label><input type="time" value="${d.deb||''}" onchange="setD('deb',this.value)"></div>
-<div><label>Fin</label><input type="time" value="${d.fin||''}" onchange="setD('fin',this.value)"></div>
-</div>
+<div><label>Début</label><input type="time" value="${d.deb||(_prog&&_prog.etat==='programme'?_prog.deb:'')}" onchange="setD('deb',this.value)"></div>
+<div><label>Fin</label><input type="time" value="${d.fin||(_prog&&(_prog.etat==='programme'||_prog.etat==='demarre')&&_prog.fin||'')}" onchange="setD('fin',this.value)"></div>
+</div>${_prog&&_prog.etat==='programme'?`<div class="mut">⏱️ Heures programmées : le service démarrera seul à ${_prog.deb}${_prog.fin?' et se clôturera à '+_prog.fin:''}.</div>`:''}
 <div style="margin-top:11px"><label>Pauses</label>`;
     const _mealChoice = typeof mhMealChoice==='function' ? mhMealChoice(d) : (d.panier ?? null);
     const _mealExplicit = Object.prototype.hasOwnProperty.call(d,'panier');
-    d.p.forEach((p,i)=>h+=`<div class="pz"><div class="row"><input type="time" value="${p.d||''}" onchange="setP(${i},'d',this.value)" style="flex:1"><input type="time" value="${p.f||''}" onchange="setP(${i},'f',this.value)" style="flex:1"><button class="r" onclick="delP(${i})" style="padding:8px 11px">✕</button></div></div>`);
+    d.p.forEach((p,i)=>h+=`<div class="pz"><div class="row"><input type="time" value="${p.d||''}" onchange="setP(${i},'d',this.value)" style="flex:1"><input type="time" value="${p.f||''}" onchange="setP(${i},'f',this.value)" style="flex:1"><button class="r mh377-suppr" aria-label="Supprimer la pause" onclick="delP(${i})">${window.MHIcone?MHIcone('close',{taille:22}):'✕'}</button></div></div>`);
     h+=`<button class="g" onclick="addP()" style="width:100%">+ Ajouter une pause</button></div>
 <div style="margin-top:11px"><label>Panier repas</label>
 <div class="chips">
 <button class="${!_mealChoice?'on':''}" onclick="setD('panier',null)">Auto</button>
-<button class="${_mealChoice==='EXT'?'on':''}" onclick="setD('panier','EXT')">🍽️ Extérieur (IR)</button>
-<button class="${_mealChoice==='ENT'?'on':''}" onclick="setD('panier','ENT')">🍽️ Intérieur (IRU)</button>
+<button class="${_mealChoice==='EXT'?'on':''}" onclick="setD('panier','EXT')">Extérieur (IR)</button>
+<button class="${_mealChoice==='ENT'?'on':''}" onclick="setD('panier','ENT')">Intérieur (IRU)</button>
 <button class="${_mealExplicit&&d.panier==='NON'?'on':''}" onclick="setD('panier','NON')">Aucun</button>
 </div>
 <div class="mut">Extérieur (IR) = repas pris hors du bureau · Intérieur (IRU) = repas pris au bureau. En Auto, l'IR extérieur est compté si le service couvre une plage 11h00–14h30 ou 18h30–22h00.</div>
@@ -162,7 +173,9 @@ function renderDay(){
   }
   const stateLabel={T:'Journée travaillée',REPOS:'Repos',NUIT:'Nuit',RC:'Repos compensateur',CP:'Congé payé',MAL:'Maladie'}[d.t]||d.t;
   const stateClass=d.t==='T'?'ok':d.t==='REPOS'?'mut':d.t==='NUIT'?'pur':'warn';
-  $('dWork').innerHTML=`<div class="day-state ${stateClass}"><span>${stateLabel}</span>${r.al.length?`<b>⚠️ ${r.al.length} alerte${r.al.length>1?'s':''}</b>`:''}</div>${h}`;
+  /* V37.6.0 : service programmé (journée future ou programmation existante), module app-v376-programmation.js */
+  let progCarte='';try{progCarte=(window.MHProgrammation&&window.MHProgrammation.carte(k))||''}catch(e){console.warn('MesHeures programmation',e)}
+  $('dWork').innerHTML=`${progCarte}<div class="day-state ${stateClass}"><span>${stateLabel}</span>${r.al.length?`<b>⚠️ ${r.al.length} alerte${r.al.length>1?'s':''}</b>`:''}</div>${h}`;
   $('dNote').value=d.note||'';
   $('dKpi').innerHTML=[
     ['Amplitude',F(r.amp)],['TTE',F(r.tte)],['Pauses',F(r.pz)],
@@ -270,10 +283,14 @@ function renderPayBase(){
   });
   h+=`<tr class="t"><td>TOTAL</td><td class="n">${F(G.amp)}</td><td class="n">${F(G.tte)}</td><td class="n">${F(G.nor)}</td><td class="n">${F(G.h25)}</td><td class="n">${F(G.h50)}</td></tr>`;
   $('pTab').innerHTML=h;
-  $('pAlCount').textContent=AL.length?AL.length+' alerte(s)':'';
-  $('pAl').innerHTML=AL.length
-    ?AL.map(a=>`<div class="al ${a.lvl}"><b>${short(a.k)}</b> — ${esc(a.m)}</div>`).join('')
-    :'<div class="al k">✅ Aucune anomalie détectée sur cette période</div>';
+  /* V37.6.0-F : anomalies « vues, rien à traiter » (MHVu) retirées du compte, consultables et rétablissables */
+  const _VU=window.MHVu,_al=_VU?_VU.partager(AL):{actives:AL,vues:[]};
+  $('pAlCount').textContent=_al.actives.length?_al.actives.length+' alerte(s)':'';
+  const _oranges=_al.actives.filter(a=>a.lvl==='w');
+  $('pAl').innerHTML=(_VU&&_oranges.length>=2?_VU.boutonTout('paie-w',_oranges.map(a=>({id:_VU.idAlerte(a)})),'✓ Tout vu : '+_oranges.length+' alertes orange'):'')+(_al.actives.length
+    ?_al.actives.map(a=>_VU?_VU.ligne(a.lvl,`<b>${short(a.k)}</b> — ${esc(a.m)}`,_VU.idAlerte(a)):`<div class="al ${a.lvl}"><b>${short(a.k)}</b> — ${esc(a.m)}</div>`).join('')
+    :'<div class="al k">✅ '+(_al.vues.length?'Aucune anomalie à traiter sur cette période':'Aucune anomalie détectée sur cette période')+'</div>')
+    +(_VU?_VU.section(_al.vues.map(a=>({id:_VU.idAlerte(a),libelle:short(a.k),texte:a.m}))):'');
   const{L,tot,netSal,netEst,panIR,panIRTax,panIRU,panIRExon,panIRUT}=brutOf(G);
   /*
    * V36 HABILLAGE FIX
@@ -619,11 +636,16 @@ function renderAuditBase(){
 </div>
 <div class="${rcSol>S.rcAlerte?'bar bad':'bar warn'}" style="margin-top:9px"><i style="width:${barPct.toFixed(1)}%"></i></div>
 ${rcSol>S.rcAlerte?`<div class="al b" style="margin-top:6px">🚨 Solde RC théorique élevé (${rcSol.toFixed(1)}h / seuil ${S.rcAlerte}h) — risque de perdre des heures !</div>`:''}`;
-  const crit=uniqueAlerts.filter(a=>a.lvl==='b');
-  $('aAl').innerHTML=uniqueAlerts.length
-    ?(crit.length?crit:uniqueAlerts).slice(0,50).map(a=>`<div class="al ${a.lvl}"><b>${shortY(a.k)}</b> — ${esc(a.m)}</div>`).join('')
-    +(uniqueAlerts.length>50?`<div class="mut">… et ${uniqueAlerts.length-50} autres anomalies</div>`:'')
-    :'<div class="al k">✅ Aucune anomalie sur les périodes enregistrées</div>';
+  /* V37.6.0-F : anomalies vues (MHVu) hors liste et hors compte, consultables dans « Vues, rien à traiter » */
+  const _VU=window.MHVu,_al=_VU?_VU.partager(uniqueAlerts):{actives:uniqueAlerts,vues:[]},actives=_al.actives;
+  const crit=actives.filter(a=>a.lvl==='b'),shown=(crit.length?crit:actives);
+  /* V37.7-J : « Tout vu » pour toutes les anomalies actives de l'Audit (critiques affichées d'abord, puis les autres), une seule confirmation */
+  const _ids=[...new Set(actives.map(a=>_VU?_VU.idAlerte(a):''))].filter(Boolean);
+  $('aAl').innerHTML=(_VU&&_ids.length>=2?_VU.boutonTout('audit',_ids.map(id=>({id})),'✓ Tout vu ('+_ids.length+')',{critiques:crit.length>0}):'')+(actives.length
+    ?shown.slice(0,50).map(a=>_VU?_VU.ligne(a.lvl,`<b>${shortY(a.k)}</b> — ${esc(a.m)}`,_VU.idAlerte(a)):`<div class="al ${a.lvl}"><b>${shortY(a.k)}</b> — ${esc(a.m)}</div>`).join('')
+    +(actives.length>50?`<div class="mut">… et ${actives.length-50} autres anomalies</div>`:'')
+    :'<div class="al k">✅ '+(_al.vues.length?'Aucune anomalie à traiter sur les périodes enregistrées':'Aucune anomalie sur les périodes enregistrées')+'</div>')
+    +(_VU?_VU.section(_al.vues.map(a=>({id:_VU.idAlerte(a),libelle:shortY(a.k),texte:a.m})),50):''); /* V37.7-K : total réel, 50 lignes affichées */
 }
 
 function renderRegBase(){
@@ -653,8 +675,13 @@ function renderAll(){
   if(curTab==='bul')renderBulHist();
   if(curTab==='romi')renderRomiTab();
   if(curTab==='reg')renderReg();
+  renderBadge();
+}
+/* V37.6.0-F : pastille d'en-tête (alertes critiques des périodes enregistrées, sans les anomalies vues). Extraite de renderAll :
+   depuis V30, renderAll est remplacé par l'ordonnanceur et la pastille n'était calculée qu'une fois, au démarrage. */
+function renderBadge(){
   let tot=0;
-  DB.periods.forEach(p=>{const{AL}=calcPer(p.start,p.nb);tot+=AL.filter(a=>a.lvl==='b').length});
+  DB.periods.forEach(p=>{const{AL}=calcPer(p.start,p.nb);tot+=AL.filter(a=>a.lvl==='b'&&!(window.MHVu&&window.MHVu.vuAlerte(a))).length});
   const badge=$('hBadge');
   if(tot>0){badge.style.display='';badge.textContent=tot}else badge.style.display='none';
   $('t-audit')?.querySelector('.tb')?.remove();

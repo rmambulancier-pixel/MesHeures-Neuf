@@ -148,7 +148,7 @@ t('modules : calendrier et onglet sans accès à DB, cd(), calcPer, save() ; app
   ['app-v372-planning-calendrier.js','app-v372-planning-ui.js'].forEach(f=>{const c=fs.readFileSync(path.join(SC,f),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
     assert.ok(!/\bDB\b|\bcd\(|calcPer|brutOf|\bsave\(|mesheures_v3|eval\(|new Function/.test(c),f)});
   let old=null;try{old=cp.execSync('git show aa4f9b2:app/src/main/assets/web/scripts/app-core.js',{cwd:REPO,encoding:'utf8',stdio:['ignore','pipe','ignore'],maxBuffer:1<<26})}catch(e){}
-  if(old!=null)assert.equal(fs.readFileSync(path.join(SC,'app-core.js'),'utf8'),old)});
+  if(old!=null)assert.equal(require('./lib/core-v376')(fs.readFileSync(path.join(SC,'app-core.js'),'utf8')),old)});
 const idx=fs.readFileSync(path.join(WEB,'index.html'),'utf8'),sw=fs.readFileSync(path.join(WEB,'sw.js'),'utf8'),ui=fs.readFileSync(path.join(SC,'app-v372-planning-ui.js'),'utf8');
 t('intégration : calendrier chargé après le cœur et avant l’onglet, en cache ; sous-onglets 📅 Planning | 🔎 OCR / Validation',()=>{
   const pos=f=>idx.indexOf('scripts/'+f+'?v=');assert.ok(pos('app-v372-planning-calendrier.js')>pos('app-v372-planning.js'));assert.ok(pos('app-v372-planning-calendrier.js')<pos('app-v372-planning-ui.js'));

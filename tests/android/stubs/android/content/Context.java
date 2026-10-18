@@ -1,6 +1,6 @@
 package android.content;
 /* Stub de test : dossiers privés réels (propriétés système), gestionnaire de paquets contrôlable. */
-public abstract class Context{ public static final String PRINT_SERVICE="print"; public static final int MODE_PRIVATE=0;
+public abstract class Context{ public static final String PRINT_SERVICE="print"; public static final int MODE_PRIVATE=0; public static final String ALARM_SERVICE="alarm",NOTIFICATION_SERVICE="notification";
  public java.io.File getFilesDir(){return new java.io.File(System.getProperty("mh.files"));}
  public java.io.File getCacheDir(){return new java.io.File(System.getProperty("mh.cache"));}
  public android.content.pm.PackageManager getPackageManager(){return android.content.pm.PackageManager.STUB;}

@@ -137,6 +137,25 @@ public final class DialogueAndroidTest {
         act.finissant = true; r = new JsResult();
         t("activité en fermeture : fenêtre laissée au WebView (aucun blocage)", !chrome.onJsConfirm(web, "u", "x", r));
 
+        /* V37.6.0-E : retour au premier plan → rapprochement des services programmés dans la page */
+        int avantReprise = web.scripts.size();
+        Method or = LegacyWebViewActivity.class.getDeclaredMethod("onResume"); or.setAccessible(true); or.invoke(act);
+        String js = web.scripts.size() > avantReprise ? web.scripts.get(web.scripts.size() - 1) : "";
+        t("V37.6.0-E onResume : la page rapproche puis replanifie les services programmés (MHProgrammation.rapprocher / planifier)",
+                web.scripts.size() == avantReprise + 1 && js.contains("MHProgrammation.rapprocher()") && js.contains("MHProgrammation.planifier()") && js.contains("try{"));
+        or.invoke(act);
+        t("V37.6.0-E onResume répété : un seul appel par reprise (rapprochement idempotent côté page)", web.scripts.size() == avantReprise + 2);
+
+        /* V37.6.0-F : clavier virtuel. Plein écran imposé (Android 15+) : la marge basse doit suivre le clavier, sinon il recouvre
+           la fenêtre de saisie (constaté sur le Pixel le 16/10/2026 avec « Vu, rien à traiter »). */
+        Method mb = LegacyWebViewActivity.class.getDeclaredMethod("margeBasse", int.class, int.class); mb.setAccessible(true);
+        t("V37.6.0-F marge basse sans clavier : barre de navigation (48)", (int) mb.invoke(null, 48, 0) == 48);
+        t("V37.6.0-F marge basse clavier ouvert : hauteur du clavier (900)", (int) mb.invoke(null, 48, 900) == 900);
+        String src = "";
+        try { src = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(System.getProperty("user.dir"), "app/src/main/java/com/mesheures/app/LegacyWebViewActivity.java")), "UTF-8"); } catch (Exception e) { }
+        t("V37.6.0-F écouteur des marges : clavier lu (Type.ime) et appliqué en bas (margeBasse)",
+                src.contains("insets.getInsets(WindowInsetsCompat.Type.ime())") && src.contains("margeBasse(bars.bottom, clavier.bottom)"));
+
         System.out.println(fails == 0 ? "\nTous les tests Android V37.4.1 (dialogues) passent : " + oks + "." : "\n" + fails + " échec(s)");
         System.exit(fails == 0 ? 0 : 1);
     }

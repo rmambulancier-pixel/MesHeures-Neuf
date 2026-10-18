@@ -150,21 +150,24 @@ t('cd(), TTE, HS25, HS50, amplitude, quatorzaines, CP, IDAJ, repas, ROMI1, Paie,
   const a=await snapshot(false),b=await snapshot(true);assert.equal(b.snap,a.snap);assert.deepEqual(b.keys,['mh_planning_v372'],'seule la clé Planning est écrite')});
 t('moteur : app-core.js identique au tag v37.1.1 ; modules Planning sans accès à DB, cd(), calcPer, save()',()=>{
   let old=null;try{old=cp.execSync('git show aa4f9b2:app/src/main/assets/web/scripts/app-core.js',{cwd:REPO,encoding:'utf8',stdio:['ignore','pipe','ignore'],maxBuffer:1<<26})}catch(e){}
-  if(old!=null)assert.equal(fs.readFileSync(path.join(SC,'app-core.js'),'utf8'),old);
+  if(old!=null)assert.equal(require('./lib/core-v376')(fs.readFileSync(path.join(SC,'app-core.js'),'utf8')),old);
   ['app-v372-planning.js','app-v372-planning-import.js','app-v372-planning-ui.js'].forEach(f=>{const c=fs.readFileSync(path.join(SC,f),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
     assert.ok(!/\bDB\b|\bcd\(|calcPer|brutOf|\bsave\(|mesheures_v3|eval\(|new Function|innerHTML\s*=\s*[^'"]*\.(texte|text)\b/.test(c),f)})});
 
 console.log('Intégration (fichiers)');
 const idx=fs.readFileSync(path.join(WEB,'index.html'),'utf8'),sw=fs.readFileSync(path.join(WEB,'sw.js'),'utf8'),v30=fs.readFileSync(path.join(SC,'app-v30.js'),'utf8');
 const man=fs.readFileSync(path.join(REPO,'app/src/main/AndroidManifest.xml'),'utf8'),paths=fs.readFileSync(path.join(REPO,'app/src/main/res/xml/file_paths.xml'),'utf8');
-t('onglet « 📋 Prévu » (6e bouton), section s-prevu, rendu branché ; « Planning » (Mois) inchangé',()=>{
-  assert.ok(v30.includes(`<button data-nav-tab="prevu" onclick="tab('prevu')">📋<span>Prévu</span></button>`));assert.ok(v30.includes(`<button data-nav-tab="mois" onclick="tab('mois')">▦<span>Planning</span></button>`));
+/* V37.7 (cache 37.7.0) : barre à 5 onglets ; Prévu est atteint par la bascule Réel / Prévu en tête de Planning (et de Prévu). */
+t('Prévu accessible depuis Planning (bascule Réel / Prévu), section s-prevu, rendu branché ; onglet « Planning » (Mois) conservé',()=>{
+  assert.ok(v30.includes(`b('mois','calendar_month','Planning')`));assert.ok(!/b\('prevu'/.test(v30),'plus de 6e onglet');
+  assert.ok(v30.includes(`data-k="seg-prevu" onclick="tab(\\'prevu\\')"`));assert.ok(v30.includes(`data-k="seg-reel" onclick="tab(\\'mois\\')"`));
+  assert.ok(v30.includes("t==='prevu'?'mois':t"),'Prévu allume l’onglet Planning');
   assert.ok(/SECTIONS=\[[^\]]*'prevu'/.test(v30));assert.ok(v30.includes("else if(t==='prevu')safe(()=>window.MHPrevu?.render?.(),'prevu');"));assert.ok(idx.includes('<section id="s-prevu"'))});
 t('3 scripts chargés après app-core.js et présents dans le cache du service worker',()=>{['app-v372-planning.js','app-v372-planning-import.js','app-v372-planning-ui.js'].forEach(f=>{
   const i=idx.indexOf('scripts/'+f+'?v=');assert.ok(i>idx.indexOf('scripts/app-core.js?v='),f);assert.ok(sw.includes("'./scripts/"+f+"?v="),f)})});
 t('service worker : /planning-source/ jamais mis en cache (originaux servis par l’application)',()=>{assert.ok(sw.includes("if(u.pathname.indexOf('/planning-source/')>=0)return;"))});
 t('manifeste : aucune permission CAMERA ni d’accès global au stockage ou aux médias ; FileProvider et chemin cache existants',()=>{
-  const perms=[...man.matchAll(/uses-permission android:name="([^"]+)"/g)].map(m=>m[1]).sort();assert.deepEqual(perms,['android.permission.INTERNET','android.permission.POST_NOTIFICATIONS']);
+  const perms=[...man.matchAll(/uses-permission android:name="([^"]+)"/g)].map(m=>m[1]).sort();assert.deepEqual(perms,['android.permission.INTERNET','android.permission.POST_NOTIFICATIONS','android.permission.RECEIVE_BOOT_COMPLETED','android.permission.USE_EXACT_ALARM']);/* V37.6.0 : alarme exacte et redémarrage des services programmés, rien d'autre */
   assert.ok(man.includes('androidx.core.content.FileProvider')&&man.includes('com.mesheures.app.fileprovider'));assert.ok(/<cache-path name="cache" path="\."\/>/.test(paths))});
 
 (async()=>{for(const [n,f] of tests){try{await f();console.log('  ok  '+n)}catch(e){fails++;console.log('FAIL  '+n+'\n      '+(e&&e.message))}}

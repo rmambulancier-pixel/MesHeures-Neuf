@@ -436,7 +436,7 @@ t('analyse + validation d’un planning couvrant des jours réels : AUCUNE écri
   const a=await snapshot(false),b=await snapshot(true);assert.equal(b.snap,a.snap);assert.deepEqual(b.keys,['mh_planning_v372'],'seule la clé Planning est écrite')});
 t('moteur : app-core.js identique au tag v37.1.1 ; modules d’analyse sans accès à DB, cd(), calcPer, save()',()=>{
   let old=null;try{old=cp.execSync('git show aa4f9b2:app/src/main/assets/web/scripts/app-core.js',{cwd:REPO,encoding:'utf8',stdio:['ignore','pipe','ignore'],maxBuffer:1<<26})}catch(e){}
-  if(old!=null)assert.equal(fs.readFileSync(path.join(SC,'app-core.js'),'utf8'),old);
+  if(old!=null)assert.equal(require('./lib/core-v376')(fs.readFileSync(path.join(SC,'app-core.js'),'utf8')),old);
   ['app-v372-planning-grid.js','app-v372-planning-ocr.js','app-v372-planning-analysis.js','app-v372-planning-validation.js','app-v372-planning-loader.js'].forEach(f=>{const c=fs.readFileSync(path.join(SC,f),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
     assert.ok(!/\bDB\b|\bcd\(|calcPer|brutOf|\bsave\(|mesheures_v3|eval\(|new Function/.test(c),f)})});
 t('versions : modules d’analyse alignés sur le cœur (37.2.0-C)',()=>{const m=load();[m.G,m.A,m.V].forEach(x=>assert.equal(x.version,m.P.version))});

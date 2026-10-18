@@ -1,0 +1,1340 @@
+{
+ "pdfjs": "3.11.174",
+ "mesures": {
+  "planning/planning-texte.pdf": {
+   "pages": [
+    {
+     "l": 595,
+     "h": 842,
+     "items": [
+      {
+       "s": "Planning du 02/11/2026 au 02/12/2026",
+       "x": 40,
+       "y": 780
+      },
+      {
+       "s": "Edite le 06/10/2026",
+       "x": 40,
+       "y": 766
+      },
+      {
+       "s": "Employe L 02/11 M 03/11 M 04/11",
+       "x": 40,
+       "y": 752
+      },
+      {
+       "s": "DUPONT Alice Jour 7h Repos Samu",
+       "x": 40,
+       "y": 738
+      },
+      {
+       "s": "ROTH Mickael Jour 7h Jour 7h Repos",
+       "x": 40,
+       "y": 724
+      }
+     ]
+    }
+   ],
+   "importTexte": "Planning du 02/11/2026 au 02/12/2026\nEdite le 06/10/2026\nEmploye L 02/11 M 03/11 M 04/11\nDUPONT Alice Jour 7h Repos Samu\nROTH Mickael Jour 7h Jour 7h Repos\n",
+   "planning": {
+    "l": 2262,
+    "h": 3200,
+    "largeur": 2262,
+    "hauteur": 3200,
+    "pages": 1,
+    "luminance": 254.1,
+    "sombres": 0.35
+   }
+  },
+  "planning/planning-scan-image.pdf": {
+   "pages": [
+    {
+     "l": 380,
+     "h": 120,
+     "items": []
+    }
+   ],
+   "planning": {
+    "l": 1520,
+    "h": 480,
+    "largeur": 1520,
+    "hauteur": 480,
+    "pages": 1,
+    "luminance": 187.52,
+    "sombres": 31.16
+   }
+  },
+  "pdf/releve-heures-synthetique.pdf": {
+   "pages": [
+    {
+     "l": 595,
+     "h": 842,
+     "items": [
+      {
+       "s": "Releve d'activite - salarie FICTIF Exemple",
+       "x": 40,
+       "y": 800
+      },
+      {
+       "s": "Periode du 24/08/2026 au 20/09/2026",
+       "x": 40,
+       "y": 782
+      },
+      {
+       "s": "Page 1/2",
+       "x": 420,
+       "y": 782
+      },
+      {
+       "s": "Lun",
+       "x": 40,
+       "y": 750
+      },
+      {
+       "s": "24/08/2026",
+       "x": 80,
+       "y": 750
+      },
+      {
+       "s": "07:00",
+       "x": 170,
+       "y": 750
+      },
+      {
+       "s": "15:30",
+       "x": 230,
+       "y": 750
+      },
+      {
+       "s": "00:30",
+       "x": 300,
+       "y": 750
+      },
+      {
+       "s": "Service ambulance",
+       "x": 370,
+       "y": 750
+      },
+      {
+       "s": "Mar",
+       "x": 40,
+       "y": 732
+      },
+      {
+       "s": "25/08/2026",
+       "x": 80,
+       "y": 732
+      },
+      {
+       "s": "06:45",
+       "x": 170,
+       "y": 732
+      },
+      {
+       "s": "17:10",
+       "x": 230,
+       "y": 732
+      },
+      {
+       "s": "00:45",
+       "x": 300,
+       "y": 732
+      },
+      {
+       "s": "Service ambulance",
+       "x": 370,
+       "y": 732
+      },
+      {
+       "s": "Mer",
+       "x": 40,
+       "y": 714
+      },
+      {
+       "s": "26/08/2026",
+       "x": 80,
+       "y": 714
+      },
+      {
+       "s": "08:00",
+       "x": 170,
+       "y": 714
+      },
+      {
+       "s": "12:00",
+       "x": 230,
+       "y": 714
+      },
+      {
+       "s": "00:00",
+       "x": 300,
+       "y": 714
+      },
+      {
+       "s": "Service ambulance",
+       "x": 370,
+       "y": 714
+      },
+      {
+       "s": "Jeu",
+       "x": 40,
+       "y": 696
+      },
+      {
+       "s": "27/08/2026",
+       "x": 80,
+       "y": 696
+      },
+      {
+       "s": "07:15",
+       "x": 170,
+       "y": 696
+      },
+      {
+       "s": "19:20",
+       "x": 230,
+       "y": 696
+      },
+      {
+       "s": "01:00",
+       "x": 300,
+       "y": 696
+      },
+      {
+       "s": "Service ambulance",
+       "x": 370,
+       "y": 696
+      },
+      {
+       "s": "Ven",
+       "x": 40,
+       "y": 678
+      },
+      {
+       "s": "28/08/2026",
+       "x": 80,
+       "y": 678
+      },
+      {
+       "s": "20:00",
+       "x": 170,
+       "y": 678
+      },
+      {
+       "s": "04:00",
+       "x": 230,
+       "y": 678
+      },
+      {
+       "s": "00:30",
+       "x": 300,
+       "y": 678
+      },
+      {
+       "s": "Service ambulance",
+       "x": 370,
+       "y": 678
+      },
+      {
+       "s": "Total TTE periode",
+       "x": 40,
+       "y": 650
+      },
+      {
+       "s": "167:55",
+       "x": 230,
+       "y": 650
+      }
+     ]
+    },
+    {
+     "l": 595,
+     "h": 842,
+     "items": [
+      {
+       "s": "Releve d'activite - salarie FICTIF Exemple",
+       "x": 40,
+       "y": 800
+      },
+      {
+       "s": "Periode du 24/08/2026 au 20/09/2026",
+       "x": 40,
+       "y": 782
+      },
+      {
+       "s": "Page 2/2",
+       "x": 420,
+       "y": 782
+      },
+      {
+       "s": "Sam",
+       "x": 40,
+       "y": 750
+      },
+      {
+       "s": "29/08/2026",
+       "x": 80,
+       "y": 750
+      },
+      {
+       "s": "Repos",
+       "x": 370,
+       "y": 750
+      },
+      {
+       "s": "Lun",
+       "x": 40,
+       "y": 732
+      },
+      {
+       "s": "31/08/2026",
+       "x": 80,
+       "y": 732
+      },
+      {
+       "s": "07:00",
+       "x": 170,
+       "y": 732
+      },
+      {
+       "s": "15:00",
+       "x": 230,
+       "y": 732
+      },
+      {
+       "s": "00:20",
+       "x": 300,
+       "y": 732
+      },
+      {
+       "s": "Service ambulance",
+       "x": 370,
+       "y": 732
+      },
+      {
+       "s": "Mar",
+       "x": 40,
+       "y": 714
+      },
+      {
+       "s": "01/09/2026",
+       "x": 80,
+       "y": 714
+      },
+      {
+       "s": "07:00",
+       "x": 170,
+       "y": 714
+      },
+      {
+       "s": "16:45",
+       "x": 230,
+       "y": 714
+      },
+      {
+       "s": "00:40",
+       "x": 300,
+       "y": 714
+      },
+      {
+       "s": "Service ambulance",
+       "x": 370,
+       "y": 714
+      },
+      {
+       "s": "Total TTE periode",
+       "x": 40,
+       "y": 686
+      },
+      {
+       "s": "167:55",
+       "x": 230,
+       "y": 686
+      }
+     ]
+    }
+   ],
+   "importTexte": "Releve d'activite - salarie FICTIF Exemple\nPeriode du 24/08/2026 au 20/09/2026 Page 1/2\nLun 24/08/2026 07:00 15:30 00:30 Service ambulance\nMar 25/08/2026 06:45 17:10 00:45 Service ambulance\nMer 26/08/2026 08:00 12:00 00:00 Service ambulance\nJeu 27/08/2026 07:15 19:20 01:00 Service ambulance\nVen 28/08/2026 20:00 04:00 00:30 Service ambulance\nTotal TTE periode 167:55\nReleve d'activite - salarie FICTIF Exemple\nPeriode du 24/08/2026 au 20/09/2026 Page 2/2\nSam 29/08/2026 Repos\nLun 31/08/2026 07:00 15:00 00:20 Service ambulance\nMar 01/09/2026 07:00 16:45 00:40 Service ambulance\nTotal TTE periode 167:55\n",
+   "planning": {
+    "l": 2262,
+    "h": 3200,
+    "largeur": 2262,
+    "hauteur": 3200,
+    "pages": 2,
+    "luminance": 253.16,
+    "sombres": 0.72
+   }
+  },
+  "pdf/romi1-texte-synthetique.pdf": {
+   "pages": [
+    {
+     "l": 595,
+     "h": 842,
+     "items": [
+      {
+       "s": "ROMI1 - Releve mensuel FICTIF",
+       "x": 40,
+       "y": 800
+      },
+      {
+       "s": "Salarie : EXEMPLE Fictif",
+       "x": 40,
+       "y": 780
+      },
+      {
+       "s": "Periode du 24/08/2026 au 20/09/2026",
+       "x": 300,
+       "y": 780
+      },
+      {
+       "s": "Temps de travail effectif periode",
+       "x": 40,
+       "y": 740
+      },
+      {
+       "s": "167,92",
+       "x": 420,
+       "y": 740
+      },
+      {
+       "s": "Jours de presence periode",
+       "x": 40,
+       "y": 718
+      },
+      {
+       "s": "18",
+       "x": 420,
+       "y": 718
+      },
+      {
+       "s": "Heures supplementaires periode",
+       "x": 40,
+       "y": 696
+      },
+      {
+       "s": "42,58",
+       "x": 420,
+       "y": 696
+      },
+      {
+       "s": "Temps de travail effectif annee",
+       "x": 40,
+       "y": 674
+      },
+      {
+       "s": "1 412,50",
+       "x": 420,
+       "y": 674
+      },
+      {
+       "s": "Heures supplementaires annee",
+       "x": 40,
+       "y": 652
+      },
+      {
+       "s": "210,25",
+       "x": 420,
+       "y": 652
+      },
+      {
+       "s": "Jours de presence annee",
+       "x": 40,
+       "y": 630
+      },
+      {
+       "s": "151",
+       "x": 420,
+       "y": 630
+      },
+      {
+       "s": "Solde CP N-1",
+       "x": 40,
+       "y": 608
+      },
+      {
+       "s": "12,50",
+       "x": 420,
+       "y": 608
+      },
+      {
+       "s": "CP N acquis",
+       "x": 40,
+       "y": 586
+      },
+      {
+       "s": "20,00",
+       "x": 420,
+       "y": 586
+      },
+      {
+       "s": "CP N pris",
+       "x": 40,
+       "y": 564
+      },
+      {
+       "s": "5,00",
+       "x": 420,
+       "y": 564
+      },
+      {
+       "s": "Solde CP N",
+       "x": 40,
+       "y": 542
+      },
+      {
+       "s": "27,50",
+       "x": 420,
+       "y": 542
+      },
+      {
+       "s": "Repos compensateur precedent",
+       "x": 40,
+       "y": 520
+      },
+      {
+       "s": "3,50",
+       "x": 420,
+       "y": 520
+      },
+      {
+       "s": "Repos compensateur acquis",
+       "x": 40,
+       "y": 498
+      },
+      {
+       "s": "2,00",
+       "x": 420,
+       "y": 498
+      },
+      {
+       "s": "Repos compensateur solde",
+       "x": 40,
+       "y": 476
+      },
+      {
+       "s": "5,50",
+       "x": 420,
+       "y": 476
+      },
+      {
+       "s": "Salaire de base heures",
+       "x": 40,
+       "y": 454
+      },
+      {
+       "s": "151,67",
+       "x": 420,
+       "y": 454
+      },
+      {
+       "s": "Depassement amplitude",
+       "x": 40,
+       "y": 432
+      },
+      {
+       "s": "0,75",
+       "x": 420,
+       "y": 432
+      },
+      {
+       "s": "HS 125% eligibles",
+       "x": 40,
+       "y": 410
+      },
+      {
+       "s": "32,00",
+       "x": 420,
+       "y": 410
+      },
+      {
+       "s": "HS 125% payees",
+       "x": 40,
+       "y": 388
+      },
+      {
+       "s": "32,00",
+       "x": 420,
+       "y": 388
+      },
+      {
+       "s": "HS 150% eligibles",
+       "x": 40,
+       "y": 366
+      },
+      {
+       "s": "30,92",
+       "x": 420,
+       "y": 366
+      },
+      {
+       "s": "HS 150% payees",
+       "x": 40,
+       "y": 344
+      },
+      {
+       "s": "30,92",
+       "x": 420,
+       "y": 344
+      },
+      {
+       "s": "Prime anciennete %",
+       "x": 40,
+       "y": 322
+      },
+      {
+       "s": "6,00",
+       "x": 420,
+       "y": 322
+      },
+      {
+       "s": "Habillage montant",
+       "x": 40,
+       "y": 300
+      },
+      {
+       "s": "37,80",
+       "x": 420,
+       "y": 300
+      },
+      {
+       "s": "Indemnites de repas",
+       "x": 40,
+       "y": 278
+      },
+      {
+       "s": "13",
+       "x": 420,
+       "y": 278
+      },
+      {
+       "s": "Indemnites de repas unique",
+       "x": 40,
+       "y": 256
+      },
+      {
+       "s": "2",
+       "x": 420,
+       "y": 256
+      }
+     ]
+    }
+   ],
+   "importTexte": "ROMI1 - Releve mensuel FICTIF\nSalarie : EXEMPLE Fictif Periode du 24/08/2026 au 20/09/2026\nTemps de travail effectif periode 167,92\nJours de presence periode 18\nHeures supplementaires periode 42,58\nTemps de travail effectif annee 1 412,50\nHeures supplementaires annee 210,25\nJours de presence annee 151\nSolde CP N-1 12,50\nCP N acquis 20,00\nCP N pris 5,00\nSolde CP N 27,50\nRepos compensateur precedent 3,50\nRepos compensateur acquis 2,00\nRepos compensateur solde 5,50\nSalaire de base heures 151,67\nDepassement amplitude 0,75\nHS 125% eligibles 32,00\nHS 125% payees 32,00\nHS 150% eligibles 30,92\nHS 150% payees 30,92\nPrime anciennete % 6,00\nHabillage montant 37,80\nIndemnites de repas 13\nIndemnites de repas unique 2\n",
+   "romiItems": [
+    {
+     "s": "ROMI1 - Releve mensuel FICTIF",
+     "x0": 40,
+     "x1": 229.98,
+     "yc": 38.1,
+     "h": 13
+    },
+    {
+     "s": "Salarie : EXEMPLE Fictif",
+     "x0": 40,
+     "x1": 150.59,
+     "yc": 59,
+     "h": 10
+    },
+    {
+     "s": "Periode du 24/08/2026 au 20/09/2026",
+     "x0": 300,
+     "x1": 467.9,
+     "yc": 59,
+     "h": 10
+    },
+    {
+     "s": "Temps de travail effectif periode",
+     "x0": 40,
+     "x1": 182.28,
+     "yc": 99,
+     "h": 10
+    },
+    {
+     "s": "167,92",
+     "x0": 420,
+     "x1": 450.58,
+     "yc": 99,
+     "h": 10
+    },
+    {
+     "s": "Jours de presence periode",
+     "x0": 40,
+     "x1": 158.39,
+     "yc": 121,
+     "h": 10
+    },
+    {
+     "s": "18",
+     "x0": 420,
+     "x1": 431.12,
+     "yc": 121,
+     "h": 10
+    },
+    {
+     "s": "Heures supplementaires periode",
+     "x0": 40,
+     "x1": 184.5,
+     "yc": 143,
+     "h": 10
+    },
+    {
+     "s": "42,58",
+     "x0": 420,
+     "x1": 445.02,
+     "yc": 143,
+     "h": 10
+    },
+    {
+     "s": "Temps de travail effectif annee",
+     "x0": 40,
+     "x1": 176.73,
+     "yc": 165,
+     "h": 10
+    },
+    {
+     "s": "1 412,50",
+     "x0": 420,
+     "x1": 458.92,
+     "yc": 165,
+     "h": 10
+    },
+    {
+     "s": "Heures supplementaires annee",
+     "x0": 40,
+     "x1": 178.95,
+     "yc": 187,
+     "h": 10
+    },
+    {
+     "s": "210,25",
+     "x0": 420,
+     "x1": 450.58,
+     "yc": 187,
+     "h": 10
+    },
+    {
+     "s": "Jours de presence annee",
+     "x0": 40,
+     "x1": 152.84,
+     "yc": 209,
+     "h": 10
+    },
+    {
+     "s": "151",
+     "x0": 420,
+     "x1": 436.68,
+     "yc": 209,
+     "h": 10
+    },
+    {
+     "s": "Solde CP N-1",
+     "x0": 40,
+     "x1": 101.13,
+     "yc": 231,
+     "h": 10
+    },
+    {
+     "s": "12,50",
+     "x0": 420,
+     "x1": 445.02,
+     "yc": 231,
+     "h": 10
+    },
+    {
+     "s": "CP N acquis",
+     "x0": 40,
+     "x1": 95.57,
+     "yc": 253,
+     "h": 10
+    },
+    {
+     "s": "20,00",
+     "x0": 420,
+     "x1": 445.02,
+     "yc": 253,
+     "h": 10
+    },
+    {
+     "s": "CP N pris",
+     "x0": 40,
+     "x1": 82.78,
+     "yc": 275,
+     "h": 10
+    },
+    {
+     "s": "5,00",
+     "x0": 420,
+     "x1": 439.46,
+     "yc": 275,
+     "h": 10
+    },
+    {
+     "s": "Solde CP N",
+     "x0": 40,
+     "x1": 92.24,
+     "yc": 297,
+     "h": 10
+    },
+    {
+     "s": "27,50",
+     "x0": 420,
+     "x1": 445.02,
+     "yc": 297,
+     "h": 10
+    },
+    {
+     "s": "Repos compensateur precedent",
+     "x0": 40,
+     "x1": 182.29,
+     "yc": 319,
+     "h": 10
+    },
+    {
+     "s": "3,50",
+     "x0": 420,
+     "x1": 439.46,
+     "yc": 319,
+     "h": 10
+    },
+    {
+     "s": "Repos compensateur acquis",
+     "x0": 40,
+     "x1": 166.72,
+     "yc": 341,
+     "h": 10
+    },
+    {
+     "s": "2,00",
+     "x0": 420,
+     "x1": 439.46,
+     "yc": 341,
+     "h": 10
+    },
+    {
+     "s": "Repos compensateur solde",
+     "x0": 40,
+     "x1": 161.72,
+     "yc": 363,
+     "h": 10
+    },
+    {
+     "s": "5,50",
+     "x0": 420,
+     "x1": 439.46,
+     "yc": 363,
+     "h": 10
+    },
+    {
+     "s": "Salaire de base heures",
+     "x0": 40,
+     "x1": 142.83,
+     "yc": 385,
+     "h": 10
+    },
+    {
+     "s": "151,67",
+     "x0": 420,
+     "x1": 450.58,
+     "yc": 385,
+     "h": 10
+    },
+    {
+     "s": "Depassement amplitude",
+     "x0": 40,
+     "x1": 147.82,
+     "yc": 407,
+     "h": 10
+    },
+    {
+     "s": "0,75",
+     "x0": 420,
+     "x1": 439.46,
+     "yc": 407,
+     "h": 10
+    },
+    {
+     "s": "HS 125% eligibles",
+     "x0": 40,
+     "x1": 121.14,
+     "yc": 429,
+     "h": 10
+    },
+    {
+     "s": "32,00",
+     "x0": 420,
+     "x1": 445.02,
+     "yc": 429,
+     "h": 10
+    },
+    {
+     "s": "HS 125% payees",
+     "x0": 40,
+     "x1": 117.26,
+     "yc": 451,
+     "h": 10
+    },
+    {
+     "s": "32,00",
+     "x0": 420,
+     "x1": 445.02,
+     "yc": 451,
+     "h": 10
+    },
+    {
+     "s": "HS 150% eligibles",
+     "x0": 40,
+     "x1": 121.14,
+     "yc": 473,
+     "h": 10
+    },
+    {
+     "s": "30,92",
+     "x0": 420,
+     "x1": 445.02,
+     "yc": 473,
+     "h": 10
+    },
+    {
+     "s": "HS 150% payees",
+     "x0": 40,
+     "x1": 117.26,
+     "yc": 495,
+     "h": 10
+    },
+    {
+     "s": "30,92",
+     "x0": 420,
+     "x1": 445.02,
+     "yc": 495,
+     "h": 10
+    },
+    {
+     "s": "Prime anciennete %",
+     "x0": 40,
+     "x1": 129.48,
+     "yc": 517,
+     "h": 10
+    },
+    {
+     "s": "6,00",
+     "x0": 420,
+     "x1": 439.46,
+     "yc": 517,
+     "h": 10
+    },
+    {
+     "s": "Habillage montant",
+     "x0": 40,
+     "x1": 120.59,
+     "yc": 539,
+     "h": 10
+    },
+    {
+     "s": "37,80",
+     "x0": 420,
+     "x1": 445.02,
+     "yc": 539,
+     "h": 10
+    },
+    {
+     "s": "Indemnites de repas",
+     "x0": 40,
+     "x1": 130.6,
+     "yc": 561,
+     "h": 10
+    },
+    {
+     "s": "13",
+     "x0": 420,
+     "x1": 431.12,
+     "yc": 561,
+     "h": 10
+    },
+    {
+     "s": "Indemnites de repas unique",
+     "x0": 40,
+     "x1": 163.4,
+     "yc": 583,
+     "h": 10
+    },
+    {
+     "s": "2",
+     "x0": 420,
+     "x1": 425.56,
+     "yc": 583,
+     "h": 10
+    }
+   ],
+   "romiLecture": {
+    "source": "pdf",
+    "ok": false,
+    "canonical": {
+     "periodStart": "2026-08-24",
+     "periodEnd": "2026-09-20",
+     "ttePeriodH": null,
+     "presenceDays": null,
+     "hsPeriodH": null,
+     "tteYearH": null,
+     "hsYearH": null,
+     "presenceYearDays": null,
+     "cpN1PreviousBalance": null,
+     "cpN1Acquired": null,
+     "cpN1Taken": null,
+     "cpN1Balance": null,
+     "cpNPreviousBalance": null,
+     "cpNAcquired": null,
+     "cpNTaken": null,
+     "cpNBalance": null,
+     "rcPreviousH": null,
+     "rcAcquiredH": null,
+     "rcTakenH": null,
+     "rcBalanceH": null,
+     "salaryBaseH": null,
+     "amplitudeOverH": null,
+     "hs125EligibleH": null,
+     "hs125PaidH": null,
+     "hs125ToRcH": null,
+     "hs150EligibleH": null,
+     "hs150PaidH": null,
+     "hs150ToRcH": null,
+     "seniorityPct": null,
+     "habillageEur": null,
+     "mealCount": null,
+     "uniqueMealCount": null
+    },
+    "statuts": {
+     "periodStart": "ok",
+     "periodEnd": "ok",
+     "ttePeriodH": "missing",
+     "presenceDays": "missing",
+     "hsPeriodH": "missing",
+     "tteYearH": "missing",
+     "hsYearH": "missing",
+     "presenceYearDays": "missing",
+     "cpN1PreviousBalance": "missing",
+     "cpN1Acquired": "missing",
+     "cpN1Taken": "missing",
+     "cpN1Balance": "missing",
+     "cpNPreviousBalance": "missing",
+     "cpNAcquired": "missing",
+     "cpNTaken": "missing",
+     "cpNBalance": "missing",
+     "rcPreviousH": "missing",
+     "rcAcquiredH": "missing",
+     "rcTakenH": "missing",
+     "rcBalanceH": "missing",
+     "salaryBaseH": "missing",
+     "amplitudeOverH": "missing",
+     "hs125EligibleH": "missing",
+     "hs125PaidH": "missing",
+     "hs125ToRcH": "missing",
+     "hs150EligibleH": "missing",
+     "hs150PaidH": "missing",
+     "hs150ToRcH": "missing",
+     "seniorityPct": "missing",
+     "habillageEur": "missing",
+     "mealCount": "missing",
+     "uniqueMealCount": "missing"
+    }
+   }
+  },
+  "pdf/bulletin-synthetique.pdf": {
+   "pages": [
+    {
+     "l": 595,
+     "h": 842,
+     "items": [
+      {
+       "s": "BULLETIN DE PAIE - EXEMPLE FICTIF",
+       "x": 40,
+       "y": 800
+      },
+      {
+       "s": "Periode : septembre 2026",
+       "x": 40,
+       "y": 778
+      },
+      {
+       "s": "Salarie : EXEMPLE Fictif",
+       "x": 360,
+       "y": 778
+      },
+      {
+       "s": "Salaire de base",
+       "x": 40,
+       "y": 730
+      },
+      {
+       "s": "151,67",
+       "x": 250,
+       "y": 730
+      },
+      {
+       "s": "13,8000",
+       "x": 330,
+       "y": 730
+      },
+      {
+       "s": "2 093,05",
+       "x": 450,
+       "y": 730
+      },
+      {
+       "s": "Heures supplementaires 25%",
+       "x": 40,
+       "y": 706
+      },
+      {
+       "s": "16,00",
+       "x": 250,
+       "y": 706
+      },
+      {
+       "s": "17,2500",
+       "x": 330,
+       "y": 706
+      },
+      {
+       "s": "276,00",
+       "x": 450,
+       "y": 706
+      },
+      {
+       "s": "Heures supplementaires 50%",
+       "x": 40,
+       "y": 682
+      },
+      {
+       "s": "26,58",
+       "x": 250,
+       "y": 682
+      },
+      {
+       "s": "20,7000",
+       "x": 330,
+       "y": 682
+      },
+      {
+       "s": "550,21",
+       "x": 450,
+       "y": 682
+      },
+      {
+       "s": "Prime d'anciennete",
+       "x": 40,
+       "y": 658
+      },
+      {
+       "s": "6,00 %",
+       "x": 330,
+       "y": 658
+      },
+      {
+       "s": "125,58",
+       "x": 450,
+       "y": 658
+      },
+      {
+       "s": "Indemnite de repas",
+       "x": 40,
+       "y": 634
+      },
+      {
+       "s": "11",
+       "x": 250,
+       "y": 634
+      },
+      {
+       "s": "15,70",
+       "x": 330,
+       "y": 634
+      },
+      {
+       "s": "172,70",
+       "x": 450,
+       "y": 634
+      },
+      {
+       "s": "Indemnite de repas unique",
+       "x": 40,
+       "y": 610
+      },
+      {
+       "s": "3",
+       "x": 250,
+       "y": 610
+      },
+      {
+       "s": "9,69",
+       "x": 330,
+       "y": 610
+      },
+      {
+       "s": "29,07",
+       "x": 450,
+       "y": 610
+      },
+      {
+       "s": "Habillage deshabillage",
+       "x": 40,
+       "y": 586
+      },
+      {
+       "s": "3,00",
+       "x": 250,
+       "y": 586
+      },
+      {
+       "s": "12,6000",
+       "x": 330,
+       "y": 586
+      },
+      {
+       "s": "37,80",
+       "x": 450,
+       "y": 586
+      },
+      {
+       "s": "Total brut",
+       "x": 40,
+       "y": 562
+      },
+      {
+       "s": "3 284,41",
+       "x": 450,
+       "y": 562
+      },
+      {
+       "s": "Net a payer",
+       "x": 40,
+       "y": 538
+      },
+      {
+       "s": "2 512,77",
+       "x": 450,
+       "y": 538
+      }
+     ]
+    }
+   ],
+   "importTexte": "BULLETIN DE PAIE - EXEMPLE FICTIF\nPeriode : septembre 2026 Salarie : EXEMPLE Fictif\nSalaire de base 151,67 13,8000 2 093,05\nHeures supplementaires 25% 16,00 17,2500 276,00\nHeures supplementaires 50% 26,58 20,7000 550,21\nPrime d'anciennete 6,00 % 125,58\nIndemnite de repas 11 15,70 172,70\nIndemnite de repas unique 3 9,69 29,07\nHabillage deshabillage 3,00 12,6000 37,80\nTotal brut 3 284,41\nNet a payer 2 512,77\n",
+   "bulletin": {
+    "mois": "2026-09",
+    "brut": null,
+    "net": null,
+    "hNorm": 151.67,
+    "hs25H": 16,
+    "hs50H": 26.58,
+    "idajH": null,
+    "prime": 6,
+    "anciennete": null,
+    "ancienneteTxt": null,
+    "habH": null,
+    "habillageRate": null,
+    "habillageEur": null,
+    "irN": 11,
+    "iruN": 3,
+    "cpN1": {
+     "acquis": null,
+     "pris": null,
+     "solde": null
+    },
+    "cpN": {
+     "acquis": null,
+     "pris": null,
+     "solde": null
+    },
+    "rcAvant": null,
+    "rcApres": null,
+    "periodStart": null,
+    "periodEnd": null,
+    "_specialized": true,
+    "_source": "bulletin-ocr-lines-v2",
+    "_ocrLines": 11,
+    "_ocrChars": 413,
+    "_ocrDebug": [
+     {
+      "page": 1,
+      "text": "BULLETIN DE PAIE - EXEMPLE FICTIF"
+     },
+     {
+      "page": 1,
+      "text": "Periode : septembre 2026 Salarie : EXEMPLE Fictif"
+     },
+     {
+      "page": 1,
+      "text": "Salaire de base 151,67 13,8000 2 093,05"
+     },
+     {
+      "page": 1,
+      "text": "Heures supplementaires 25% 16,00 17,2500 276,00"
+     },
+     {
+      "page": 1,
+      "text": "Heures supplementaires 50% 26,58 20,7000 550,21"
+     },
+     {
+      "page": 1,
+      "text": "Prime d'anciennete 6,00 % 125,58"
+     },
+     {
+      "page": 1,
+      "text": "Indemnite de repas 11 15,70 172,70"
+     },
+     {
+      "page": 1,
+      "text": "Indemnite de repas unique 3 9,69 29,07"
+     },
+     {
+      "page": 1,
+      "text": "Habillage deshabillage 3,00 12,6000 37,80"
+     },
+     {
+      "page": 1,
+      "text": "Total brut 3 284,41"
+     },
+     {
+      "page": 1,
+      "text": "Net a payer 2 512,77"
+     }
+    ]
+   }
+  },
+  "pdf/scan-jpeg-synthetique.pdf": {
+   "pages": [
+    {
+     "l": 595,
+     "h": 842,
+     "items": []
+    }
+   ],
+   "planning": {
+    "l": 1240,
+    "h": 1754,
+    "largeur": 1240,
+    "hauteur": 1754,
+    "pages": 1,
+    "luminance": 229.26,
+    "sombres": 10.09
+   }
+  },
+  "pdf/scan-jpx-synthetique.pdf": {
+   "pages": [
+    {
+     "l": 595,
+     "h": 842,
+     "items": []
+    }
+   ],
+   "planning": {
+    "l": 1240,
+    "h": 1754,
+    "largeur": 1240,
+    "hauteur": 1754,
+    "pages": 1,
+    "luminance": 229.27,
+    "sombres": 10.09
+   }
+  }
+ }
+}

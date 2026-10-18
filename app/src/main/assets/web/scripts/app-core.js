@@ -248,9 +248,9 @@ function cdRaw(k){
   if(d.t==='T'){
     const a=P(d.deb);
     let b0=P(d.fin);
-    if(b0==null && d.running && d.startEpoch){ const now=new Date(); b0=now.getHours()*60+now.getMinutes(); }
+    let live=false; if(b0==null && d.running && d.startEpoch){ const now=new Date(); b0=now.getHours()*60+now.getMinutes(); live=true; }
     if(a==null||b0==null){r.al.push({lvl:'b',m:'Horaires incomplets'});return r}
-    const b=b0<=a?b0+1440:b0, br=b-a;
+    const b=(live&&b0===a)?b0:(b0<=a?b0+1440:b0), br=b-a; /* V37.6.0 : service en cours dans sa minute de début = 0, jamais +24 h */
     const mealCovered=mhCoveredMealWindow(a,b,S);
     const mealChoice=mhMealChoice(d);
     const ep=mhEffectivePauses(d,a,b);
@@ -282,9 +282,9 @@ function cdRaw(k){
   else if(d.t==='NUIT'){
     const a=P(d.deb);
     let b0=P(d.fin);
-    if(b0==null && d.running && d.startEpoch){ const now=new Date(); b0=now.getHours()*60+now.getMinutes(); }
+    let live=false; if(b0==null && d.running && d.startEpoch){ const now=new Date(); b0=now.getHours()*60+now.getMinutes(); live=true; }
     if(a!=null&&b0!=null){
-      const b=b0<=a?b0+1440:b0,br=b-a;
+      const b=(live&&b0===a)?b0:(b0<=a?b0+1440:b0),br=b-a;
       const ep=mhEffectivePauses(d,a,b);
       r.pz=ep.pz; ep.al.forEach(x=>r.al.push(x));
       r.amp=br; r.tte=br-r.pz;
