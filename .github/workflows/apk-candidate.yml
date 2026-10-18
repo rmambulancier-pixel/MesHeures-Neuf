@@ -83,7 +83,12 @@ jobs:
       - name: Compiler (assembleDebug)
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          SIGN=""
+          if [ -f ~/.android/debug.keystore ]; then
+            # Signature imposée avec la clé du Pixel (sinon Gradle peut en générer une autre).
+            SIGN="-Pandroid.injected.signing.store.file=$HOME/.android/debug.keystore -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android"
+          fi
+          ./gradlew --no-daemon assembleDebug $SIGN
 
       - name: Empreintes
         run: |
