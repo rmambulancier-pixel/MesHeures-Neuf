@@ -72,7 +72,11 @@ jobs:
             echo "::warning::Secret DEBUG_KEYSTORE_B64 absent : l'APK sera compilé mais pas publié (il ne pourrait pas s'installer par-dessus ton application)."
           else
             mkdir -p ~/.android
-            printf '%s' "$KS" | base64 -d > ~/.android/debug.keystore
+            printf '%s' "$KS" | tr -d ' \r\n\t' | base64 -d > ~/.android/debug.keystore
+            # AGP lit la clé dans $ANDROID_USER_HOME s'il est défini, sinon ~/.android
+            if [ -n "$ANDROID_USER_HOME" ]; then mkdir -p "$ANDROID_USER_HOME"; cp ~/.android/debug.keystore "$ANDROID_USER_HOME/debug.keystore"; fi
+            FP=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android 2>&1 | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+            echo "::notice::Clé fournie : $(stat -c%s ~/.android/debug.keystore) octets, certificat ${FP:-illisible}, ANDROID_USER_HOME=${ANDROID_USER_HOME:-non défini}"
             echo "presente=oui" >> "$GITHUB_OUTPUT"
           fi
 
@@ -101,7 +105,7 @@ jobs:
           ATTENDU=8da22d7bacbe5d2e71380e22a04e01eb8cf5488a890aad66e6c400d8e4aa7aea
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           OBTENU=$("$BT/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
-          echo "attendu : $ATTENDU"; echo "obtenu  : $OBTENU"
+          echo "::notice::Signature APK attendue $ATTENDU, obtenue ${OBTENU:-illisible}"
           if [ "$OBTENU" != "$ATTENDU" ]; then
             echo "::error::Signature différente de celle de l'application installée : APK non publié."
             exit 1
