@@ -94,6 +94,20 @@ jobs:
             echo "Clé de signature fournie : ${{ steps.cle.outputs.presente }}"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Vérifier la signature (clé de l'application installée)
+        if: steps.cle.outputs.presente == 'oui'
+        # Certificat de la clé debug du Pixel (identique sur les APK V37.5.0 à V37.6.0-E).
+        run: |
+          ATTENDU=8da22d7bacbe5d2e71380e22a04e01eb8cf5488a890aad66e6c400d8e4aa7aea
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          OBTENU=$("$BT/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+          echo "attendu : $ATTENDU"; echo "obtenu  : $OBTENU"
+          if [ "$OBTENU" != "$ATTENDU" ]; then
+            echo "::error::Signature différente de celle de l'application installée : APK non publié."
+            exit 1
+          fi
+          echo "Signature conforme : l'APK s'installe par-dessus l'application existante." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publier l'APK (artefact de la compilation)
         if: steps.cle.outputs.presente == 'oui'
         uses: actions/upload-artifact@v4
