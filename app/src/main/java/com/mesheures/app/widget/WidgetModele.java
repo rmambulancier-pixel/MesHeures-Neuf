@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * V37.8.0-B : contenu du widget, logique PURE (aucune API Android, testable dans la JVM).
+ * V37.8.0-C : contenu du widget, logique PURE (aucune API Android, testable dans la JVM).
  *
  * Entrées : le résumé envoyé par l'application (MHWidget, app-v378-widget.js), l'heure du téléphone et les services
  * programmés connus d'Android (ProgrammationPlan). Aucune règle métier n'est calculée ici : chaque chiffre vient du
@@ -29,6 +29,15 @@ public final class WidgetModele {
     static final String[] JOURS = {"lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"};
     static final String[] JOURS_COURTS = {"Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim."};
     static final String[] MOIS = {"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"};
+
+    /** V37.8.0-C : une ligne du widget « Semaine et paie ». */
+    public static final class Jour {
+        public String nom = "";             /* « Lun 19 » */
+        public String valeur = "—";         /* « 7h10 », « RC », « — » */
+        public int pourcent = 0;            /* barre : TTE sur 12 h */
+        public boolean aujourdhui = false;
+        public boolean depasse = false;     /* TTE au-delà du maximum quotidien (10 h, accord du 16/06/2016, art. 4) */
+    }
 
     /** Ce que le widget affiche. Chaîne vide : ligne masquée. */
     public static final class Vue {
@@ -47,6 +56,9 @@ public final class WidgetModele {
         public String net = "";
         public String pied = "";
         public boolean perime = false;
+        public String semaineTitre = "";    /* « Semaine du 19/10 » */
+        public String semaineTotal = "";    /* « 22h41 / 48h00 » */
+        public List<Jour> jours = new ArrayList<>();
     }
 
     public static Vue construire(String json, long maintenant, ZoneId zone, List<ProgrammationPlan.Item> programmes) {
@@ -74,7 +86,7 @@ public final class WidgetModele {
                 String deb = texte(jour, "deb");
                 v.principal = deb.isEmpty() ? "En service" : "En service depuis " + h(deb);
                 v.chronoDepuis = (long) nombre(jour, "debutEpoch");
-                /* V37.8.0-B : le chronomètre donne le temps écoulé ; le TTE (pauses déduites) est celui du dernier résumé, daté. */
+                /* V37.8.0-C : le chronomètre donne le temps écoulé ; le TTE (pauses déduites) est celui du dernier résumé, daté. */
                 v.detail = "Pause " + hm(nombre(jour, "pauseMin")) + " · TTE " + hm(nombre(jour, "tteMin")) + " à " + heure(Instant.ofEpochMilli(genere).atZone(zone));
             } else if ("T".equals(type) || "NUIT".equals(type)) {
                 String deb = texte(jour, "deb"), fin = texte(jour, "fin");
@@ -120,6 +132,25 @@ public final class WidgetModele {
             double tte = nombre(s, "tteMin"), max = nombre(s, "maxMin");
             v.semaine = "Semaine " + hm(tte) + (max > 0 ? " / " + hm(max) : "");
             if (max > 0) { v.semainePourcent = (int) Math.min(100, Math.round(tte * 100 / max)); v.semaineDepassee = tte > max; }
+            v.semaineTitre = "Semaine du " + court(date(texte(s, "debut")));
+            v.semaineTotal = hm(tte) + (max > 0 ? " / " + hm(max) : "");
+            double jourMax = nombre(s, "jourMaxMin");
+            Object liste = s.get("jours");
+            if (liste instanceof List) for (Object x : (List<?>) liste) {
+                if (!(x instanceof Map)) continue;
+                Map<String, Object> j = cast(x);
+                LocalDate d = date(texte(j, "date"));
+                if (d == null) continue;
+                Jour l = new Jour();
+                l.nom = JOURS_COURTS[d.getDayOfWeek().getValue() - 1].replace(".", "") + " " + d.getDayOfMonth();
+                double m = nombre(j, "tteMin");
+                String tx = texte(j, "texte");
+                l.valeur = m > 0 ? hm(m) : (tx.isEmpty() ? "—" : tx);
+                l.pourcent = (int) Math.min(100, Math.round(m * 100 / 720));
+                l.aujourdhui = d.equals(auj);
+                l.depasse = jourMax > 0 && m > jourMax;
+                v.jours.add(l);
+            }
         }
 
         /* Relevé en cours */
@@ -131,7 +162,7 @@ public final class WidgetModele {
             if (r.get("netCents") instanceof Double) v.net = euros(nombre(r, "netCents"));
         }
 
-        /* V37.8.0-B : pied seulement quand il faut agir (résumé d'un autre jour) ; sinon la place sert au relevé. */
+        /* V37.8.0-C : pied seulement quand il faut agir (résumé d'un autre jour) ; sinon la place sert au relevé. */
         v.pied = frais ? "" : (date == null ? "Ouvre MesHeures" : "Données du " + court(date) + " · ouvre MesHeures");
         return v;
     }

@@ -13,12 +13,19 @@
   <provider android:name="androidx.core.content.FileProvider" android:authorities="com.mesheures.app.fileprovider" android:exported="false" android:grantUriPermissions="true">
    <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/>
   </provider>
-  <receiver android:name=".widget.MhWidgetProvider" android:exported="true" android:label="MesHeures">
+  <receiver android:name=".widget.MhWidgetProvider" android:exported="true" android:label="MesHeures · Service">
    <intent-filter>
     <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
     <action android:name="com.mesheures.app.widget.REFRESH"/>
    </intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/mh_widget_info"/>
+  </receiver>
+  <!-- V37.8.0-C : second widget -->
+  <receiver android:name=".widget.MhWidgetSemaineProvider" android:exported="true" android:label="MesHeures · Semaine et paie">
+   <intent-filter>
+    <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+   </intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/mh_widget_semaine_info"/>
   </receiver>
   <receiver android:name=".programmation.ProgrammationReceiver" android:exported="false"/>
   <receiver android:name=".programmation.ProgrammationSystemReceiver" android:exported="true">

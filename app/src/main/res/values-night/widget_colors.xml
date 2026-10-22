@@ -1,5 +1,5 @@
 <resources>
-    <!-- V37.8.0-B : palette Material 3 du widget, thème sombre. -->
+    <!-- V37.8.0-C : palette Material 3 du widget, thème sombre. -->
     <color name="wg_surface">#1B211C</color>
     <color name="wg_on">#DEE5DC</color>
     <color name="wg_onv">#BFC9BD</color>

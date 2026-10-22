@@ -1,5 +1,5 @@
 /*
- * MesHeures V37.8.0-B : données du widget Android, source unique.
+ * MesHeures V37.8.0-A : données du widget Android, source unique (jours de la semaine : V37.8.0-C).
  *
  * Avant : trois scripts (app-pwa.js, deux blocs d'app-v33-assistant.js) écrivaient chacun leur version des données,
  * le dernier écrit gagnait. HS, brut et net suivaient la période choisie dans l'écran Paie, les alertes venaient d'un
@@ -56,11 +56,18 @@
     return {date:n.k,libelle:TYPES[d.t]||'Service',deb:HM.test(String(d.deb||''))?d.deb:null,fin:HM.test(String(d.fin||''))?d.fin:null,source:'saisie'};
   }
 
+  /* V37.8.0-C : abréviations des types sans heures, pour la ligne d'un jour (widget « Semaine et paie »). */
+  const COURTS={REPOS:'Repos',RC:'RC',CP:'CP',MAL:'Maladie',FORMATION:'Formation',MISE_A_NIVEAU:'Formation',VISITE_MEDICALE:'Visite',REUNION:'Réunion',AUTRE_ACTIVITE:'Autre'};
   function semaine(k){
-    const debut=safe(()=>mono(k),k);let tte=0;
-    for(let i=0;i<7;i++){const x=safe(()=>addD(debut,i),null);if(x)tte+=num(calc(x).tte)}
+    const debut=safe(()=>mono(k),k),D=jours(),enCours=serviceEnCours(k);let tte=0;const liste=[];
+    for(let i=0;i<7;i++){const x=safe(()=>addD(debut,i),null);if(!x)continue;
+      const r=calc(x),m=mn(r.tte),d=D[x];tte+=num(r.tte);
+      /* journée vide (REPOS sans rien) : non saisie, « — » ; journée de travail : son TTE ; autre type : son nom court */
+      const vide=!d||(d.t==='REPOS'&&!d.deb&&!d.fin&&!d.note&&!(Array.isArray(d.p)&&d.p.length));
+      liste.push({date:x,type:d&&d.t?String(d.t):'',tteMin:m,texte:travail(d)?'':vide?'':(COURTS[d.t]||TYPES[d.t]||''),enService:x===enCours})}
     const max=num(safe(()=>root.MH_LEGAL.rules.weeklyMax.value,48))||48;
-    return {debut,fin:safe(()=>addD(debut,6),debut),tteMin:mn(tte),maxMin:Math.round(max*60)};
+    const jourMax=num(safe(()=>root.MH_LEGAL.rules.tteDaily.value,10))||10;
+    return {debut,fin:safe(()=>addD(debut,6),debut),tteMin:mn(tte),maxMin:Math.round(max*60),jourMaxMin:Math.round(jourMax*60),jours:liste};
   }
 
   /* Relevé en cours (4 semaines contenant aujourd'hui), indépendant de DB.per (écran Paie). */

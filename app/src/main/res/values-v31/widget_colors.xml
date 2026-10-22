@@ -1,5 +1,5 @@
 <resources>
-    <!-- V37.8.0-B : Android 12+ : couleurs dynamiques (Material You, tirées du fond d'écran), thème clair. -->
+    <!-- V37.8.0-C : Android 12+ : couleurs dynamiques (Material You, tirées du fond d'écran), thème clair. -->
     <color name="wg_surface">@android:color/system_neutral1_50</color>
     <color name="wg_on">@android:color/system_neutral1_900</color>
     <color name="wg_onv">@android:color/system_neutral2_700</color>

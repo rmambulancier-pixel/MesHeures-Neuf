@@ -1,1 +1,1 @@
-<resources><string name="app_name">MesHeures</string><string name="widget_description">Service du jour, semaine, relevé en cours : heures, HS, brut et net estimés.</string></resources>
+<resources><string name="app_name">MesHeures</string><string name="widget_description">Service du jour : en cours avec chronomètre, prochain service, semaine sur 48 h.</string><string name="widget_semaine_description">Semaine jour par jour, relevé en cours : heures, HS, brut et net estimés.</string></resources>

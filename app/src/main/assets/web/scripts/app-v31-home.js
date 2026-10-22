@@ -689,7 +689,7 @@
     safe(() => window.MH30Live?.render?.(), null);
   }
 
-  /* V37.8.0-B : prochain service (même règle que « Prochaine action »), en lecture seule, pour le widget Android. */
+  /* V37.8.0-C : prochain service (même règle que « Prochaine action »), en lecture seule, pour le widget Android. */
   function prochainService() {
     const data = db();
     if (!data) return null;

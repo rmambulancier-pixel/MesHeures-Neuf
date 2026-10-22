@@ -1,5 +1,5 @@
 <resources>
-    <!-- V37.8.0-B : palette Material 3 du widget (vert MesHeures, thème clair). Android 12+ : values-v31 (couleurs du fond d'écran). -->
+    <!-- V37.8.0-C : palette Material 3 du widget (vert MesHeures, thème clair). Android 12+ : values-v31 (couleurs du fond d'écran). -->
     <color name="wg_surface">#F6FBF3</color>
     <color name="wg_on">#171D18</color>
     <color name="wg_onv">#404941</color>

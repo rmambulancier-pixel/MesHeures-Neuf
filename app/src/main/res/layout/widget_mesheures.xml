@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V37.8.0-B : widget MesHeures, grand format compact (tient dans 4 × 3 cases du Pixel, environ 250 dp de haut).
+<!-- V37.8.0-C : widget « MesHeures · Service » (4 × 2) : jour, service en cours et chronomètre, prochain service, semaine.
+     Le relevé et la paie sont dans le widget « Semaine et paie » (widget_mesheures_semaine.xml).
      Textes posés par MhWidgetProvider depuis WidgetModele (aucun calcul ici). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
@@ -42,31 +43,6 @@
             <ProgressBar android:id="@+id/widget_barre_depasse" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
                 android:max="100" android:progress="100" android:progressDrawable="@drawable/widget_barre_depasse" android:visibility="gone"/>
         </FrameLayout>
-
-        <LinearLayout android:id="@+id/widget_carte" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:orientation="vertical" android:background="@drawable/widget_carte"
-            android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:visibility="gone">
-            <TextView android:id="@+id/widget_releve_titre" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:textSize="12sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif" android:maxLines="1" android:ellipsize="end"/>
-            <TextView android:id="@+id/widget_releve" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif" android:maxLines="1" android:ellipsize="end"/>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
-                android:orientation="horizontal" android:baselineAligned="true">
-                <TextView android:id="@+id/widget_brut" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:textSize="18sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:text="—"/>
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
-                    android:textSize="12sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif" android:text="brut"/>
-                <LinearLayout android:id="@+id/widget_net_bloc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp"
-                    android:orientation="horizontal" android:baselineAligned="true">
-                    <TextView android:id="@+id/widget_net" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:textSize="18sp" android:textColor="@color/wg_primary" android:fontFamily="sans-serif-medium" android:text="—"/>
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
-                        android:textSize="12sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif" android:text="net salaire"/>
-                </LinearLayout>
-                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end"
-                    android:textSize="11sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif" android:maxLines="1" android:text="estimés"/>
-            </LinearLayout>
-        </LinearLayout>
 
         <TextView android:id="@+id/widget_pied" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
             android:textSize="12sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>

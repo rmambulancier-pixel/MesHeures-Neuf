@@ -9,7 +9,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * V37.8.0-B : contenu du widget (WidgetModele, logique pure) exécuté dans la JVM.
+ * V37.8.0-C : contenu du widget (WidgetModele, logique pure) exécuté dans la JVM.
  * Argument : fichier JSON produit par l'application réelle (tests/v378-widget-android.test.js), sinon résumés écrits ici.
  * Cas tirés de la capture du 22/10/2026 : données de la veille présentées comme du jour, « EN SERVICE » sans service,
  * service démarré par l'alarme sans que l'application soit ouverte.
@@ -24,7 +24,10 @@ public class WidgetAndroidTest {
     static String resume(String date, long genere, String jour, String prochain) {
         return "{\"schema\":\"mesheures.widget.v378\",\"version\":\"37.8.0\",\"date\":\"" + date + "\",\"genereLe\":" + genere + ","
              + "\"jour\":" + jour + ",\"prochain\":" + prochain + ","
-             + "\"semaine\":{\"debut\":\"2026-10-19\",\"fin\":\"2026-10-25\",\"tteMin\":1001,\"maxMin\":2880},"
+             + "\"semaine\":{\"debut\":\"2026-10-19\",\"fin\":\"2026-10-25\",\"tteMin\":1001,\"maxMin\":2880,\"jourMaxMin\":600,\"jours\":["
+             + "{\"date\":\"2026-10-19\",\"type\":\"T\",\"tteMin\":430,\"texte\":\"\"},{\"date\":\"2026-10-20\",\"type\":\"T\",\"tteMin\":630,\"texte\":\"\"},"
+             + "{\"date\":\"2026-10-21\",\"type\":\"RC\",\"tteMin\":0,\"texte\":\"RC\"},{\"date\":\"2026-10-22\",\"type\":\"T\",\"tteMin\":376,\"texte\":\"\",\"enService\":true},"
+             + "{\"date\":\"2026-10-23\",\"type\":\"\",\"tteMin\":0,\"texte\":\"\"},{\"date\":\"2026-10-24\",\"type\":\"\",\"tteMin\":0,\"texte\":\"\"},{\"date\":\"2026-10-25\",\"type\":\"\",\"tteMin\":0,\"texte\":\"\"}]},"
              + "\"releve\":{\"debut\":\"2026-10-19\",\"fin\":\"2026-11-15\",\"tteMin\":1002,\"hs25Min\":0,\"hs50Min\":0,\"brutCents\":36735,\"netCents\":28910,\"totalCents\":30990,\"provisoire\":true}}";
     }
 
@@ -41,6 +44,13 @@ public class WidgetAndroidTest {
         ok(v.perime && v.pied.equals("Données du 21/10 · ouvre MesHeures"), "pied : « " + v.pied + " »");
         ok(v.semaine.startsWith("Semaine 16h41") && v.semainePourcent == 35, "semaine du 19/10 encore valable le 22/10 : « " + v.semaine + " » (" + v.semainePourcent + " %)");
         ok(v.releveTitre.equals("Relevé 19/10 → 15/11") && v.brut.equals("367 €") && v.net.equals("289 €"), "relevé en cours : « " + v.releveTitre + " », brut « " + v.brut + " », net « " + v.net + " »");
+
+        System.out.println("Widget « Semaine et paie » : jours de la semaine");
+        ok(v.semaineTitre.equals("Semaine du 19/10") && v.semaineTotal.equals("16h41 / 48h00"), "« " + v.semaineTitre + " » · « " + v.semaineTotal + " »");
+        ok(v.jours.size() == 7 && v.jours.get(0).nom.equals("Lun 19") && v.jours.get(0).valeur.equals("7h10") && v.jours.get(0).pourcent == 60, "lundi : « Lun 19 » 7h10, barre 60 % (sur 12 h)");
+        ok(v.jours.get(1).depasse && v.jours.get(1).valeur.equals("10h30"), "mardi 10h30 : au-delà de 10 h, barre signalée");
+        ok(v.jours.get(2).valeur.equals("RC") && v.jours.get(2).pourcent == 0, "mercredi : « RC », pas de barre");
+        ok(v.jours.get(3).aujourdhui && !v.jours.get(2).aujourdhui && v.jours.get(4).valeur.equals("—"), "jeudi marqué aujourd'hui ; vendredi non saisi : « — »");
 
         System.out.println("Pas de service : jamais « EN SERVICE »");
         v = WidgetModele.construire(auj, t("2026-10-22T07:00:00"), Z, Collections.emptyList());
@@ -68,7 +78,7 @@ public class WidgetAndroidTest {
 
         System.out.println("Semaine et relevé périmés");
         v = WidgetModele.construire(auj, t("2026-11-16T09:00:00"), Z, Collections.emptyList());
-        ok(v.semaine.isEmpty() && v.semainePourcent == -1 && v.releveTitre.isEmpty() && v.brut.isEmpty(), "16/11 : semaine et relevé du résumé masqués (plus en cours)");
+        ok(v.semaine.isEmpty() && v.semainePourcent == -1 && v.releveTitre.isEmpty() && v.brut.isEmpty() && v.jours.isEmpty() && v.semaineTitre.isEmpty(), "16/11 : semaine, jours et relevé du résumé masqués (plus en cours)");
         String depasse = auj.replace("\"tteMin\":1001", "\"tteMin\":3075");
         v = WidgetModele.construire(depasse, t("2026-10-22T09:00:00"), Z, Collections.emptyList());
         ok(v.semaineDepassee && v.semainePourcent == 100 && v.semaine.equals("Semaine 51h15 / 48h00"), "semaine à 51h15 : barre pleine, signalée dépassée");

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * V37.8.0-B : données du widget Android (application réelle, Chromium, horloge contrôlée, pont Android simulé).
+ * V37.8.0-C : données du widget Android (application réelle, Chromium, horloge contrôlée, pont Android simulé).
  * Usage : node tests/v378-widget.browser.js · 0 = OK, 1 = échec, 2 = Playwright ou Chromium indisponible.
  *
  * Défauts démontrés le 22/10/2026 sur le Pixel (V37.7.0) :
@@ -48,6 +48,9 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
       ok(w.releve.netCents===ref.net&&w.releve.totalCents===ref.total&&w.releve.netCents<w.releve.totalCents,'W3 : net salaire ('+ref.net/100+' €) distinct du total versé ('+ref.total/100+' €)');
       const sem=await pg.evaluate(()=>{let t=0;for(let i=0;i<7;i++)t+=cd(addD('2026-09-07',i)).tte;return Math.round(t)});
       ok(w.semaine.debut==='2026-09-07'&&w.semaine.fin==='2026-09-13'&&w.semaine.tteMin===sem&&w.semaine.maxMin===2880,'semaine du 07/09 : '+w.semaine.tteMin+' min, plafond 48 h');
+      const js=await pg.evaluate(()=>[0,1,2,3,4,5,6].map(i=>{const k=addD('2026-09-07',i);return {date:k,tte:Math.round(cd(k).tte),t:(DB.days[k]||{}).t||''}}));
+      ok(w.semaine.jours.length===7&&w.semaine.jours.every((x,i)=>x.date===js[i].date&&x.tteMin===js[i].tte&&x.type===js[i].t)&&w.semaine.jourMaxMin===600,
+        'V37.8.0-C : sept jours de la semaine, TTE de chacun = moteur ('+w.semaine.jours.map(x=>x.date.slice(8)+':'+(x.tteMin||x.texte||'—')).join(' ')+'), maximum quotidien 10 h');
       const j=await pg.evaluate(()=>({t:DB.days['2026-09-10'].t,tte:Math.round(cd('2026-09-10').tte),amp:Math.round(cd('2026-09-10').amp)}));
       ok(w.date==='2026-09-10'&&w.jour.type===j.t&&w.jour.tteMin===j.tte&&w.jour.ampMin===j.amp&&!w.jour.enService,'aujourd’hui (10/09) : '+w.jour.libelle+', TTE '+w.jour.tteMin+' min, pas de service en cours');
       /* lecture seule : construire les données ne crée ni ne modifie aucune journée */
@@ -84,5 +87,5 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
       ok(await pg.evaluate(()=>MHWidget.envoyer()===false&&!!MHWidget.donnees()),'envoyer() sans pont : false ; donnees() disponible');
       ok(!errs.length,'aucune erreur JavaScript');await ctx.close()}
   }finally{await b.close();srv.close()}
-  console.log(fails?`\n${fails} échec(s)`:'\nTest navigateur V37.8.0-B (widget) : OK');process.exit(fails?1:0);
+  console.log(fails?`\n${fails} échec(s)`:'\nTest navigateur V37.8.0-C (widget) : OK');process.exit(fails?1:0);
 })();
