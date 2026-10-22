@@ -1,5 +1,6 @@
 package com.mesheures.app.widget;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -7,20 +8,30 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
-import android.widget.RemoteViews;
+import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.View;
+import android.widget.RemoteViews;
 
 import com.mesheures.app.MainActivity;
 import com.mesheures.app.R;
+import com.mesheures.app.programmation.ProgrammationNative;
+import com.mesheures.app.programmation.ProgrammationPlan;
 
-import org.json.JSONObject;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.List;
 
-/** MesHeures widget: miroir passif des données de MesHeures. Aucun calcul réglementaire ici. */
+/**
+ * V37.8.0-A : widget MesHeures, miroir passif. Le contenu est décidé par WidgetModele (logique pure, testée dans la JVM) ;
+ * ici : choix de la taille, pose des textes, chronomètre, clics et mises à jour (minuit, services programmés).
+ */
 public class MhWidgetProvider extends AppWidgetProvider {
     public static final String PREFS = "mh_widget";
     public static final String KEY_PAYLOAD = "payload";
     public static final String ACTION_REFRESH = "com.mesheures.app.widget.REFRESH";
+    /** Sous ces dimensions (dp), mise en page compacte. */
+    static final int PETIT_HAUTEUR = 150, PETIT_LARGEUR = 230;
 
     @Override public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
@@ -29,120 +40,89 @@ public class MhWidgetProvider extends AppWidgetProvider {
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) updateOne(context, manager, id);
+        programmerMinuit(context);
+    }
+
+    @Override public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
+        updateOne(context, manager, id);
     }
 
     public static void refreshAll(Context context) {
-        AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        ComponentName name = new ComponentName(context, MhWidgetProvider.class);
-        for (int id : manager.getAppWidgetIds(name)) updateOne(context, manager, id);
+        try {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, MhWidgetProvider.class));
+            for (int id : ids) updateOne(context, manager, id);
+            if (ids.length > 0) programmerMinuit(context);
+        } catch (RuntimeException e) {
+            android.util.Log.e("MesHeuresWidget", "refreshAll", e);
+        }
+    }
+
+    static boolean petit(Bundle o) {
+        if (o == null) return false;
+        int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0), w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        return (h > 0 && h < PETIT_HAUTEUR) || (w > 0 && w < PETIT_LARGEUR);
     }
 
     private static void updateOne(Context context, AppWidgetManager manager, int widgetId) {
-        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_mesheures);
-        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        String raw = prefs.getString(KEY_PAYLOAD, null);
+        boolean compact = petit(manager.getAppWidgetOptions(widgetId));
+        RemoteViews v = new RemoteViews(context.getPackageName(), compact ? R.layout.widget_mesheures_petit : R.layout.widget_mesheures);
+        String raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PAYLOAD, null);
+        String lignes = context.getSharedPreferences(ProgrammationNative.PREFS, Context.MODE_PRIVATE).getString("lignes", "");
+        List<ProgrammationPlan.Item> programmes = ProgrammationPlan.parse(lignes);
+        long maintenant = System.currentTimeMillis();
+        WidgetModele.Vue m = WidgetModele.construire(raw, maintenant, ZoneId.systemDefault(), programmes);
 
-        String month="MesHeures", tteDay="—", tteMonth="—", week="—", period="—";
-        String syncVersion="MesHeures", syncSource="MesHeures";
-        String hs25="—", hs50="—", gross="—", net="—", netLabel="Net estimé";
-        String status="Synchronise MesHeures", today="Aujourd'hui", rcBalance="—", nextDay="Aucune journée planifiée", nextHours="";
-        int work=0,rest=0,cp=0,mal=0,alerts=0,critical=0,warn=0,day=0,days=30;
-        int margin=Integer.MIN_VALUE;
-        int rcMinutes=0;
-        boolean timerRunning=false; long timerStartEpoch=0L;
-        int dot=Color.parseColor("#68737D");
-
-        if(raw!=null){
-            try{
-                JSONObject o=new JSONObject(raw);
-                syncVersion=o.optString("version",syncVersion); syncSource=o.optString("source",syncSource);
-                month=o.optString("monthLabel",month);
-                day=o.optInt("dayIndex",0); days=Math.max(1,o.optInt("monthDays",30));
-                tteDay=formatMinutes(o.optInt("tteJourMin",0));
-                tteMonth=formatMinutes(o.optInt("tteMoisMin",0));
-                week=formatMinutes(o.optInt("tteSemaineMin",0));
-                period=formatMinutes(o.optInt("ttePeriodeMin",0));
-                hs25=formatMinutes(o.optInt("hs25PeriodeMin",0));
-                hs50=formatMinutes(o.optInt("hs50PeriodeMin",0));
-                work=o.optInt("workCount",0); rest=o.optInt("restCount",0); cp=o.optInt("cpCount",0); mal=o.optInt("malCount",0);
-                alerts=o.optInt("alertesMois",0); critical=o.optInt("alertesCritiques",0); warn=o.optInt("alertesAvertissements",0);
-                if(o.has("grossCents")&&!o.isNull("grossCents"))gross=formatMoneyCents(o.optInt("grossCents",0));
-                if(o.has("netCents")&&!o.isNull("netCents"))net=formatMoneyCents(o.optInt("netCents",0));
-                netLabel=o.optString("netLabel","Net estimé");
-                rcMinutes=o.optInt("rcSoldeMin",0);
-                rcBalance=rcMinutes>0?formatMinutes(rcMinutes):"0h00";
-                nextDay=o.optString("nextDayLabel","Aucune journée planifiée");
-                nextHours=o.optString("nextDayHours","");
-                timerRunning=o.optBoolean("timerRunning",false);
-                timerStartEpoch=o.optLong("timerStartEpoch",0L);
-                String type=o.optString("todayType","REPOS");
-                today=typeLabel(type)+" · "+tteDay;
-                if(o.has("margeAvant46hMin")&&!o.isNull("margeAvant46hMin")){
-                    margin=o.optInt("margeAvant46hMin",Integer.MIN_VALUE);
-                    if(margin<0){status="🔴 Seuil 46h dépassé de "+formatMinutes(-margin);dot=Color.parseColor("#C62828");}
-                    else if(margin<300){status="🟠 Marge 46h : "+formatMinutes(margin);dot=Color.parseColor("#9A6700");}
-                    else{status="🟢 Marge 46h : "+formatMinutes(margin);dot=Color.parseColor("#16803C");}
-                }
-                if(critical>0)status="🔴 "+critical+" critique"+(critical>1?"s":"")+" · "+warn+" avert."; else if(warn>0)status="🟠 "+warn+" avertissement"+(warn>1?"s":"");
-                status += " · "+syncVersion;
-            }catch(Exception e){ status="Données du widget invalides"; }
-        }
-
-        v.setTextViewText(R.id.widget_month, month+"  ·  J"+day+"/"+days);
-        v.setTextViewText(R.id.widget_progress_text, progressBar(day, days));
-        v.setTextViewText(R.id.widget_work, work+"\nTravail");
-        v.setTextViewText(R.id.widget_rest, rest+"\nRepos");
-        v.setTextViewText(R.id.widget_cp, cp+"\nCongé");
-        v.setTextViewText(R.id.widget_mal, mal+"\nMaladie");
-        v.setTextViewText(R.id.widget_tte_day, tteDay+"\nTTE jour");
-        v.setTextViewText(R.id.widget_tte_month, tteMonth+"\nTTE mois");
-        v.setTextViewText(R.id.widget_hs25, hs25+"\nHS25");
-        v.setTextViewText(R.id.widget_hs50, hs50+"\nHS50");
-        v.setTextViewText(R.id.widget_gross, gross+"\nBrut");
-        v.setTextViewText(R.id.widget_net, net+"\n"+netLabel);
-        v.setTextViewText(R.id.widget_today, today);
-        if (timerRunning && timerStartEpoch > 0L) {
-            v.setViewVisibility(R.id.widget_timer, android.view.View.VISIBLE);
-            v.setChronometer(R.id.widget_timer, SystemClock.elapsedRealtime() - Math.max(0L, System.currentTimeMillis() - timerStartEpoch), null, true);
-            v.setTextViewText(R.id.widget_timer_label, "EN SERVICE · "+(today));
+        v.setTextViewText(R.id.widget_titre, m.titre);
+        texte(v, R.id.widget_etat, m.etat);
+        v.setTextViewText(R.id.widget_principal, m.principal);
+        if (m.chronoDepuis > 0) {
+            v.setViewVisibility(R.id.widget_chrono, View.VISIBLE);
+            v.setChronometer(R.id.widget_chrono, SystemClock.elapsedRealtime() - Math.max(0L, maintenant - m.chronoDepuis), null, true);
         } else {
-            v.setViewVisibility(R.id.widget_timer, android.view.View.GONE);
+            v.setChronometer(R.id.widget_chrono, SystemClock.elapsedRealtime(), null, false);
+            v.setViewVisibility(R.id.widget_chrono, View.GONE);
         }
-        v.setTextViewText(R.id.widget_rc, rcBalance+"\nSolde RC");
-        v.setTextViewText(R.id.widget_next_day, nextDay);
-        v.setTextViewText(R.id.widget_next_hours, nextHours);
-        v.setTextViewText(R.id.widget_status, status);
-        v.setTextViewText(R.id.widget_period, "Semaine "+week+" · 14j "+period+" · "+syncSource);
+        texte(v, R.id.widget_semaine, m.semaine);
+        boolean barre = m.semainePourcent >= 0;
+        v.setViewVisibility(R.id.widget_barre, barre && !m.semaineDepassee ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.widget_barre_depasse, barre && m.semaineDepassee ? View.VISIBLE : View.GONE);
+        if (barre) v.setProgressBar(R.id.widget_barre, 100, m.semainePourcent, false);
 
-        Intent open=new Intent(context,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent openPi=PendingIntent.getActivity(context,widgetId,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        v.setOnClickPendingIntent(R.id.widget_root,openPi);
+        if (!compact) {
+            texte(v, R.id.widget_detail, m.detail);
+            texte(v, R.id.widget_prochain, m.prochain);
+            v.setViewVisibility(R.id.widget_carte, m.releveTitre.isEmpty() ? View.GONE : View.VISIBLE);
+            v.setTextViewText(R.id.widget_releve_titre, m.releveTitre);
+            v.setTextViewText(R.id.widget_releve, m.releve);
+            v.setTextViewText(R.id.widget_brut, m.brut.isEmpty() ? "—" : m.brut);
+            v.setViewVisibility(R.id.widget_net_bloc, m.net.isEmpty() ? View.GONE : View.VISIBLE);
+            v.setTextViewText(R.id.widget_net, m.net);
+            texte(v, R.id.widget_pied, m.pied);
 
-        Intent add=new Intent(context,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        add.putExtra("mh_deeplink","jour");
-        PendingIntent addPi=PendingIntent.getActivity(context,widgetId+10000,add,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        v.setOnClickPendingIntent(R.id.widget_add,addPi);
-        manager.updateAppWidget(widgetId,v);
+            Intent add = new Intent(context, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("mh_deeplink", "jour");
+            v.setOnClickPendingIntent(R.id.widget_add, PendingIntent.getActivity(context, widgetId + 10000, add, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        }
+        Intent open = new Intent(context, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        v.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, widgetId, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        manager.updateAppWidget(widgetId, v);
     }
 
-    private static String progressBar(int day, int days){
-        int n=16; int filled=(int)Math.round((Math.max(0,Math.min(days,day))*n)/(double)Math.max(1,days));
-        StringBuilder b=new StringBuilder(); for(int i=0;i<n;i++) b.append(i<filled?"━":"─"); return b.toString();
+    private static void texte(RemoteViews v, int id, String s) {
+        v.setViewVisibility(id, s == null || s.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setTextViewText(id, s == null ? "" : s);
     }
 
-    private static String typeLabel(String t){
-        if("T".equals(t))return "Travail aujourd'hui";
-        if("NUIT".equals(t))return "Nuit aujourd'hui";
-        if("CP".equals(t))return "Congé payé";
-        if("MAL".equals(t))return "Maladie";
-        if("RC".equals(t))return "Repos compensateur";
-        return "Repos aujourd'hui";
-    }
-    private static String formatMinutes(int total){
-        int abs=Math.abs(total);
-        return (total<0?"-":"")+(abs/60)+"h"+String.format(java.util.Locale.FRANCE,"%02d",abs%60);
-    }
-    private static String formatMoneyCents(int cents){
-        return String.format(java.util.Locale.FRANCE,"%.0f €",cents/100.0);
+    /** Mise à jour juste après minuit : le widget ne présente jamais les données de la veille comme celles du jour. */
+    static void programmerMinuit(Context context) {
+        try {
+            AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            long minuit = ZonedDateTime.now(ZoneId.systemDefault()).toLocalDate().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 60_000L;
+            Intent i = new Intent(context, MhWidgetProvider.class).setAction(ACTION_REFRESH);
+            am.set(AlarmManager.RTC, minuit, PendingIntent.getBroadcast(context, 3780, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        } catch (RuntimeException e) {
+            android.util.Log.e("MesHeuresWidget", "minuit", e);
+        }
     }
 }

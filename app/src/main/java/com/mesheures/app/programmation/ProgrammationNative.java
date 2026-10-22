@@ -73,6 +73,8 @@ public final class ProgrammationNative {
         long prochaine = ProgrammationPlan.prochaine(items, now, marques);
         ed.putLong("prochaine", prochaine).apply();
         armer(c, prochaine);
+        /* V37.8.0-A : le widget suit le service démarré ou terminé par l'alarme, sans attendre l'ouverture de l'application. */
+        com.mesheures.app.widget.MhWidgetProvider.refreshAll(c);
     }
 
     static int idNotification(String k) { return 3000 + Math.abs(k.hashCode() % 90000); }

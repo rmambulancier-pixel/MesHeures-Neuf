@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+/*
+ * V37.8.0-A : widget Android.
+ *  1. Une seule source : les anciennes écritures (app-pwa.js, V33, V34.1.2) passent par MHWidget.
+ *  2. Contrat JavaScript → Java : chaque champ lu par WidgetModele est écrit par app-v378-widget.js.
+ *  3. Mises en page : chaque identifiant posé par MhWidgetProvider existe dans la mise en page utilisée.
+ *  4. Mises à jour : services programmés, minuit, 30 minutes.
+ *  5. Java : WidgetModele compilé et exécuté dans la JVM (tests/android/WidgetAndroidTest.java).
+ * Sans javac/java : la partie 5 est ignorée. Ne remplace PAS la validation sur le Pixel.
+ */
+const fs=require('fs'),path=require('path'),assert=require('assert'),cp=require('child_process'),os=require('os');
+const REPO=path.join(__dirname,'..'),WEB=path.join(REPO,'app/src/main/assets/web'),S=path.join(WEB,'scripts'),MAIN=path.join(REPO,'app/src/main'),J=path.join(MAIN,'java/com/mesheures/app');
+const read=p=>fs.readFileSync(p,'utf8');
+let fails=0;const t=(n,f)=>{try{f();console.log('  ok  '+n)}catch(e){fails++;console.log('FAIL  '+n+'\n      '+(e&&e.message))}};
+const js=read(path.join(S,'app-v378-widget.js')),jsCode=js.replace(/\/\*[\s\S]*?\*\//g,''),pwa=read(path.join(S,'app-pwa.js')),v33=read(path.join(S,'app-v33-assistant.js'));
+const modele=read(path.join(J,'widget/WidgetModele.java')),prov=read(path.join(J,'widget/MhWidgetProvider.java'));
+
+console.log('1. Une seule source');
+t('app-pwa.js : pushWidgetData délègue à MHWidget.envoyer (plus de construction propre)',()=>{
+  const f=pwa.slice(pwa.indexOf('function pushWidgetData'),pwa.indexOf('function scheduleWidgetSync'));
+  assert.ok(/MHWidget\.envoyer\(\)/.test(f));assert.ok(!/updateWidgetData|calcPer|mhCurrentPaySummary|DB\.per/.test(f))});
+t('app-v33-assistant.js : widget() V33 et build() V34.1.2 délèguent à MHWidget',()=>{
+  assert.ok(/function widget\(\)\{try\{window\.MHWidget&&window\.MHWidget\.envoyer\(\)\}catch\(e\)\{\}\}/.test(v33));
+  assert.ok(!/version:"34\.1\.2"|schema:"mesheures\.widget\.v33"|source:"MH30DataEngine"/.test(v33),'ancienne charge utile V34.1.2 retirée');
+  assert.ok(!/updateWidgetData/.test(v33),'aucune écriture directe au pont Android')});
+t('seul app-v378-widget.js appelle MesHeuresAndroid.updateWidgetData',()=>{
+  const qui=fs.readdirSync(S).filter(f=>f.endsWith('.js')&&/updateWidgetData\(/.test(read(path.join(S,f))));
+  assert.deepEqual(qui,['app-v378-widget.js'])});
+t('MHWidget ne lit jamais la période de l’écran Paie (DB.per, mhCurrentPaySummary) ni l’ancien moteur d’alertes',()=>{
+  assert.ok(!/DB\.per\b|mhCurrentPaySummary|MH33\.scan/.test(jsCode));assert.ok(/MHPeriode\.courante/.test(js))});
+t('MHWidget ne crée ni ne modifie aucune journée (aucun gd(), dayData(), save(), affectation de DB.days)',()=>{
+  assert.ok(!/\bgd\(|dayData\(|\bsave\(|DB\.days\[[^\]]+\]\s*=|MH30Live\.(active|activeKey|activeRecord)\(/.test(jsCode))});
+t('chargé par index.html et mis en cache par le service worker',()=>{
+  assert.ok(/<script defer src="\.\/scripts\/app-v378-widget\.js\?v=/.test(read(path.join(WEB,'index.html'))));
+  assert.ok(/'\.\/scripts\/app-v378-widget\.js\?v=/.test(read(path.join(WEB,'sw.js'))))});
+
+console.log('2. Contrat JavaScript → Java');
+t('chaque champ lu par WidgetModele est écrit par app-v378-widget.js',()=>{
+  const lus=[...new Set([...modele.matchAll(/(?:texte|nombre|bool|objet)\([a-z]+, "([A-Za-z]+)"\)/g)].map(m=>m[1]).concat([...modele.matchAll(/\.get\("([A-Za-z]+)"\)/g)].map(m=>m[1])))];
+  assert.ok(lus.length>=20,'champs lus : '+lus.length);
+  const manquants=lus.filter(k=>!new RegExp('\\b'+k+'\\s*:').test(js));assert.deepEqual(manquants,[],'non écrits : '+manquants.join(', '))});
+t('même format des deux côtés : mesheures.widget.v378',()=>{assert.ok(js.includes("SCHEMA='mesheures.widget.v378'"));assert.ok(modele.includes('SCHEMA = "mesheures.widget.v378"'))});
+
+console.log('3. Mises en page');
+const ids=f=>new Set([...read(path.join(MAIN,'res/layout',f)).matchAll(/@\+id\/(widget_[a-z_]+)/g)].map(m=>m[1]));
+const grand=ids('widget_mesheures.xml'),petit=ids('widget_mesheures_petit.xml');
+const commun=prov.slice(prov.indexOf('v.setTextViewText(R.id.widget_titre'),prov.indexOf('if (!compact)'));
+const seulGrand=prov.slice(prov.indexOf('if (!compact)'),prov.indexOf('Intent open'));
+const utilises=s=>[...new Set([...s.matchAll(/R\.id\.(widget_[a-z_]+)/g)].map(m=>m[1]))];
+t('identifiants communs présents dans les deux tailles',()=>{const u=utilises(commun).concat(['widget_root']);
+  assert.deepEqual(u.filter(x=>!grand.has(x)),[]);assert.deepEqual(u.filter(x=>!petit.has(x)),[])});
+t('identifiants du grand format présents dans le grand format',()=>{assert.deepEqual(utilises(seulGrand).filter(x=>!grand.has(x)),[])});
+t('aucun texte figé « EN SERVICE » visible par défaut (cause de l’affichage sans service)',()=>{
+  for(const f of ['widget_mesheures.xml','widget_mesheures_petit.xml']){const x=read(path.join(MAIN,'res/layout',f));
+    const pastille=x.slice(x.indexOf('@+id/widget_etat'),x.indexOf('/>',x.indexOf('@+id/widget_etat')));assert.ok(/android:visibility="gone"/.test(pastille),f)}});
+t('Material 3 : couleurs dynamiques Android 12+ (clair et sombre), palette MesHeures avant',()=>{
+  for(const d of ['values-v31','values-night-v31'])assert.ok(/@android:color\/system_accent1_/.test(read(path.join(MAIN,'res',d,'widget_colors.xml'))),d);
+  for(const d of ['values','values-night'])assert.ok(/name="wg_surface"/.test(read(path.join(MAIN,'res',d,'widget_colors.xml'))),d);
+  assert.ok(/system_app_widget_background_radius/.test(read(path.join(MAIN,'res/drawable-v31/widget_background.xml'))))});
+t('aucun émoji dans le widget Android',()=>{const all=[modele,prov,read(path.join(MAIN,'res/layout/widget_mesheures.xml')),read(path.join(MAIN,'res/layout/widget_mesheures_petit.xml'))].join('');
+  assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(all))});
+
+console.log('4. Mises à jour');
+t('services programmés : chaque échéance (alarme, redémarrage) rafraîchit le widget',()=>{assert.ok(/MhWidgetProvider\.refreshAll\(c\)/.test(read(path.join(J,'programmation/ProgrammationNative.java'))))});
+t('minuit : une mise à jour programmée après minuit ; 30 minutes : updatePeriodMillis',()=>{
+  assert.ok(/programmerMinuit/.test(prov)&&/plusDays\(1\)\.atStartOfDay/.test(prov));assert.ok(/updatePeriodMillis="1800000"/.test(read(path.join(MAIN,'res/xml/mh_widget_info.xml'))))});
+t('changement de taille : mise en page recalculée (onAppWidgetOptionsChanged)',()=>{assert.ok(/onAppWidgetOptionsChanged/.test(prov)&&/widget_mesheures_petit/.test(prov))});
+
+console.log('5. Java (JVM)');
+const javac=cp.spawnSync('javac',['-version']);
+if(javac.status!==0){console.log('  --  javac indisponible : partie 5 ignorée')}
+else{
+  const out=fs.mkdtempSync(path.join(os.tmpdir(),'mhw-'));
+  const c=cp.spawnSync('javac',['-encoding','UTF-8','-d',out,path.join(J,'programmation/ProgrammationPlan.java'),path.join(J,'widget/WidgetModele.java'),path.join(__dirname,'android/WidgetAndroidTest.java')],{encoding:'utf8'});
+  t('compilation de WidgetModele et du test',()=>assert.equal(c.status,0,c.stderr));
+  if(c.status===0){const r=cp.spawnSync('java',['-Dfile.encoding=UTF-8','-Dstdout.encoding=UTF-8','-cp',out,'WidgetAndroidTest'].concat(process.env.MH_WIDGET_JSON?[process.env.MH_WIDGET_JSON]:[]),{encoding:'utf8'});
+    (r.stdout||'').split('\n').filter(l=>/^(  ok|FAIL)/.test(l)).forEach(l=>console.log('   '+l));
+    t('WidgetAndroidTest : tous les cas passent',()=>assert.equal(r.status,0,(r.stdout||'').split('\n').filter(l=>/FAIL/.test(l)).join(' | ')||r.stderr))}
+}
+console.log(fails?`\n${fails} échec(s)`:'\nTests V37.8.0-A (widget Android) : OK');process.exit(fails?1:0);

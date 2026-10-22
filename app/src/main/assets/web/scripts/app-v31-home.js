@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const V = '37.7.0';
+  const V = '37.8.0';
   const WORK = ['T', 'NUIT'];
   const WINDOW_DAYS = 28;
   const NB = '\u00a0';
@@ -689,7 +689,14 @@
     safe(() => window.MH30Live?.render?.(), null);
   }
 
-  window.MH31 = { version: V, renderHome };
+  /* V37.8.0-A : prochain service (même règle que « Prochaine action »), en lecture seule, pour le widget Android. */
+  function prochainService() {
+    const data = db();
+    if (!data) return null;
+    return collectNextService(today(), data.days, prevuIndex());
+  }
+
+  window.MH31 = { version: V, renderHome, prochainService };
 
   if ((window.curTab || 'home') === 'home') renderHome();
 })();

@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+/*
+ * V37.8.0-A : données du widget Android (application réelle, Chromium, horloge contrôlée, pont Android simulé).
+ * Usage : node tests/v378-widget.browser.js · 0 = OK, 1 = échec, 2 = Playwright ou Chromium indisponible.
+ *
+ * Défauts démontrés le 22/10/2026 sur le Pixel (V37.7.0) :
+ *  W1 plusieurs écritures concurrentes (app-pwa.js, V33, V34.1.2) : la dernière gagnait (« 34.1.2 », « MH30DataEngine ») ;
+ *  W2 HS, brut et net suivaient la période de l'écran Paie (DB.per), pas le relevé en cours ;
+ *  W3 « Net estimé » affichait le total versé ;
+ *  W4 prochain service jamais transmis (« Aucune journée planifiée »).
+ */
+let chromium;try{({chromium}=require('playwright'))}catch(e){try{({chromium}=require('playwright-core'))}catch(e2){console.log('SKIP : Playwright indisponible');process.exit(2)}}
+const LAUNCH=process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{};
+const http=require('http'),fs=require('fs'),path=require('path');
+const WEB=path.join(__dirname,'..','app/src/main/assets/web');
+const R1=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/ref-2026-08-24.json'),'utf8'));
+const types={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.wasm':'application/wasm','.gz':'application/gzip','.woff':'font/woff'};
+let fails=0;const ok=(c,m)=>{console.log((c?'  ok  ':'FAIL  ')+m);if(!c)fails++};
+const srv=http.createServer((q,r)=>{const p=decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/,'/index.html');
+  fs.readFile(path.join(WEB,p),(e,b)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':types[path.extname(p)]||'application/octet-stream'});r.end(b)})});
+
+async function ouvrir(b,heure,donnees){
+  const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:412,height:915}}),pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));
+  await pg.clock.install({time:new Date(heure)});
+  await pg.addInitScript(d=>{window.MesHeuresAndroid={updateWidgetData:j=>{(window.__W=window.__W||[]).push(j)}};
+    try{if(!sessionStorage.getItem('s')){localStorage.setItem('mesheures_v3',JSON.stringify(d));sessionStorage.setItem('s','1')}}catch(e){}},donnees);
+  await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.clock.runFor(14000);
+  return {ctx,pg,errs};
+}
+const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.parse(w[w.length-1]):null});
+
+(async()=>{
+  await new Promise(r=>srv.listen(0,r));let b;
+  try{b=await chromium.launch(LAUNCH)}catch(e){console.log('SKIP : Chromium introuvable ('+String(e.message).split('\n')[0]+')');srv.close();process.exit(2)}
+  try{
+    console.log('1. Relevé de référence 24/08 → 20/09/2026, le 10/09 à 12h ; écran Paie réglé sur une AUTRE période (27/07)');
+    {const {ctx,pg,errs}=await ouvrir(b,'2026-09-10T12:00:00',{s:R1.s,days:R1.days,periods:[],per:{start:'2026-07-27',nb:2},bul:{},bulletins:[],romi:{},cmp:{}});
+      const tous=await pg.evaluate(()=>(window.__W||[]).map(j=>{try{return JSON.parse(j)}catch(e){return {}}}));
+      ok(tous.length>0&&tous.every(o=>o.schema==='mesheures.widget.v378'),'W1 : une seule source, chaque envoi au widget au format v378 ('+tous.length+' envoi(s), formats : '+[...new Set(tous.map(o=>o.schema||o.version))].join(', ')+')');
+      ok(!tous.some(o=>o.version==='34.1.2'||o.source==='MH30DataEngine'),'W1 : plus d’envoi V34.1.2 ni V33');
+      const w=await dernier(pg);
+      const ref=await pg.evaluate(()=>{const G=calcPer('2026-08-24',2).G,B=brutOf(G),P=mhCurrentPaySummary();
+        return {tte:Math.round(G.tte),h25:Math.round(G.h25),h50:Math.round(G.h50),brut:Math.round(B.tot*100),net:Math.round(B.netSal*100),total:Math.round(B.netEst*100),paieStart:P.start,paieBrut:Math.round(P.grossEst*100)}});
+      ok(w.releve&&w.releve.debut==='2026-08-24'&&w.releve.fin==='2026-09-20','W2 : relevé en cours 24/08 → 20/09 (écran Paie sur '+ref.paieStart+')');
+      ok(w.releve.tteMin===10075,'relevé : TTE 167h55 (référence) : '+w.releve.tteMin+' min');
+      ok(w.releve.tteMin===ref.tte&&w.releve.hs25Min===ref.h25&&w.releve.hs50Min===ref.h50,'relevé : TTE, HS 25 %, HS 50 % = calcPer du relevé ('+w.releve.hs25Min+' / '+w.releve.hs50Min+' min)');
+      ok(w.releve.brutCents===ref.brut&&w.releve.brutCents!==ref.paieBrut,'W2 : brut = celui du relevé ('+ref.brut/100+' €), pas celui de l’écran Paie ('+ref.paieBrut/100+' €)');
+      ok(w.releve.netCents===ref.net&&w.releve.totalCents===ref.total&&w.releve.netCents<w.releve.totalCents,'W3 : net salaire ('+ref.net/100+' €) distinct du total versé ('+ref.total/100+' €)');
+      const sem=await pg.evaluate(()=>{let t=0;for(let i=0;i<7;i++)t+=cd(addD('2026-09-07',i)).tte;return Math.round(t)});
+      ok(w.semaine.debut==='2026-09-07'&&w.semaine.fin==='2026-09-13'&&w.semaine.tteMin===sem&&w.semaine.maxMin===2880,'semaine du 07/09 : '+w.semaine.tteMin+' min, plafond 48 h');
+      const j=await pg.evaluate(()=>({t:DB.days['2026-09-10'].t,tte:Math.round(cd('2026-09-10').tte),amp:Math.round(cd('2026-09-10').amp)}));
+      ok(w.date==='2026-09-10'&&w.jour.type===j.t&&w.jour.tteMin===j.tte&&w.jour.ampMin===j.amp&&!w.jour.enService,'aujourd’hui (10/09) : '+w.jour.libelle+', TTE '+w.jour.tteMin+' min, pas de service en cours');
+      /* lecture seule : construire les données ne crée ni ne modifie aucune journée */
+      const ro=await pg.evaluate(()=>{const a=localStorage.getItem('mesheures_v3'),n=Object.keys(DB.days).length;for(let i=0;i<5;i++)MHWidget.donnees();return a===localStorage.getItem('mesheures_v3')&&n===Object.keys(DB.days).length});
+      ok(ro,'lecture seule : stockage et journées inchangés');
+      const n0=await pg.evaluate(()=>(window.__W||[]).length);await pg.evaluate(()=>{MHWidget.envoyer();MHWidget.envoyer();mhRefresh('test')});await pg.clock.runFor(1000);
+      ok(await pg.evaluate(()=>(window.__W||[]).length)===n0,'rien de nouveau : aucun envoi supplémentaire (contenu identique)');
+      /* le résumé réel, lu par le modèle Android (JVM) : même chaîne de bout en bout */
+      if(require('child_process').spawnSync('javac',['-version']).status===0){
+        const f=path.join(require('os').tmpdir(),'mh-widget-reel.json');fs.writeFileSync(f,await pg.evaluate(()=>window.__W[window.__W.length-1]));
+        const r=require('child_process').spawnSync('node',[path.join(__dirname,'v378-widget-android.test.js')],{env:{...process.env,MH_WIDGET_JSON:f},encoding:'utf8'});
+        const l=(r.stdout||'').split('\n').filter(x=>/application réelle|167h55|brut « /.test(x));
+        ok(r.status===0&&l.some(x=>/ok .*Relevé 24\/08 → 20\/09.*TTE 167h55 · HS 25 % 32h00 · HS 50 % 30h55/.test(x)),'résumé réel lu par le modèle Android : '+(l.filter(x=>/ok|FAIL/.test(x)).map(x=>x.trim()).join(' ; ')||'aucune ligne'))}
+      ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}
+
+    console.log('2. Service en cours le 22/10 (démarrage manuel 08:15), puis prochain service programmé');
+    {const {ctx,pg,errs}=await ouvrir(b,'2026-10-22T08:15:00',{s:R1.s,days:{},periods:[],per:{start:'2026-09-21',nb:2},bul:{},bulletins:[],romi:{},cmp:{}});
+      await pg.evaluate(()=>MH30Live.start());await pg.clock.runFor(16*60000+5000);
+      let w=await dernier(pg);
+      ok(w.jour.enService&&w.jour.deb==='08:15'&&w.jour.debutEpoch===new Date('2026-10-22T08:15:00').getTime(),'08:31 : en service depuis 08:15, début transmis pour le chronomètre');
+      ok(w.jour.tteMin>=15&&w.jour.tteMin<=16,'08:31 : TTE du service transmis sans action (rafraîchi chaque minute) : '+w.jour.tteMin+' min');
+      ok(w.releve.debut==='2026-10-19'&&w.releve.fin==='2026-11-15','relevé en cours 19/10 → 15/11 (écran Paie sur 21/09)');
+      await pg.evaluate(()=>MHProgrammation.programmer('2026-10-23',{deb:'08:00',fin:'18:00'}));await pg.clock.runFor(1000);
+      w=await dernier(pg);
+      ok(w.prochain&&w.prochain.date==='2026-10-23'&&w.prochain.source==='programme'&&w.prochain.deb==='08:00'&&w.prochain.fin==='18:00','W4 : prochain service transmis : 23/10 08:00 → 18:00 (programmé)');
+      await pg.evaluate(()=>MH30Live.stop());await pg.clock.runFor(1000);
+      w=await dernier(pg);
+      ok(!w.jour.enService&&w.jour.debutEpoch===0&&w.jour.fin,'arrêt : plus de service en cours, fin '+w.jour.fin);
+      ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}
+
+    console.log('3. Sans pont Android (navigateur) : aucune erreur, rien envoyé');
+    {const ctx=await b.newContext({serviceWorkers:'block'}),pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));
+      await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(1500);
+      ok(await pg.evaluate(()=>MHWidget.envoyer()===false&&!!MHWidget.donnees()),'envoyer() sans pont : false ; donnees() disponible');
+      ok(!errs.length,'aucune erreur JavaScript');await ctx.close()}
+  }finally{await b.close();srv.close()}
+  console.log(fails?`\n${fails} échec(s)`:'\nTest navigateur V37.8.0-A (widget) : OK');process.exit(fails?1:0);
+})();
