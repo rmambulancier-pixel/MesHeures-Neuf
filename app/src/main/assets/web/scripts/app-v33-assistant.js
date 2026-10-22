@@ -54,7 +54,7 @@ function scan(){
 }
 function stats(){const ks=Object.keys(days()).filter(isWork).sort(), a=scan(), tte=ks.reduce((s,k)=>s+(Number(get(k).r.tte)||0),0), amp=ks.reduce((s,k)=>s+(Number(get(k).r.amp)||0),0);return {days:ks.length,tte,amp,alerts:a,critical:a.filter(x=>x.lvl==='bad').length,warn:a.filter(x=>x.lvl==='warn').length,info:a.filter(x=>x.lvl==='info').length};}
 function search(q){q=String(q||'').trim().toLowerCase();return Object.keys(days()).filter(k=>!q||k.includes(q)||String(days()[k].note||'').toLowerCase().includes(q)).sort().reverse().slice(0,80).map(k=>{const x=get(k);return {k,type:x.d.t,tte:Number(x.r.tte)||0,amp:Number(x.r.amp)||0,note:x.d.note||''}})}
-/* V37.8.0-D : ancienne écriture du widget (V33) retirée ; une seule source : MHWidget (app-v378-widget.js). */
+/* V37.8.0-E : ancienne écriture du widget (V33) retirée ; une seule source : MHWidget (app-v378-widget.js). */
 function widget(){try{window.MHWidget&&window.MHWidget.envoyer()}catch(e){}}
 function renderHome(){const host=$('#mh33AssistantHome');if(!host)return;const s=stats(),top=s.alerts.filter(x=>x.lvl!=='info').sort((a,b)=>(a.lvl==='bad'?0:1)-(b.lvl==='bad'?0:1)).slice(0,4);host.innerHTML=`<div class="mh33-card"><div class="mh33-head"><div><span class="mh33-kicker">MESHEURES V33 · ASSISTANT</span><h2>🧠 Pilotage ambulancier</h2></div><span class="mh33-badge">${s.critical?'À TRAITER':s.warn?'À VÉRIFIER':'OK'}</span></div><div class="mh33-kpis"><div><b>${s.days}</b><span>jours travail</span></div><div><b>${Fm(s.tte)}</b><span>TTE enregistré</span></div><div class="${s.critical?'bad':s.warn?'warn':'ok'}"><b>${s.alerts.length}</b><span>points détectés</span></div></div>${top.length?top.map(x=>`<button class="mh33-alert" onclick="MH33.open('${x.k}')"><span>${x.lvl==='bad'?'🔴':'🟠'}</span><div><b>${esc(dateLabel(x.k))}</b><small>${esc(x.msg)}</small></div></button>`).join(''):'<div class="mh33-ok">✓ Aucun point prioritaire détecté dans les données connues.</div>'}<div class="mh33-actions"><button onclick="MH33.open()">🔎 Centre assistant</button><button onclick="tab(&quot;paie&quot;)">💶 Préparer la paie</button><button onclick="MH33.documents()">📄 Documents</button></div></div>`}
 function ensure(){if($('#mh33AssistantHome'))return;const home=$('#s-home');if(!home)return;const sec=document.createElement('div');sec.id='mh33AssistantHome';home.insertBefore(sec,home.firstChild);renderHome()}
@@ -150,7 +150,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var scheduled=null;
 
   function safe(fn,d){try{return fn()}catch(e){return d}}
-  /* V37.8.0-D : l'écriture V34.1.2 (version « 34.1.2 », alertes V33, période de l'écran Paie, solde RC = réglage) est
+  /* V37.8.0-E : l'écriture V34.1.2 (version « 34.1.2 », alertes V33, période de l'écran Paie, solde RC = réglage) est
      retirée. Le widget n'a plus qu'une source : MHWidget (app-v378-widget.js). build() reste pour les appels existants. */
   function build(){
     scheduled=null;

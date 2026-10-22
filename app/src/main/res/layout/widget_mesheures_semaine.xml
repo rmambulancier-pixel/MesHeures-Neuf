@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V37.8.0-D/D : widget « MesHeures · Semaine et paie » (4 × 3) : TTE de chaque jour de la semaine civile (barre sur 12 h,
+<!-- V37.8.0-E/D : widget « MesHeures · Semaine et paie » (4 × 3) : TTE de chaque jour de la semaine civile (barre sur 12 h,
      rouge au-delà de 10 h), total et plafond de 48 h, relevé en cours (TTE, HS, brut, net salaire).
      Textes posés par MhWidgetSemaineProvider depuis WidgetModele (aucun calcul ici). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -15,7 +15,7 @@
             <TextView android:id="@+id/widget_semaine_total" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textSize="15sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:maxLines="1" android:text="—"/>
         </LinearLayout>
-        <!-- V37.8.0-D : les sept jours se partagent la hauteur libre (plus de vide sous le relevé quand le widget est haut) -->
+        <!-- V37.8.0-E : les sept jours se partagent la hauteur libre (plus de vide sous le relevé quand le widget est haut) -->
         <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp" android:orientation="vertical">
             <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="22dp"
                 android:orientation="horizontal" android:gravity="center_vertical">

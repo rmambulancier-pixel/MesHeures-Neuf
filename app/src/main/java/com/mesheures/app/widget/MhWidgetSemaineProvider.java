@@ -14,7 +14,7 @@ import com.mesheures.app.MainActivity;
 import com.mesheures.app.R;
 
 /**
- * V37.8.0-D : widget « MesHeures · Semaine et paie ». Même contenu que le widget Service (WidgetModele, même résumé),
+ * V37.8.0-E : widget « MesHeures · Semaine et paie ». Même contenu que le widget Service (WidgetModele, même résumé),
  * autre présentation : TTE de chaque jour de la semaine civile, total et plafond, relevé en cours (TTE, HS, brut, net).
  * Mises à jour : celles du widget Service (MhWidgetProvider.refreshAll appelle refreshAll ici).
  */

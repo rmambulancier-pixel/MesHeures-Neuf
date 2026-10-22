@@ -9,7 +9,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * V37.8.0-D : contenu du widget (WidgetModele, logique pure) exécuté dans la JVM.
+ * V37.8.0-E : contenu du widget (WidgetModele, logique pure) exécuté dans la JVM.
  * Argument : fichier JSON produit par l'application réelle (tests/v378-widget-android.test.js), sinon résumés écrits ici.
  * Cas tirés de la capture du 22/10/2026 : données de la veille présentées comme du jour, « EN SERVICE » sans service,
  * service démarré par l'alarme sans que l'application soit ouverte.

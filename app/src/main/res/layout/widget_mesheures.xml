@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V37.8.0-D : widget « MesHeures · Service » (4 × 2) : jour, service en cours et chronomètre, prochain service, semaine.
+<!-- V37.8.0-E : widget « MesHeures · Service » (4 × 2) : jour, service en cours et chronomètre, prochain service, semaine.
      Le relevé et la paie sont dans le widget « Semaine et paie » (widget_mesheures_semaine.xml).
      Textes posés par MhWidgetProvider depuis WidgetModele (aucun calcul ici). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -35,6 +35,8 @@
         <TextView android:id="@+id/widget_prochain" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
             android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>
 
+        <!-- V37.8.0-E : l'espace libre se place ici (semaine en bas du widget, plus de vide sous la barre) -->
+        <FrameLayout android:id="@+id/widget_espace" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
         <TextView android:id="@+id/widget_semaine" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
             android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:visibility="gone"/>
         <FrameLayout android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp">

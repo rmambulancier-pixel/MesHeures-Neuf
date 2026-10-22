@@ -23,7 +23,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 
 /**
- * V37.8.0-D : widget « MesHeures · Service » (le relevé et la paie : MhWidgetSemaineProvider).
+ * V37.8.0-E : widget « MesHeures · Service » (le relevé et la paie : MhWidgetSemaineProvider).
  * V37.8.0-A : widget MesHeures, miroir passif. Le contenu est décidé par WidgetModele (logique pure, testée dans la JVM) ;
  * ici : choix de la taille, pose des textes, chronomètre, clics et mises à jour (minuit, services programmés).
  */
@@ -49,7 +49,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
     }
 
     public static void refreshAll(Context context) {
-        MhWidgetSemaineProvider.refreshAll(context);   /* V37.8.0-D : les deux widgets suivent les mêmes mises à jour */
+        MhWidgetSemaineProvider.refreshAll(context);   /* V37.8.0-E : les deux widgets suivent les mêmes mises à jour */
         try {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, MhWidgetProvider.class));
@@ -60,7 +60,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    /* V37.8.0-D : taille réelle en portrait = largeur MIN, hauteur MAX (convention d'Android). Avant : hauteur MIN (paysage),
+    /* V37.8.0-E : taille réelle en portrait = largeur MIN, hauteur MAX (convention d'Android). Avant : hauteur MIN (paysage),
        plus petite : le grand format pouvait être choisi pour une zone trop basse et son bas était coupé. */
     static int hauteur(Bundle o) { return o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)); }
     static boolean petit(Bundle o) {

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V37.8.0-D : widget « MesHeures · Semaine et paie » : jours de la semaine, relevé en cours, brut et net. -->
+<!-- V37.8.0-E : widget « MesHeures · Semaine et paie » : jours de la semaine, relevé en cours, brut et net. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="250dp"

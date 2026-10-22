@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V37.8.0-D : aperçu « Semaine et paie » dans la liste des widgets (exemple, aucune donnée réelle). -->
+<!-- V37.8.0-E : aperçu « Semaine et paie » dans la liste des widgets (exemple, aucune donnée réelle). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:background="@drawable/widget_background"

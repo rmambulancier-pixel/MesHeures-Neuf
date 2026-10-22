@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * V37.8.0-D : widget Android.
+ * V37.8.0-E : widget Android.
  *  1. Une seule source : les anciennes écritures (app-pwa.js, V33, V34.1.2) passent par MHWidget.
  *  2. Contrat JavaScript → Java : chaque champ lu par WidgetModele est écrit par app-v378-widget.js.
  *  3. Mises en page : chaque identifiant posé par MhWidgetProvider existe dans la mise en page utilisée.
@@ -60,9 +60,9 @@ t('Material 3 : couleurs dynamiques Android 12+ (clair et sombre), palette MesHe
 t('aucun émoji dans le widget Android',()=>{const all=[modele,prov,read(path.join(MAIN,'res/layout/widget_mesheures.xml')),read(path.join(MAIN,'res/layout/widget_mesheures_petit.xml'))].join('');
   assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(all))});
 
-/* V37.8.0-D : sur le Pixel (22/10, 12h37), le bas du grand format était coupé (libellés brut / net) : 341 dp estimés
+/* V37.8.0-E : sur le Pixel (22/10, 12h37), le bas du grand format était coupé (libellés brut / net) : 341 dp estimés
    pour environ 295 dp disponibles en 4 × 3 cases.
-   V37.8.0-D : deux widgets. « Service » (4 × 2, environ 190 dp) ; « Semaine et paie » (4 × 3, environ 295 dp). */
+   V37.8.0-E : deux widgets. « Service » (4 × 2, environ 190 dp) ; « Semaine et paie » (4 × 3, environ 295 dp). */
 const hauteur=require('./lib/widget-hauteur.js'),MASQUES=['widget_pied','widget_barre_depasse'];
 const lay=f=>read(path.join(MAIN,'res/layout',f));
 t('Service : hauteur estimée ≤ 175 dp (tient dans 4 × 2 cases)',()=>{const h=hauteur(lay('widget_mesheures.xml'),MASQUES);assert.ok(h<=175,h+' dp')});
@@ -84,7 +84,7 @@ t('deux widgets déclarés : « MesHeures · Service » et « MesHeures · Semai
   assert.ok(/@xml\/mh_widget_semaine_info/.test(m))});
 t('les deux widgets suivent les mêmes mises à jour (refreshAll du widget Service rafraîchit aussi Semaine et paie)',()=>{
   assert.ok(/MhWidgetSemaineProvider\.refreshAll\(context\)/.test(prov));assert.ok(/MhWidgetProvider\.modele\(/.test(sem))});
-/* V37.8.0-D (captures 16h23-16h24) : vide sous le relevé quand le widget est haut ; « HS 50 % 0… » coupé en largeur réduite ;
+/* V37.8.0-E (captures 16h23-16h24) : vide sous le relevé quand le widget est haut ; « HS 50 % 0… » coupé en largeur réduite ;
    aperçu de la liste des widgets avec « Lun 19 » sept fois et des « — ». */
 t('Semaine et paie : les sept lignes se partagent la hauteur libre (poids égal), plus de vide sous le relevé',()=>{
   const x=lay('widget_mesheures_semaine.xml');assert.equal((x.match(/android:layout_height="0dp" android:layout_weight="1" android:minHeight="22dp"/g)||[]).length,7);
@@ -97,6 +97,11 @@ t('aperçus de la liste des widgets : mises en page dédiées, exemple lisible (
   const s=lay('widget_apercu_semaine.xml'),jours=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(j=>new RegExp('android:text="'+j+' \\d+"').test(s));
   assert.ok(jours.every(Boolean),'jours : '+jours);assert.ok(/24h03 \/ 48h00/.test(s)&&/481 €/.test(s));
   const v=lay('widget_apercu_service.xml');assert.ok(/En service depuis 8h15/.test(v)&&/Prochain : /.test(v)&&!/visibility="gone"/.test(v)&&!/android:id="@\+id/.test(v))});
+
+/* V37.8.0-E (capture 16h45) : widget Service en 4 × 2, environ 60 dp vides sous la barre de la semaine. */
+t('Service : espace libre entre le service et la semaine (barre en bas du widget)',()=>{
+  const x=lay('widget_mesheures.xml'),e=x.indexOf('@+id/widget_espace'),s=x.indexOf('@+id/widget_semaine"');
+  assert.ok(e>0&&s>e,'espace avant la semaine');assert.ok(/widget_espace" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/.test(x))});
 
 t('taille en portrait : hauteur MAX (et non MIN, plus petite, qui choisissait le grand format pour une zone trop basse)',()=>{
   assert.ok(/OPTION_APPWIDGET_MAX_HEIGHT/.test(prov))});
@@ -118,4 +123,4 @@ else{
     (r.stdout||'').split('\n').filter(l=>/^(  ok|FAIL)/.test(l)).forEach(l=>console.log('   '+l));
     t('WidgetAndroidTest : tous les cas passent',()=>assert.equal(r.status,0,(r.stdout||'').split('\n').filter(l=>/FAIL/.test(l)).join(' | ')||r.stderr))}
 }
-console.log(fails?`\n${fails} échec(s)`:'\nTests V37.8.0-D (widget Android) : OK');process.exit(fails?1:0);
+console.log(fails?`\n${fails} échec(s)`:'\nTests V37.8.0-E (widget Android) : OK');process.exit(fails?1:0);

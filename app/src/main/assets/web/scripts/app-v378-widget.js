@@ -1,5 +1,5 @@
 /*
- * MesHeures V37.8.0-A : données du widget Android, source unique (jours de la semaine : V37.8.0-D).
+ * MesHeures V37.8.0-A : données du widget Android, source unique (jours de la semaine : V37.8.0-E).
  *
  * Avant : trois scripts (app-pwa.js, deux blocs d'app-v33-assistant.js) écrivaient chacun leur version des données,
  * le dernier écrit gagnait. HS, brut et net suivaient la période choisie dans l'écran Paie, les alertes venaient d'un
@@ -56,7 +56,7 @@
     return {date:n.k,libelle:TYPES[d.t]||'Service',deb:HM.test(String(d.deb||''))?d.deb:null,fin:HM.test(String(d.fin||''))?d.fin:null,source:'saisie'};
   }
 
-  /* V37.8.0-D : abréviations des types sans heures, pour la ligne d'un jour (widget « Semaine et paie »). */
+  /* V37.8.0-E : abréviations des types sans heures, pour la ligne d'un jour (widget « Semaine et paie »). */
   const COURTS={REPOS:'Repos',RC:'RC',CP:'CP',MAL:'Maladie',FORMATION:'Formation',MISE_A_NIVEAU:'Formation',VISITE_MEDICALE:'Visite',REUNION:'Réunion',AUTRE_ACTIVITE:'Autre'};
   function semaine(k){
     const debut=safe(()=>mono(k),k),D=jours(),enCours=serviceEnCours(k);let tte=0;const liste=[];

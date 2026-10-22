@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * V37.8.0-D : contenu du widget, logique PURE (aucune API Android, testable dans la JVM).
+ * V37.8.0-E : contenu du widget, logique PURE (aucune API Android, testable dans la JVM).
  *
  * Entrées : le résumé envoyé par l'application (MHWidget, app-v378-widget.js), l'heure du téléphone et les services
  * programmés connus d'Android (ProgrammationPlan). Aucune règle métier n'est calculée ici : chaque chiffre vient du
@@ -30,7 +30,7 @@ public final class WidgetModele {
     static final String[] JOURS_COURTS = {"Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim."};
     static final String[] MOIS = {"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"};
 
-    /** V37.8.0-D : une ligne du widget « Semaine et paie ». */
+    /** V37.8.0-E : une ligne du widget « Semaine et paie ». */
     public static final class Jour {
         public String nom = "";             /* « Lun 19 » */
         public String valeur = "—";         /* « 7h10 », « RC », « — » */
@@ -86,7 +86,7 @@ public final class WidgetModele {
                 String deb = texte(jour, "deb");
                 v.principal = deb.isEmpty() ? "En service" : "En service depuis " + h(deb);
                 v.chronoDepuis = (long) nombre(jour, "debutEpoch");
-                /* V37.8.0-D : le chronomètre donne le temps écoulé ; le TTE (pauses déduites) est celui du dernier résumé, daté. */
+                /* V37.8.0-E : le chronomètre donne le temps écoulé ; le TTE (pauses déduites) est celui du dernier résumé, daté. */
                 v.detail = "Pause " + hm(nombre(jour, "pauseMin")) + " · TTE " + hm(nombre(jour, "tteMin")) + " à " + heure(Instant.ofEpochMilli(genere).atZone(zone));
             } else if ("T".equals(type) || "NUIT".equals(type)) {
                 String deb = texte(jour, "deb"), fin = texte(jour, "fin");
@@ -162,7 +162,7 @@ public final class WidgetModele {
             if (r.get("netCents") instanceof Double) v.net = euros(nombre(r, "netCents"));
         }
 
-        /* V37.8.0-D : pied seulement quand il faut agir (résumé d'un autre jour) ; sinon la place sert au relevé. */
+        /* V37.8.0-E : pied seulement quand il faut agir (résumé d'un autre jour) ; sinon la place sert au relevé. */
         v.pied = frais ? "" : (date == null ? "Ouvre MesHeures" : "Données du " + court(date) + " · ouvre MesHeures");
         return v;
     }
