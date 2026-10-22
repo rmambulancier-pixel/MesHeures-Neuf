@@ -20,7 +20,7 @@
    </intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/mh_widget_info"/>
   </receiver>
-  <!-- V37.8.0-C : second widget -->
+  <!-- V37.8.0-D : second widget -->
   <receiver android:name=".widget.MhWidgetSemaineProvider" android:exported="true" android:label="MesHeures · Semaine et paie">
    <intent-filter>
     <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
