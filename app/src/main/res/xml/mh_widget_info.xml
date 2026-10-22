@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V37.8.0-E : widget « MesHeures · Service » : jour, service en cours et chronomètre, prochain service, semaine.
+<!-- V37.8.0 : widget « MesHeures · Service » : jour, service en cours et chronomètre, prochain service, semaine.
      Petit (moins de 150 dp de haut ou 230 dp de large) : jour, service, semaine. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
