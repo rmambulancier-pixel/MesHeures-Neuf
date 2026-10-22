@@ -7,7 +7,7 @@ function save(){
   pushWidgetData();
 }
 
-/* V37.8.0-A : le widget est un miroir. Ses données viennent d'une source unique, MHWidget (app-v378-widget.js) :
+/* V37.8.0-B : le widget est un miroir. Ses données viennent d'une source unique, MHWidget (app-v378-widget.js) :
    relevé en cours, semaine, service du jour et prochain service, avec les fonctions de calcul de l'application.
    L'ancienne construction (période de l'écran Paie, repos jamais compté, plusieurs écritures concurrentes) est retirée. */
 function pushWidgetData(){

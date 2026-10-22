@@ -9,7 +9,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * V37.8.0-A : contenu du widget (WidgetModele, logique pure) exécuté dans la JVM.
+ * V37.8.0-B : contenu du widget (WidgetModele, logique pure) exécuté dans la JVM.
  * Argument : fichier JSON produit par l'application réelle (tests/v378-widget-android.test.js), sinon résumés écrits ici.
  * Cas tirés de la capture du 22/10/2026 : données de la veille présentées comme du jour, « EN SERVICE » sans service,
  * service démarré par l'alarme sans que l'application soit ouverte.
@@ -51,9 +51,9 @@ public class WidgetAndroidTest {
         String enService = "{\"date\":\"2026-10-22\",\"type\":\"T\",\"libelle\":\"Travail\",\"deb\":\"08:15\",\"fin\":null,\"enService\":true,\"debutEpoch\":" + t("2026-10-22T08:15:00") + ",\"tteMin\":16,\"ampMin\":16,\"pauseMin\":0}";
         String prochain = "{\"date\":\"2026-10-23\",\"libelle\":\"Travail\",\"deb\":\"08:00\",\"fin\":\"18:00\",\"source\":\"programme\"}";
         v = WidgetModele.construire(resume("2026-10-22", t("2026-10-22T08:31:00"), enService, prochain), t("2026-10-22T08:40:00"), Z, Collections.emptyList());
-        ok("EN SERVICE".equals(v.etat) && v.principal.equals("En service depuis 8h15") && v.detail.equals("TTE 0h16 · pause 0h00"), "« " + v.principal + " » · « " + v.detail + " »");
+        ok("EN SERVICE".equals(v.etat) && v.principal.equals("En service depuis 8h15") && v.detail.equals("Pause 0h00 · TTE 0h16 à 8h31"), "« " + v.principal + " » · « " + v.detail + " » (TTE daté, pas de doublon du chronomètre)");
         ok(v.prochain.equals("Prochain : Demain · Travail · 8h00 → 18h00"), "« " + v.prochain + " »");
-        ok(!v.perime && v.pied.equals("Estimation · mise à jour 8h31"), "pied : « " + v.pied + " »");
+        ok(!v.perime && v.pied.isEmpty(), "résumé du jour : pas de pied (place laissée au relevé)");
 
         System.out.println("Fin programmée atteinte après le dernier résumé");
         v = WidgetModele.construire(resume("2026-10-22", t("2026-10-22T08:31:00"), enService, "null"), t("2026-10-22T18:05:00"), Z,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * V37.8.0-A : données du widget Android (application réelle, Chromium, horloge contrôlée, pont Android simulé).
+ * V37.8.0-B : données du widget Android (application réelle, Chromium, horloge contrôlée, pont Android simulé).
  * Usage : node tests/v378-widget.browser.js · 0 = OK, 1 = échec, 2 = Playwright ou Chromium indisponible.
  *
  * Défauts démontrés le 22/10/2026 sur le Pixel (V37.7.0) :
@@ -84,5 +84,5 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
       ok(await pg.evaluate(()=>MHWidget.envoyer()===false&&!!MHWidget.donnees()),'envoyer() sans pont : false ; donnees() disponible');
       ok(!errs.length,'aucune erreur JavaScript');await ctx.close()}
   }finally{await b.close();srv.close()}
-  console.log(fails?`\n${fails} échec(s)`:'\nTest navigateur V37.8.0-A (widget) : OK');process.exit(fails?1:0);
+  console.log(fails?`\n${fails} échec(s)`:'\nTest navigateur V37.8.0-B (widget) : OK');process.exit(fails?1:0);
 })();

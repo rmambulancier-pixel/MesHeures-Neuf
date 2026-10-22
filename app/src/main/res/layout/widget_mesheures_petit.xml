@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V37.8.0-A : widget MesHeures, petit. Textes posés par MhWidgetProvider depuis WidgetModele (aucun calcul ici). -->
+<!-- V37.8.0-B : widget MesHeures, petit. Textes posés par MhWidgetProvider depuis WidgetModele (aucun calcul ici). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent" android:layout_height="match_parent"

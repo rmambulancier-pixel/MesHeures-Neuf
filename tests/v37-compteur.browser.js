@@ -26,7 +26,7 @@ srv.listen(0,async()=>{
       const pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
       await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mesheures_v3',JSON.stringify(d.db));localStorage.setItem('mh_romi_master_v35',JSON.stringify(d.romi));localStorage.setItem('mesheures_theme',d.t);sessionStorage.setItem('s','1')}}catch(e){}},
         {db:{s:fx.s,days:fx.days,periods:[],per:{start:'2026-08-24',nb:2},bul:{},bulletins:[],romi:{}},romi:ROMI,t:theme});
-      /* V37.8.0-A : date figée au 15/10/2026 : « Relevé actuel » attendu 21/09 → 18/10. Avant, la date réelle était lue :
+      /* V37.8.0-B : date figée au 15/10/2026 : « Relevé actuel » attendu 21/09 → 18/10. Avant, la date réelle était lue :
          le test échouait dès le 19/10 (nouveau relevé), sans aucun changement de l'application. */
       await pg.clock.setFixedTime(new Date('2026-10-15T12:00:00'));
       await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(2500);

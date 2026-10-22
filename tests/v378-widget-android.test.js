@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * V37.8.0-A : widget Android.
+ * V37.8.0-B : widget Android.
  *  1. Une seule source : les anciennes écritures (app-pwa.js, V33, V34.1.2) passent par MHWidget.
  *  2. Contrat JavaScript → Java : chaque champ lu par WidgetModele est écrit par app-v378-widget.js.
  *  3. Mises en page : chaque identifiant posé par MhWidgetProvider existe dans la mise en page utilisée.
@@ -60,6 +60,21 @@ t('Material 3 : couleurs dynamiques Android 12+ (clair et sombre), palette MesHe
 t('aucun émoji dans le widget Android',()=>{const all=[modele,prov,read(path.join(MAIN,'res/layout/widget_mesheures.xml')),read(path.join(MAIN,'res/layout/widget_mesheures_petit.xml'))].join('');
   assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(all))});
 
+/* V37.8.0-B : sur le Pixel (22/10, 12h37), le bas du grand format était coupé (libellés brut / net) : 341 dp estimés
+   pour environ 295 dp disponibles en 4 × 3 cases. Budget : 270 dp (grand), 150 dp (petit). */
+const hauteur=require('./lib/widget-hauteur.js'),MASQUES=['widget_pied','widget_barre_depasse'];
+t('grand format, service en cours : hauteur estimée ≤ 270 dp (tient dans 4 × 3 cases)',()=>{
+  const h=hauteur(read(path.join(MAIN,'res/layout/widget_mesheures.xml')),MASQUES);assert.ok(h<=270,h+' dp')});
+t('grand format serré (moins de 270 dp) : lignes secondaires masquées, hauteur ≤ MOYEN_HAUTEUR',()=>{
+  const h=hauteur(read(path.join(MAIN,'res/layout/widget_mesheures.xml')),MASQUES.concat(['widget_detail','widget_releve']));
+  const moyen=+(/MOYEN_HAUTEUR = (\d+)/.exec(prov)||[])[1];assert.ok(moyen>0&&h<moyen-40,h+' dp pour '+moyen+' dp');
+  assert.ok(/serre \? "" : m\.detail/.test(prov)&&/serre \? "" : m\.releve/.test(prov))});
+t('petit format : hauteur estimée ≤ 150 dp',()=>{const h=hauteur(read(path.join(MAIN,'res/layout/widget_mesheures_petit.xml')),MASQUES);assert.ok(h<=150,h+' dp')});
+t('taille en portrait : hauteur MAX (et non MIN, plus petite, qui choisissait le grand format pour une zone trop basse)',()=>{
+  assert.ok(/OPTION_APPWIDGET_MAX_HEIGHT/.test(prov))});
+t('brut et net gardent leur libellé sur la même ligne que le montant',()=>{const x=read(path.join(MAIN,'res/layout/widget_mesheures.xml'));
+  assert.ok(/android:text="brut"/.test(x)&&/android:text="net salaire"/.test(x))});
+
 console.log('4. Mises à jour');
 t('services programmés : chaque échéance (alarme, redémarrage) rafraîchit le widget',()=>{assert.ok(/MhWidgetProvider\.refreshAll\(c\)/.test(read(path.join(J,'programmation/ProgrammationNative.java'))))});
 t('minuit : une mise à jour programmée après minuit ; 30 minutes : updatePeriodMillis',()=>{
@@ -77,4 +92,4 @@ else{
     (r.stdout||'').split('\n').filter(l=>/^(  ok|FAIL)/.test(l)).forEach(l=>console.log('   '+l));
     t('WidgetAndroidTest : tous les cas passent',()=>assert.equal(r.status,0,(r.stdout||'').split('\n').filter(l=>/FAIL/.test(l)).join(' | ')||r.stderr))}
 }
-console.log(fails?`\n${fails} échec(s)`:'\nTests V37.8.0-A (widget Android) : OK');process.exit(fails?1:0);
+console.log(fails?`\n${fails} échec(s)`:'\nTests V37.8.0-B (widget Android) : OK');process.exit(fails?1:0);

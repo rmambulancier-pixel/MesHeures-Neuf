@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V37.8.0-A : deux tailles. Petit (moins de 150 dp de haut ou 230 dp de large) : service du jour et semaine.
+<!-- V37.8.0-B : deux tailles. Petit (moins de 150 dp de haut ou 230 dp de large) : service du jour et semaine.
      Grand : tout (prochain service, relevé en cours, brut et net). Mise à jour : application, services programmés,
      minuit et toutes les 30 minutes. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"

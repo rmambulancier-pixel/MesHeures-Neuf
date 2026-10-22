@@ -1,5 +1,5 @@
 /*
- * MesHeures V37.8.0-A : données du widget Android, source unique.
+ * MesHeures V37.8.0-B : données du widget Android, source unique.
  *
  * Avant : trois scripts (app-pwa.js, deux blocs d'app-v33-assistant.js) écrivaient chacun leur version des données,
  * le dernier écrit gagnait. HS, brut et net suivaient la période choisie dans l'écran Paie, les alertes venaient d'un
