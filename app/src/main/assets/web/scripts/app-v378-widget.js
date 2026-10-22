@@ -1,0 +1,111 @@
+/*
+ * MesHeures V37.8.0-A : données du widget Android, source unique (jours de la semaine : V37.8.0).
+ *
+ * Avant : trois scripts (app-pwa.js, deux blocs d'app-v33-assistant.js) écrivaient chacun leur version des données,
+ * le dernier écrit gagnait. HS, brut et net suivaient la période choisie dans l'écran Paie, les alertes venaient d'un
+ * ancien moteur, le repos n'était jamais compté.
+ *
+ * Maintenant : un seul résumé, en lecture seule, construit avec les fonctions de calcul de l'application :
+ *  - aujourd'hui : journée réelle (service en cours compris, y compris un service de nuit commencé la veille) ;
+ *  - prochain service : même règle que l'Accueil (programmé, puis Prévu, puis journée saisie) ;
+ *  - semaine civile en cours : TTE et plafond de 48 h (MH_LEGAL.rules.weeklyMax) ;
+ *  - relevé en cours (MHPeriode.courante, 2 quatorzaines) : TTE, HS 25 %, HS 50 %, brut, net salaire, total versé.
+ *    Jamais la période de l'écran Paie.
+ * Aucune règle métier n'est recalculée ici ; aucune journée n'est créée ni modifiée.
+ */
+(function(root){
+  'use strict';
+  const V='37.8.0';
+  const SCHEMA='mesheures.widget.v378';
+  const TYPES={T:'Travail',REPOS:'Repos',NUIT:'Nuit',RC:'Repos compensateur',CP:'Congés payés',MAL:'Maladie',FORMATION:'Formation',
+    MISE_A_NIVEAU:'Mise à niveau diplôme',VISITE_MEDICALE:'Visite médicale',REUNION:'Réunion',AUTRE_ACTIVITE:'Autre activité'};
+  const HM=/^\d{1,2}:\d{2}$/;
+  const num=v=>{v=Number(v);return Number.isFinite(v)?v:0};
+  const mn=v=>Math.max(0,Math.round(num(v)));
+  const safe=(f,d)=>{try{const r=f();return r===undefined?d:r}catch(e){return d}};
+  const jours=()=>safe(()=>DB&&DB.days&&typeof DB.days==='object'?DB.days:{},{});
+  const calc=k=>safe(()=>typeof cd==='function'?cd(k):null,null)||{};
+  const travail=d=>!!d&&(d.t==='T'||d.t==='NUIT');
+
+  /* Service en cours : même règle que MH30Live.activeRecord (app-v30.js), lue sans créer de journée. */
+  function serviceEnCours(k){
+    const D=jours(),ouvert=d=>travail(d)&&!!d.running&&num(d.startEpoch)>0;
+    if(ouvert(D[k]))return k;
+    const veille=safe(()=>addD(k,-1),null);
+    if(veille&&ouvert(D[veille])&&!D[veille].fin)return veille;
+    return null;
+  }
+
+  function aujourdhui(k){
+    const enCours=serviceEnCours(k),jk=enCours||k,d=jours()[jk]||null,r=calc(jk);
+    return {
+      date:jk,type:d&&d.t?String(d.t):'',libelle:d&&d.t?(TYPES[d.t]||String(d.t)):'',
+      deb:d&&HM.test(String(d.deb||''))?d.deb:null,fin:d&&HM.test(String(d.fin||''))?d.fin:null,
+      enService:!!enCours,debutEpoch:enCours?num(d.startEpoch):0,
+      tteMin:mn(r.tte),ampMin:mn(r.amp),pauseMin:mn(r.pz)
+    };
+  }
+
+  /* Prochain service : règle de l'Accueil (MH31.prochainService), normalisée. */
+  function prochain(){
+    const n=safe(()=>root.MH31&&typeof root.MH31.prochainService==='function'?root.MH31.prochainService():null,null);
+    if(!n||!n.k)return null;
+    if(n.programme)return {date:n.k,libelle:TYPES[jours()[n.k]&&jours()[n.k].t]||'Service',deb:n.programme.deb||null,fin:n.programme.fin||null,source:'programme'};
+    if(n.prevu)return {date:n.k,libelle:n.prevu.libelle||'Service prévu',deb:n.prevu.horaires&&n.prevu.horaires.debut||null,fin:n.prevu.horaires&&n.prevu.horaires.fin||null,source:'prevu'};
+    const d=n.d||jours()[n.k]||{};
+    return {date:n.k,libelle:TYPES[d.t]||'Service',deb:HM.test(String(d.deb||''))?d.deb:null,fin:HM.test(String(d.fin||''))?d.fin:null,source:'saisie'};
+  }
+
+  /* V37.8.0 : abréviations des types sans heures, pour la ligne d'un jour (widget « Semaine et paie »). */
+  const COURTS={REPOS:'Repos',RC:'RC',CP:'CP',MAL:'Maladie',FORMATION:'Formation',MISE_A_NIVEAU:'Formation',VISITE_MEDICALE:'Visite',REUNION:'Réunion',AUTRE_ACTIVITE:'Autre'};
+  function semaine(k){
+    const debut=safe(()=>mono(k),k),D=jours(),enCours=serviceEnCours(k);let tte=0;const liste=[];
+    for(let i=0;i<7;i++){const x=safe(()=>addD(debut,i),null);if(!x)continue;
+      const r=calc(x),m=mn(r.tte),d=D[x];tte+=num(r.tte);
+      /* journée vide (REPOS sans rien) : non saisie, « — » ; journée de travail : son TTE ; autre type : son nom court */
+      const vide=!d||(d.t==='REPOS'&&!d.deb&&!d.fin&&!d.note&&!(Array.isArray(d.p)&&d.p.length));
+      liste.push({date:x,type:d&&d.t?String(d.t):'',tteMin:m,texte:travail(d)?'':vide?'':(COURTS[d.t]||TYPES[d.t]||''),enService:x===enCours})}
+    const max=num(safe(()=>root.MH_LEGAL.rules.weeklyMax.value,48))||48;
+    const jourMax=num(safe(()=>root.MH_LEGAL.rules.tteDaily.value,10))||10;
+    return {debut,fin:safe(()=>addD(debut,6),debut),tteMin:mn(tte),maxMin:Math.round(max*60),jourMaxMin:Math.round(jourMax*60),jours:liste};
+  }
+
+  /* Relevé en cours (4 semaines contenant aujourd'hui), indépendant de DB.per (écran Paie). */
+  function releve(k){
+    const p=safe(()=>root.MHPeriode.courante(k),null);
+    if(!p||!p.debut||typeof calcPer!=='function')return null;
+    const nb=2,res=safe(()=>calcPer(p.debut,nb),null),G=res&&res.G;
+    if(!G)return null;
+    const B=safe(()=>typeof brutOf==='function'?brutOf(G):null,null);
+    const coef=num(safe(()=>DB.s.net,0));
+    const cents=v=>Number.isFinite(Number(v))?Math.round(Number(v)*100):null;
+    return {
+      debut:p.debut,fin:p.fin,tteMin:mn(G.tte),hs25Min:mn(G.h25),hs50Min:mn(G.h50),
+      brutCents:B?cents(B.tot):null,
+      netCents:B&&coef>0?cents(B.netSal):null,
+      totalCents:B&&coef>0?cents(B.netEst):null,
+      provisoire:k<=p.fin
+    };
+  }
+
+  function donnees(){
+    const k=safe(()=>today(),null);
+    if(!k)return null;
+    return {schema:SCHEMA,version:V,date:k,genereLe:Date.now(),
+      jour:aujourdhui(k),prochain:prochain(),semaine:semaine(k),releve:releve(k)};
+  }
+
+  /* Envoi au widget : uniquement si le contenu a changé (l'heure de génération n'est pas comparée). */
+  let dernier='';
+  function envoyer(){
+    const b=root.MesHeuresAndroid;
+    if(!b||typeof b.updateWidgetData!=='function')return false;
+    const o=safe(donnees,null);if(!o)return false;
+    const cle=JSON.stringify({...o,genereLe:0});
+    if(cle===dernier)return true;
+    try{b.updateWidgetData(JSON.stringify(o));dernier=cle;return true}catch(e){console.warn('MesHeures widget',e);return false}
+  }
+  function forcer(){dernier='';return envoyer()}
+
+  root.MHWidget={version:V,schema:SCHEMA,donnees,envoyer,forcer,TYPES};
+})(typeof window!=='undefined'?window:globalThis);

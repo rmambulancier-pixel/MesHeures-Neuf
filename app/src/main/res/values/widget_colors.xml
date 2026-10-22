@@ -1,12 +1,13 @@
 <resources>
-    <color name="widget_bg">#E6FFFFFF</color>
-    <color name="widget_text_primary">#101820</color>
-    <color name="widget_text_secondary">#344454</color>
-    <color name="widget_text_muted">#596978</color>
-    <color name="widget_border">#55303A46</color>
-    <color name="widget_ok">#16843B</color>
-    <color name="widget_warn">#9A6500</color>
-    <color name="widget_bad">#C5222D</color>
-    <color name="widget_unknown">#526170</color>
-    <color name="widget_accent">#16843B</color>
+    <!-- V37.8.0 : palette Material 3 du widget (vert MesHeures, thème clair). Android 12+ : values-v31 (couleurs du fond d'écran). -->
+    <color name="wg_surface">#F6FBF3</color>
+    <color name="wg_on">#171D18</color>
+    <color name="wg_onv">#404941</color>
+    <color name="wg_container">#E4EAE1</color>
+    <color name="wg_primary">#006D3A</color>
+    <color name="wg_onprimary">#FFFFFF</color>
+    <color name="wg_pc">#98F8B1</color>
+    <color name="wg_onpc">#00210D</color>
+    <color name="wg_track">#D5DDD3</color>
+    <color name="wg_error">#BA1A1A</color>
 </resources>

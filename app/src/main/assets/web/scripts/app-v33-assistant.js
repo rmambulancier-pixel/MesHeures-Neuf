@@ -54,8 +54,8 @@ function scan(){
 }
 function stats(){const ks=Object.keys(days()).filter(isWork).sort(), a=scan(), tte=ks.reduce((s,k)=>s+(Number(get(k).r.tte)||0),0), amp=ks.reduce((s,k)=>s+(Number(get(k).r.amp)||0),0);return {days:ks.length,tte,amp,alerts:a,critical:a.filter(x=>x.lvl==='bad').length,warn:a.filter(x=>x.lvl==='warn').length,info:a.filter(x=>x.lvl==='info').length};}
 function search(q){q=String(q||'').trim().toLowerCase();return Object.keys(days()).filter(k=>!q||k.includes(q)||String(days()[k].note||'').toLowerCase().includes(q)).sort().reverse().slice(0,80).map(k=>{const x=get(k);return {k,type:x.d.t,tte:Number(x.r.tte)||0,amp:Number(x.r.amp)||0,note:x.d.note||''}})}
-function widget(){try{const b=window.MesHeuresAndroid;if(!b||typeof b.updateWidgetData!=='function')return;const s=stats(),k=today(),x=get(k), payload={version:V,monthLabel:k.slice(0,7),dayIndex:Number(k.slice(-2)),monthDays:new Date(Number(k.slice(0,4)),Number(k.slice(5,7)),0).getDate(),tteJourMin:Number(x.r.tte)||0,tteMoisMin:0,tteSemaineMin:0,ttePeriodeMin:0,workCount:0,restCount:0,cpCount:0,malCount:0,alertesMois:s.alerts.filter(a=>String(a.k||'').slice(0,7)===k.slice(0,7)).length,grossCents:null,netCents:null,netLabel:'Net estimé',rcSoldeMin:0,todayType:x.d.t||'REPOS',timerRunning:!!x.d.running,timerStartEpoch:Number(x.d.startEpoch)||0,assistantCritical:s.critical,assistantWarnings:s.warn};
-  const mon=k.slice(0,7);let wk=0,mo=0;Object.keys(days()).forEach(q=>{const r=get(q).r;const m=Number(r.tte)||0;if(q.slice(0,7)===mon)mo+=m;if(typeof mono==='function'&&mono(q)===mono(k))wk+=m;payload.workCount+=isWork(q)?1:0;if(days()[q]?.t==='REPOS')payload.restCount++;if(days()[q]?.t==='CP')payload.cpCount++;if(days()[q]?.t==='MAL')payload.malCount++});payload.tteMoisMin=mo;payload.tteSemaineMin=wk;b.updateWidgetData(JSON.stringify(payload));}catch(e){}}
+/* V37.8.0 : ancienne écriture du widget (V33) retirée ; une seule source : MHWidget (app-v378-widget.js). */
+function widget(){try{window.MHWidget&&window.MHWidget.envoyer()}catch(e){}}
 function renderHome(){const host=$('#mh33AssistantHome');if(!host)return;const s=stats(),top=s.alerts.filter(x=>x.lvl!=='info').sort((a,b)=>(a.lvl==='bad'?0:1)-(b.lvl==='bad'?0:1)).slice(0,4);host.innerHTML=`<div class="mh33-card"><div class="mh33-head"><div><span class="mh33-kicker">MESHEURES V33 · ASSISTANT</span><h2>🧠 Pilotage ambulancier</h2></div><span class="mh33-badge">${s.critical?'À TRAITER':s.warn?'À VÉRIFIER':'OK'}</span></div><div class="mh33-kpis"><div><b>${s.days}</b><span>jours travail</span></div><div><b>${Fm(s.tte)}</b><span>TTE enregistré</span></div><div class="${s.critical?'bad':s.warn?'warn':'ok'}"><b>${s.alerts.length}</b><span>points détectés</span></div></div>${top.length?top.map(x=>`<button class="mh33-alert" onclick="MH33.open('${x.k}')"><span>${x.lvl==='bad'?'🔴':'🟠'}</span><div><b>${esc(dateLabel(x.k))}</b><small>${esc(x.msg)}</small></div></button>`).join(''):'<div class="mh33-ok">✓ Aucun point prioritaire détecté dans les données connues.</div>'}<div class="mh33-actions"><button onclick="MH33.open()">🔎 Centre assistant</button><button onclick="tab(&quot;paie&quot;)">💶 Préparer la paie</button><button onclick="MH33.documents()">📄 Documents</button></div></div>`}
 function ensure(){if($('#mh33AssistantHome'))return;const home=$('#s-home');if(!home)return;const sec=document.createElement('div');sec.id='mh33AssistantHome';home.insertBefore(sec,home.firstChild);renderHome()}
 function open(k){let modal=$('#mh33Modal');if(!modal){modal=document.createElement('div');modal.id='mh33Modal';modal.className='mh33-modal';document.body.appendChild(modal)}let q='';if(k){q=k;}
@@ -147,117 +147,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(window.__MH33_CANONICAL_SYNC__) return;
   window.__MH33_CANONICAL_SYNC__=true;
 
-  var scheduled=null, lastJson='';
+  var scheduled=null;
 
   function safe(fn,d){try{return fn()}catch(e){return d}}
-  function n(v,d){v=Number(v);return Number.isFinite(v)?v:(d||0)}
-  function min(v){return Math.max(0,Math.round(n(v,0)))}
-  function eurosCents(v){
-    if(v===null||v===undefined||v==='') return null;
-    var x=Number(v);
-    return Number.isFinite(x)?Math.round(x*100):null;
-  }
-  function dayRecord(k){
-    return safe(function(){return DB&&DB.days?DB.days[k]:null},null);
-  }
-  function dayCalc(k){
-    return safe(function(){
-      return window.MH30DataEngine?MH30DataEngine.day(k):
-        (typeof mhCalcDay==='function'?mhCalcDay(k):null);
-    },null);
-  }
-  function weekStart(k){return typeof mono==='function'?mono(k):k}
-  function sumRange(start,count){
-    var t=0,amp=0;
-    for(var i=0;i<count;i++){
-      var k=safe(function(){return addD(start,i)},null);
-      if(!k)continue;
-      var r=dayCalc(k);
-      if(r){t+=n(r.tte);amp+=n(r.amp)}
-    }
-    return {tte:t,amp:amp};
-  }
-  function counts(start,count){
-    var c={T:0,R:0,CP:0,MAL:0,RC:0,NUIT:0};
-    for(var i=0;i<count;i++){
-      var k=safe(function(){return addD(start,i)},null);
-      var d=k?dayRecord(k):null;
-      var t=d?String(d.t||''):'';
-      if(c[t]!==undefined)c[t]++;
-    }
-    return c;
-  }
+  /* V37.8.0 : l'écriture V34.1.2 (version « 34.1.2 », alertes V33, période de l'écran Paie, solde RC = réglage) est
+     retirée. Le widget n'a plus qu'une source : MHWidget (app-v378-widget.js). build() reste pour les appels existants. */
   function build(){
     scheduled=null;
-    if(!window.MesHeuresAndroid||typeof DB==='undefined')return null;
-
-    var d=safe(function(){return today()},null);
-    if(!d)return null;
-
-    var nowDate=safe(function(){return new Date(d+'T12:00:00')},new Date());
-    var monthKey=d.slice(0,7);
-    var month=safe(function(){
-      return window.MH30DataEngine?MH30DataEngine.month(monthKey):null;
-    },null);
-    var week=sumRange(weekStart(d),7);
-    var day=dayCalc(d)||{tte:0,amp:0};
-
-    var per=safe(function(){
-      return typeof mhCurrentPaySummary==='function'?mhCurrentPaySummary():null;
-    },null);
-
-    var c=counts(monthKey+'-01',nowDate.getDate());
-    var alerts=safe(function(){
-      return window.MH33&&typeof MH33.scan==='function'?MH33.scan():[];
-    },[]);
-    if(!Array.isArray(alerts))alerts=[];
-
-    var bad=alerts.filter(function(a){return a&&a.lvl==='bad'}).length;
-    var warn=alerts.filter(function(a){return a&&a.lvl==='warn'}).length;
-    var info=alerts.filter(function(a){return a&&a.lvl==='info'}).length;
-    var rec=dayRecord(d)||{};
-
-    var payload={
-      schema:"mesheures.widget.v33",
-      version:"34.1.2",
-      revision:safe(function(){return MH30DataEngine.stats().revision},0),
-      updatedAt:Date.now(),
-      source:"MH30DataEngine",
-      monthLabel:nowDate.toLocaleDateString('fr-FR',{month:'long',year:'numeric'}),
-      dayIndex:nowDate.getDate(),
-      monthDays:new Date(nowDate.getFullYear(),nowDate.getMonth()+1,0).getDate(),
-      today:d,
-      todayType:String(rec.t||'REPOS'),
-      tteJourMin:min(day.tte),
-      amplitudeJourMin:min(day.amp),
-      tteMoisMin:min(month?month.tte:0),
-      tteSemaineMin:min(week.tte),
-      ttePeriodeMin:min(per?per.tte:0),
-      workCount:c.T||0, restCount:c.R||0, cpCount:c.CP||0,
-      malCount:c.MAL||0, rcCount:c.RC||0, nuitCount:c.NUIT||0,
-      alertesMois:bad+warn,
-      alertesCritiques:bad,
-      alertesAvertissements:warn,
-      alertesInfos:info,
-      anomaliesTotal:alerts.length,
-      hs25PeriodeMin:min(per?per.hs25:0),
-      hs50PeriodeMin:min(per?per.hs50:0),
-      grossCents:per?eurosCents(per.grossEst):null,
-      netCents:per?eurosCents(per.netEst):null,
-      netLabel:"Net estimé",
-      rcSoldeMin:min(safe(function(){return DB.s.rc},0)),
-      margeAvant46hMin:per?Math.round(2760-(Number(per.tte)||0)):null,
-      timerRunning:Boolean(rec.running),
-      timerStartEpoch:n(rec.startEpoch,0)
-    };
-
-    var json=JSON.stringify(payload);
-    if(json!==lastJson){
-      lastJson=json;
-      try{window.MesHeuresAndroid.updateWidgetData(json)}catch(e){}
-    }
-    window.__MH33_LAST_WIDGET_PAYLOAD__=payload;
-    return payload;
+    var o=safe(function(){return window.MHWidget?window.MHWidget.donnees():null},null);
+    safe(function(){return window.MHWidget&&window.MHWidget.envoyer()},false);
+    window.__MH33_LAST_WIDGET_PAYLOAD__=o;
+    return o;
   }
 
   function schedule(delay){

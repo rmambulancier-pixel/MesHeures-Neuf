@@ -1,12 +1,13 @@
 <resources>
-    <color name="widget_bg">#8A070B10</color>
-    <color name="widget_text_primary">#FFFFFF</color>
-    <color name="widget_text_secondary">#E1E7EE</color>
-    <color name="widget_text_muted">#AAB4BF</color>
-    <color name="widget_border">#45E6EDF3</color>
-    <color name="widget_ok">#3FB950</color>
-    <color name="widget_warn">#F0B429</color>
-    <color name="widget_bad">#FF6B64</color>
-    <color name="widget_unknown">#8B949E</color>
-    <color name="widget_accent">#3FB950</color>
+    <!-- V37.8.0 : palette Material 3 du widget, thème sombre. -->
+    <color name="wg_surface">#1B211C</color>
+    <color name="wg_on">#DEE5DC</color>
+    <color name="wg_onv">#BFC9BD</color>
+    <color name="wg_container">#252B26</color>
+    <color name="wg_primary">#7DDB97</color>
+    <color name="wg_onprimary">#00391B</color>
+    <color name="wg_pc">#00522A</color>
+    <color name="wg_onpc">#B6F5C6</color>
+    <color name="wg_track">#3F4940</color>
+    <color name="wg_error">#FFB4AB</color>
 </resources>
