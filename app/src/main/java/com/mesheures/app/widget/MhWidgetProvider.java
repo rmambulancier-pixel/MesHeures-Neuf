@@ -33,6 +33,9 @@ public class MhWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_REFRESH = "com.mesheures.app.widget.REFRESH";
     /** Sous ces dimensions (dp), mise en page compacte ; sous MOYEN_HAUTEUR, la ligne de détail est masquée. */
     static final int PETIT_HAUTEUR = 150, PETIT_LARGEUR = 230, MOYEN_HAUTEUR = 175;
+    /** V37.8.1-B : bandeau Quatorzaine complet à partir de Q_COMPLET dp (Restant, HS, brut), titre et barre seuls à partir
+     *  de Q_BARRE ; en dessous, masqué (jamais de bas coupé). Hauteurs estimées : 212 dp et 192 dp (4 × 2 sur le Pixel : environ 224 dp). */
+    static final int Q_COMPLET = 220, Q_BARRE = 200;
 
     @Override public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
@@ -97,6 +100,21 @@ public class MhWidgetProvider extends AppWidgetProvider {
             texte(v, R.id.widget_detail, serre ? "" : m.detail);
             texte(v, R.id.widget_prochain, m.prochain);
             texte(v, R.id.widget_pied, m.pied);
+
+            /* V37.8.1-B : bandeau Quatorzaine, selon la hauteur disponible (le pied « Données du… » prend une ligne) */
+            int h = hauteur(options);
+            boolean inconnu = h <= 0, pied = !m.pied.isEmpty();
+            boolean qBandeau = m.quatorzainePourcent >= 0 && (inconnu || h >= (pied ? Q_COMPLET : Q_BARRE));
+            boolean qLigne = qBandeau && !pied && (inconnu || h >= Q_COMPLET);
+            v.setViewVisibility(R.id.widget_q, qBandeau ? View.VISIBLE : View.GONE);
+            if (qBandeau) {
+                v.setTextViewText(R.id.widget_q_titre, m.quatorzaineTitre);
+                v.setTextViewText(R.id.widget_q_total, m.quatorzaineTotal);
+                v.setProgressBar(R.id.widget_q_barre, 100, m.quatorzainePourcent, false);
+                v.setViewVisibility(R.id.widget_q_ligne, qLigne ? View.VISIBLE : View.GONE);
+                texte(v, R.id.widget_q_detail, qLigne ? m.quatorzaineDetail : "");
+                texte(v, R.id.widget_q_brut, qLigne ? m.quatorzaineBrut : "");
+            }
 
             Intent add = new Intent(context, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("mh_deeplink", "jour");
             v.setOnClickPendingIntent(R.id.widget_add, PendingIntent.getActivity(context, widgetId + 10000, add, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));

@@ -53,6 +53,19 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
         'V37.8.0 : sept jours de la semaine, TTE de chacun = moteur ('+w.semaine.jours.map(x=>x.date.slice(8)+':'+(x.tteMin||x.texte||'—')).join(' ')+'), maximum quotidien 10 h');
       const j=await pg.evaluate(()=>({t:DB.days['2026-09-10'].t,tte:Math.round(cd('2026-09-10').tte),amp:Math.round(cd('2026-09-10').amp)}));
       ok(w.date==='2026-09-10'&&w.jour.type===j.t&&w.jour.tteMin===j.tte&&w.jour.ampMin===j.amp&&!w.jour.enService,'aujourd’hui (10/09) : '+w.jour.libelle+', TTE '+w.jour.tteMin+' min, pas de service en cours');
+      /* V37.8.1-B : bandeau Quatorzaine de l'Accueil repris par le widget, mêmes chiffres que l'écran */
+      const acc=await pg.evaluate(()=>{const q=document.querySelector('.mh31-quat');if(!q)return null;
+        const tx=s=>(q.querySelector(s)||{}).textContent||'';return {tete:tx('.mh31-quat-head'),ligne:tx('.mh31-quat-row'),brut:tx('.mh31-quat-pay b')}});
+      const fh=m=>Math.floor(m/60)+'h'+String(m%60).padStart(2,'0');
+      ok(!!acc&&!!w.quatorzaine&&w.quatorzaine.debut==='2026-09-07'&&w.quatorzaine.fin==='2026-09-20','V37.8.1-B : quatorzaine en cours 07/09 → 20/09 transmise (Accueil : « '+(acc&&acc.tete)+' »)');
+      if(acc&&w.quatorzaine){const q=w.quatorzaine;
+        ok(acc.tete.includes(fh(q.tteMin)+' / '+fh(q.objectifMin))&&q.objectifMin===4200,'V37.8.1-B : '+fh(q.tteMin)+' / '+fh(q.objectifMin)+' = Accueil');
+        const nb=t=>t.replace(/[\s\u00a0\u202f]+/g,' ');
+        ok(nb(acc.ligne).includes('Restant '+fh(q.restantMin))&&nb(acc.ligne).includes('25 % '+fh(q.hs25Min))&&nb(acc.ligne).includes('50 % '+fh(q.hs50Min)),'V37.8.1-B : restant '+fh(q.restantMin)+', HS 25 % '+fh(q.hs25Min)+', HS 50 % '+fh(q.hs50Min)+' = Accueil (« '+nb(acc.ligne)+' »)');
+        const brutAcc=Math.round(parseFloat(nb(acc.brut).replace(/[^0-9,]/g,'').replace(',','.'))*100);
+        ok(q.brutCents===brutAcc&&q.brutCents>0,'V37.8.1-B : brut '+q.brutCents/100+' € = Accueil (« '+acc.brut.trim()+' »)');
+        const per=await pg.evaluate(()=>{const r=calcPer('2026-09-07',1).Q[0];return Math.round(r.seuil??r.tte)});
+        ok(q.tteMin===per,'V37.8.1-B : TTE retenu pour les HS = calcPer de la quatorzaine ('+q.tteMin+' min)')}
       /* lecture seule : construire les données ne crée ni ne modifie aucune journée */
       const ro=await pg.evaluate(()=>{const a=localStorage.getItem('mesheures_v3'),n=Object.keys(DB.days).length;for(let i=0;i<5;i++)MHWidget.donnees();return a===localStorage.getItem('mesheures_v3')&&n===Object.keys(DB.days).length});
       ok(ro,'lecture seule : stockage et journées inchangés');
@@ -62,8 +75,8 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
       if(require('child_process').spawnSync('javac',['-version']).status===0){
         const f=path.join(require('os').tmpdir(),'mh-widget-reel.json');fs.writeFileSync(f,await pg.evaluate(()=>window.__W[window.__W.length-1]));
         const r=require('child_process').spawnSync('node',[path.join(__dirname,'v378-widget-android.test.js')],{env:{...process.env,MH_WIDGET_JSON:f},encoding:'utf8'});
-        const l=(r.stdout||'').split('\n').filter(x=>/application réelle|167h55|brut « /.test(x));
-        ok(r.status===0&&l.some(x=>/ok .*Relevé 24\/08 → 20\/09.*TTE 167h55 · HS 25 % 32h00 · HS 50 % 30h55/.test(x)),'résumé réel lu par le modèle Android : '+(l.filter(x=>/ok|FAIL/.test(x)).map(x=>x.trim()).join(' ; ')||'aucune ligne'))}
+        const l=(r.stdout||'').split('\n').filter(x=>/application réelle|167h55|brut « |quatorzaine : /.test(x));
+        ok(r.status===0&&l.some(x=>/ok .*Relevé 24\/08 → 20\/09.*TTE 167h55 · HS 25 % 32h00 · HS 50 % 30h55/.test(x))&&l.some(x=>/ok .*Quatorzaine 07\/09 → 20\/09/.test(x)),'résumé réel lu par le modèle Android : '+(l.filter(x=>/ok|FAIL/.test(x)).map(x=>x.trim()).join(' ; ')||'aucune ligne'))}
       ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}
 
     console.log('2. Service en cours le 22/10 (démarrage manuel 08:15), puis prochain service programmé');

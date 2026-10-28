@@ -28,6 +28,7 @@ public class WidgetAndroidTest {
              + "{\"date\":\"2026-10-19\",\"type\":\"T\",\"tteMin\":430,\"texte\":\"\"},{\"date\":\"2026-10-20\",\"type\":\"T\",\"tteMin\":630,\"texte\":\"\"},"
              + "{\"date\":\"2026-10-21\",\"type\":\"RC\",\"tteMin\":0,\"texte\":\"RC\"},{\"date\":\"2026-10-22\",\"type\":\"T\",\"tteMin\":376,\"texte\":\"\",\"enService\":true},"
              + "{\"date\":\"2026-10-23\",\"type\":\"\",\"tteMin\":0,\"texte\":\"\"},{\"date\":\"2026-10-24\",\"type\":\"\",\"tteMin\":0,\"texte\":\"\"},{\"date\":\"2026-10-25\",\"type\":\"\",\"tteMin\":0,\"texte\":\"\"}]},"
+             + "\"quatorzaine\":{\"debut\":\"2026-10-19\",\"fin\":\"2026-11-01\",\"tteMin\":4135,\"objectifMin\":4200,\"restantMin\":65,\"hs25Min\":0,\"hs50Min\":0,\"brutCents\":116562},"
              + "\"releve\":{\"debut\":\"2026-10-19\",\"fin\":\"2026-11-15\",\"tteMin\":1002,\"hs25Min\":0,\"hs50Min\":0,\"brutCents\":36735,\"netCents\":28910,\"totalCents\":30990,\"provisoire\":true}}";
     }
 
@@ -83,6 +84,24 @@ public class WidgetAndroidTest {
         v = WidgetModele.construire(depasse, t("2026-10-22T09:00:00"), Z, Collections.emptyList());
         ok(v.semaineDepassee && v.semainePourcent == 100 && v.semaine.equals("Semaine 51h15 / 48h00"), "semaine à 51h15 : barre pleine, signalée dépassée");
 
+        System.out.println("V37.8.1-B : bandeau Quatorzaine (capture du 28/10, 23h32 : 68h55 / 70h00, restant 1h05, 1 165,62 € brut)");
+        v = WidgetModele.construire(resume("2026-10-22", t("2026-10-22T12:00:30"), arrete, "null"), t("2026-10-22T12:10:00"), Z, Collections.emptyList());
+        ok(v.quatorzaineTitre.equals("Quatorzaine 19/10 → 01/11") && v.quatorzaineTotal.equals("68h55 / 70h00"), "« " + v.quatorzaineTitre + " » · « " + v.quatorzaineTotal + " »");
+        ok(v.quatorzainePourcent == 98, "barre : 68h55 sur 70h00 = 98 % (" + v.quatorzainePourcent + " %)");
+        ok(v.quatorzaineDetail.equals("Restant 1h05 · HS 25 % 0h00 · HS 50 % 0h00") && v.quatorzaineBrut.equals("1 166 € brut"), "« " + v.quatorzaineDetail + " » · « " + v.quatorzaineBrut + " »");
+        String hs = resume("2026-10-22", t("2026-10-22T12:00:30"), arrete, "null").replace("\"tteMin\":4135,\"objectifMin\":4200,\"restantMin\":65,\"hs25Min\":0,\"hs50Min\":0", "\"tteMin\":4500,\"objectifMin\":4200,\"restantMin\":0,\"hs25Min\":300,\"hs50Min\":0");
+        v = WidgetModele.construire(hs, t("2026-10-22T12:10:00"), Z, Collections.emptyList());
+        ok(v.quatorzainePourcent == 100 && v.quatorzaineTotal.equals("75h00 / 70h00") && v.quatorzaineDetail.equals("Restant 0h00 · HS 25 % 5h00 · HS 50 % 0h00"), "au-delà de 70 h : barre pleine, « " + v.quatorzaineDetail + " »");
+        v = WidgetModele.construire(resume("2026-10-22", t("2026-10-22T12:00:30"), arrete, "null").replace(",\"brutCents\":116562}", ",\"brutCents\":null}"), t("2026-10-22T12:10:00"), Z, Collections.emptyList());
+        ok(v.quatorzainePourcent == 98 && v.quatorzaineBrut.isEmpty(), "brut inconnu : bandeau sans montant (jamais « 0 € »)");
+        v = WidgetModele.construire(auj, t("2026-11-02T09:00:00"), Z, Collections.emptyList());
+        ok(v.quatorzainePourcent == -1 && v.quatorzaineTitre.isEmpty() && v.quatorzaineDetail.isEmpty(), "02/11 : quatorzaine du 19/10 terminée, bandeau masqué");
+        v = WidgetModele.construire(auj, t("2026-10-31T09:00:00"), Z, Collections.emptyList());
+        ok(v.quatorzainePourcent == 98 && v.perime, "31/10, résumé du 21/10 : quatorzaine encore en cours, bandeau affiché (pied « Données du 21/10 »)");
+        String sansQ = auj.replaceAll("\"quatorzaine\":\\{[^}]*\\},", "");
+        v = WidgetModele.construire(sansQ, t("2026-10-22T09:00:00"), Z, Collections.emptyList());
+        ok(!sansQ.contains("quatorzaine") && v.quatorzainePourcent == -1 && v.quatorzaineTitre.isEmpty(), "résumé sans quatorzaine (application 37.8.1-A) : bandeau masqué, rien d'autre ne change");
+
         System.out.println("Résumé absent, ancien ou illisible");
         for (String raw : new String[]{null, "", "{", "{\"version\":\"34.1.2\",\"source\":\"MH30DataEngine\",\"tteJourMin\":0}"}) {
             v = WidgetModele.construire(raw, t("2026-10-22T09:00:00"), Z, Collections.emptyList());
@@ -100,6 +119,8 @@ public class WidgetAndroidTest {
             v = WidgetModele.construire(reel, t("2026-09-10T12:05:00"), Z, Collections.emptyList());
             ok(!v.perime && v.releveTitre.equals("Relevé 24/08 → 20/09") && v.releve.startsWith("TTE 167h55 · HS 25 % 32h00 · HS 50 % 30h55"), "« " + v.releveTitre + " » · « " + v.releve + " »");
             ok(v.brut.endsWith("€") && v.net.endsWith("€") && v.semaine.startsWith("Semaine "), "brut « " + v.brut + " », net « " + v.net + " », « " + v.semaine + " »");
+            ok(v.quatorzaineTitre.equals("Quatorzaine 07/09 → 20/09") && v.quatorzainePourcent >= 0 && v.quatorzaineDetail.startsWith("Restant ") && v.quatorzaineBrut.endsWith("€ brut"),
+               "quatorzaine : « " + v.quatorzaineTitre + " » « " + v.quatorzaineTotal + " » · « " + v.quatorzaineDetail + " » · « " + v.quatorzaineBrut + " »");
         }
         System.out.println(fails == 0 ? "\nTests widget (JVM) : " + oks + " ok" : "\n" + fails + " échec(s)");
         System.exit(fails == 0 ? 0 : 1);

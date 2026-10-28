@@ -46,6 +46,27 @@
                 android:max="100" android:progress="100" android:progressDrawable="@drawable/widget_barre_depasse" android:visibility="gone"/>
         </FrameLayout>
 
+        <!-- V37.8.1-B : bandeau « Quatorzaine » de l'Accueil. Ligne Restant / HS / brut masquée si la hauteur manque
+             (MhWidgetProvider.Q_COMPLET), bandeau entier masqué sous Q_BARRE. -->
+        <LinearLayout android:id="@+id/widget_q" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:orientation="vertical" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <TextView android:id="@+id/widget_q_titre" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+                <TextView android:id="@+id/widget_q_total" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+                    android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:maxLines="1"/>
+            </LinearLayout>
+            <ProgressBar android:id="@+id/widget_q_barre" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
+                android:layout_marginTop="4dp" android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_barre"/>
+            <LinearLayout android:id="@+id/widget_q_ligne" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+                android:orientation="horizontal" android:gravity="center_vertical">
+                <TextView android:id="@+id/widget_q_detail" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:textSize="12sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif" android:maxLines="1" android:ellipsize="end"/>
+                <TextView android:id="@+id/widget_q_brut" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+                    android:textSize="12sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:maxLines="1"/>
+            </LinearLayout>
+        </LinearLayout>
+
         <TextView android:id="@+id/widget_pied" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
             android:textSize="12sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>
     </LinearLayout>

@@ -65,10 +65,24 @@ t('aucun émoji dans le widget Android',()=>{const all=[modele,prov,read(path.jo
    V37.8.0 : deux widgets. « Service » (4 × 2, environ 190 dp) ; « Semaine et paie » (4 × 3, environ 295 dp). */
 const hauteur=require('./lib/widget-hauteur.js'),MASQUES=['widget_pied','widget_barre_depasse'];
 const lay=f=>read(path.join(MAIN,'res/layout',f));
-t('Service : hauteur estimée ≤ 175 dp (tient dans 4 × 2 cases)',()=>{const h=hauteur(lay('widget_mesheures.xml'),MASQUES);assert.ok(h<=175,h+' dp')});
-t('Service serré : ligne de détail masquée sous MOYEN_HAUTEUR, le reste tient',()=>{
-  const h=hauteur(lay('widget_mesheures.xml'),MASQUES.concat(['widget_detail']));const moyen=+(/MOYEN_HAUTEUR = (\d+)/.exec(prov)||[])[1];
-  assert.ok(moyen>0&&h<=moyen-20,h+' dp pour '+moyen+' dp');assert.ok(/serre \? "" : m\.detail/.test(prov))});
+t('Service sans bandeau Quatorzaine : hauteur estimée ≤ 175 dp (tient dans 4 × 2 cases)',()=>{const h=hauteur(lay('widget_mesheures.xml'),MASQUES.concat('widget_q'));assert.ok(h<=175,h+' dp')});
+/* V37.8.1-B (capture du 28/10, 23h32) : bandeau Quatorzaine de l'Accueil ajouté au widget Service, dans la place libre
+   (4 × 2 sur le Pixel : environ 224 dp). Affiché seulement si la hauteur le permet, sinon masqué : jamais de bas coupé. */
+const QC=+(/Q_COMPLET = (\d+)/.exec(prov)||[])[1],QB=+(/Q_BARRE = (\d+)/.exec(prov)||[])[1];
+t('Service, bandeau Quatorzaine complet (Restant, HS, brut) : tient sous Q_COMPLET avec 8 dp de marge',()=>{
+  const h=hauteur(lay('widget_mesheures.xml'),MASQUES);assert.ok(QC>0&&h<=QC-8,h+' dp pour '+QC+' dp');assert.ok(QC<=224,'4 × 2 du Pixel (224 dp) : bandeau complet affiché')});
+t('Service, bandeau titre et barre seuls : tient sous Q_BARRE avec 8 dp de marge ; avec le pied « Données du… », sous Q_COMPLET',()=>{
+  const x=lay('widget_mesheures.xml'),h=hauteur(x,MASQUES.concat('widget_q_ligne')),hp=hauteur(x,['widget_barre_depasse','widget_q_ligne']);
+  assert.ok(QB>0&&QB<QC&&h<=QB-8,h+' dp pour '+QB+' dp');assert.ok(hp<=QC-6,hp+' dp avec le pied pour '+QC+' dp')});
+t('Service : choix du bandeau selon la hauteur (MAX), ligne détaillée masquée avec le pied, bandeau masqué hors quatorzaine',()=>{
+  assert.ok(/qBandeau = m\.quatorzainePourcent >= 0 && \(inconnu \|\| h >= \(pied \? Q_COMPLET : Q_BARRE\)\)/.test(prov));
+  assert.ok(/qLigne = qBandeau && !pied && \(inconnu \|\| h >= Q_COMPLET\)/.test(prov));
+  assert.ok(/setViewVisibility\(R\.id\.widget_q, qBandeau \? View\.VISIBLE : View\.GONE\)/.test(prov));
+  assert.ok(/android:id="@\+id\/widget_q"[^>]*android:visibility="gone"/.test(lay('widget_mesheures.xml')),'masqué par défaut');
+  const x=lay('widget_mesheures.xml');assert.ok(x.indexOf('@+id/widget_espace')<x.indexOf('@+id/widget_semaine"')&&x.indexOf('@+id/widget_barre"')<x.indexOf('@+id/widget_q"'),'espace libre au-dessus, bandeau sous la semaine')});
+t('Service serré : ligne de détail masquée sous MOYEN_HAUTEUR (bandeau Quatorzaine aussi, MOYEN_HAUTEUR < Q_BARRE), le reste tient',()=>{
+  const h=hauteur(lay('widget_mesheures.xml'),MASQUES.concat(['widget_detail','widget_q']));const moyen=+(/MOYEN_HAUTEUR = (\d+)/.exec(prov)||[])[1];
+  assert.ok(moyen>0&&h<=moyen-20,h+' dp pour '+moyen+' dp');assert.ok(/serre \? "" : m\.detail/.test(prov));assert.ok(moyen<+(/Q_BARRE = (\d+)/.exec(prov)||[])[1],'serré : bandeau masqué')});
 t('Service petit : hauteur estimée ≤ 150 dp',()=>{const h=hauteur(lay('widget_mesheures_petit.xml'),MASQUES);assert.ok(h<=150,h+' dp')});
 t('Semaine et paie : hauteur estimée ≤ 290 dp (tient dans 4 × 3 cases), sept lignes de jour',()=>{
   const x=lay('widget_mesheures_semaine.xml'),h=hauteur(x,MASQUES.concat([0,1,2,3,4,5,6].map(i=>'widget_j'+i+'_barre_depasse')));
@@ -78,7 +92,7 @@ t('Semaine et paie : chaque identifiant posé existe dans sa mise en page',()=>{
   assert.deepEqual(utilises(sem).filter(x=>!ids2.has(x)),[])});
 t('Semaine et paie : brut et net gardent leur libellé sur la même ligne que le montant',()=>{const x=lay('widget_mesheures_semaine.xml');
   assert.ok(/android:text="brut"/.test(x)&&/android:text="net salaire"/.test(x))});
-t('Service : plus de relevé ni de paie (ils sont dans « Semaine et paie »)',()=>{const x=lay('widget_mesheures.xml');assert.ok(!/widget_carte|widget_brut|widget_net/.test(x))});
+t('Service : ni relevé de 4 semaines ni net (ils sont dans « Semaine et paie ») ; seul le brut de la quatorzaine, comme sur l’Accueil',()=>{const x=lay('widget_mesheures.xml');assert.ok(!/widget_carte|widget_brut|widget_net|widget_releve/.test(x));assert.ok(/widget_q_brut/.test(x))});
 t('deux widgets déclarés : « MesHeures · Service » et « MesHeures · Semaine et paie »',()=>{const m=read(path.join(MAIN,'AndroidManifest.xml'));
   assert.ok(/\.widget\.MhWidgetProvider"[^>]*label="MesHeures · Service"/.test(m));assert.ok(/\.widget\.MhWidgetSemaineProvider"[^>]*label="MesHeures · Semaine et paie"/.test(m));
   assert.ok(/@xml\/mh_widget_semaine_info/.test(m))});
@@ -96,7 +110,8 @@ t('aperçus de la liste des widgets : mises en page dédiées, exemple lisible (
   assert.ok(/previewLayout="@layout\/widget_apercu_semaine"/.test(read(path.join(MAIN,'res/xml/mh_widget_semaine_info.xml'))));
   const s=lay('widget_apercu_semaine.xml'),jours=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(j=>new RegExp('android:text="'+j+' \\d+"').test(s));
   assert.ok(jours.every(Boolean),'jours : '+jours);assert.ok(/24h03 \/ 48h00/.test(s)&&/481 €/.test(s));
-  const v=lay('widget_apercu_service.xml');assert.ok(/En service depuis 8h15/.test(v)&&/Prochain : /.test(v)&&!/visibility="gone"/.test(v)&&!/android:id="@\+id/.test(v))});
+  const v=lay('widget_apercu_service.xml');assert.ok(/En service depuis 8h15/.test(v)&&/Prochain : /.test(v)&&!/visibility="gone"/.test(v)&&!/android:id="@\+id/.test(v));
+  assert.ok(/Quatorzaine 19\/10 → 01\/11/.test(v)&&/18h55 \/ 70h00/.test(v)&&/Restant 51h05 · HS 25 % 0h00 · HS 50 % 0h00/.test(v)&&/378 € brut/.test(v),'aperçu : bandeau Quatorzaine (exemple)')});
 
 /* V37.8.0 (capture 16h45) : widget Service en 4 × 2, environ 60 dp vides sous la barre de la semaine. */
 t('Service : espace libre entre le service et la semaine (barre en bas du widget)',()=>{

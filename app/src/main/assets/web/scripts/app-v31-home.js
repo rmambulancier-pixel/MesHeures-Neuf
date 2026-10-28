@@ -696,7 +696,14 @@
     return collectNextService(today(), data.days, prevuIndex());
   }
 
-  window.MH31 = { version: V, renderHome, prochainService };
+  /* V37.8.1-B : bandeau « Quatorzaine » de l'Accueil (même calcul, collectPeriod), en lecture seule, pour le widget Android. */
+  function quatorzaine() {
+    const data = db();
+    if (!data) return null;
+    return safe(() => collectPeriod(today(), data.days, prevuIndex()), null);
+  }
+
+  window.MH31 = { version: V, renderHome, prochainService, quatorzaine };
 
   if ((window.curTab || 'home') === 'home') renderHome();
 })();

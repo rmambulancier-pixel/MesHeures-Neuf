@@ -20,7 +20,7 @@ import java.util.Map;
  *
  *  - Résumé d'un autre jour : jamais présenté comme celui d'aujourd'hui (« Données du 21/10 »).
  *  - Service programmé démarré ou terminé par l'alarme APRÈS le dernier résumé : il prime (le widget le sait avant l'application).
- *  - Semaine et relevé : affichés seulement si aujourd'hui en fait encore partie.
+ *  - Semaine, quatorzaine et relevé : affichés seulement si aujourd'hui en fait encore partie.
  */
 public final class WidgetModele {
     private WidgetModele() { }
@@ -59,6 +59,12 @@ public final class WidgetModele {
         public String semaineTitre = "";    /* « Semaine du 19/10 » */
         public String semaineTotal = "";    /* « 22h41 / 48h00 » */
         public List<Jour> jours = new ArrayList<>();
+        /* V37.8.1-B : bandeau « Quatorzaine » de l'Accueil (widget Service) ; quatorzainePourcent -1 : bandeau masqué */
+        public String quatorzaineTitre = "";    /* « Quatorzaine 19/10 → 01/11 » */
+        public String quatorzaineTotal = "";    /* « 68h55 / 70h00 » */
+        public int quatorzainePourcent = -1;
+        public String quatorzaineDetail = "";   /* « Restant 1h05 · HS 25 % 0h00 · HS 50 % 0h00 » */
+        public String quatorzaineBrut = "";     /* « 1 166 € brut » ; vide : brut inconnu */
     }
 
     public static Vue construire(String json, long maintenant, ZoneId zone, List<ProgrammationPlan.Item> programmes) {
@@ -151,6 +157,17 @@ public final class WidgetModele {
                 l.depasse = jourMax > 0 && m > jourMax;
                 v.jours.add(l);
             }
+        }
+
+        /* V37.8.1-B : quatorzaine en cours (chiffres du bandeau de l'Accueil) */
+        Map<String, Object> q = objet(o, "quatorzaine");
+        if (q != null && contient(texte(q, "debut"), texte(q, "fin"), auj)) {
+            double tte = nombre(q, "tteMin"), obj = nombre(q, "objectifMin");
+            v.quatorzaineTitre = "Quatorzaine " + court(date(texte(q, "debut"))) + " → " + court(date(texte(q, "fin")));
+            v.quatorzaineTotal = hm(tte) + (obj > 0 ? " / " + hm(obj) : "");
+            v.quatorzainePourcent = obj > 0 ? (int) Math.min(100, Math.round(tte * 100 / obj)) : 0;
+            v.quatorzaineDetail = "Restant " + hm(nombre(q, "restantMin")) + " · HS 25 % " + hm(nombre(q, "hs25Min")) + " · HS 50 % " + hm(nombre(q, "hs50Min"));
+            if (q.get("brutCents") instanceof Double) v.quatorzaineBrut = euros(nombre(q, "brutCents")) + " brut";
         }
 
         /* Relevé en cours */

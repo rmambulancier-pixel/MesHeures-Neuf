@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V37.8.0 : aperçu « Service » dans la liste des widgets (exemple, aucune donnée réelle). -->
+<!-- V37.8.0 : aperçu « Service » dans la liste des widgets (exemple, aucune donnée réelle) ; bandeau Quatorzaine : V37.8.1-B. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:background="@drawable/widget_background"
@@ -17,4 +17,13 @@
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif" android:maxLines="1" android:text="Prochain : Demain · Travail · 8h00 → 18h00"/>
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:text="Semaine 18h55 / 48h00"/>
     <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp" android:max="100" android:progress="39" android:progressDrawable="@drawable/widget_barre"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:maxLines="1" android:text="Quatorzaine 19/10 → 01/11"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:text="18h55 / 70h00"/>
+    </LinearLayout>
+    <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp" android:max="100" android:progress="27" android:progressDrawable="@drawable/widget_barre"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="12sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif" android:maxLines="1" android:text="Restant 51h05 · HS 25 % 0h00 · HS 50 % 0h00"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textSize="12sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:text="378 € brut"/>
+    </LinearLayout>
 </LinearLayout>

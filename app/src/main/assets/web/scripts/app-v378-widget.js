@@ -1,5 +1,5 @@
 /*
- * MesHeures V37.8.0-A : données du widget Android, source unique (jours de la semaine : V37.8.0).
+ * MesHeures V37.8.0-A : données du widget Android, source unique (jours de la semaine : V37.8.0 ; quatorzaine : V37.8.1-B).
  *
  * Avant : trois scripts (app-pwa.js, deux blocs d'app-v33-assistant.js) écrivaient chacun leur version des données,
  * le dernier écrit gagnait. HS, brut et net suivaient la période choisie dans l'écran Paie, les alertes venaient d'un
@@ -9,13 +9,14 @@
  *  - aujourd'hui : journée réelle (service en cours compris, y compris un service de nuit commencé la veille) ;
  *  - prochain service : même règle que l'Accueil (programmé, puis Prévu, puis journée saisie) ;
  *  - semaine civile en cours : TTE et plafond de 48 h (MH_LEGAL.rules.weeklyMax) ;
+ *  - quatorzaine en cours : chiffres du bandeau de l'Accueil (MH31.quatorzaine) ;
  *  - relevé en cours (MHPeriode.courante, 2 quatorzaines) : TTE, HS 25 %, HS 50 %, brut, net salaire, total versé.
  *    Jamais la période de l'écran Paie.
  * Aucune règle métier n'est recalculée ici ; aucune journée n'est créée ni modifiée.
  */
 (function(root){
   'use strict';
-  const V='37.8.0';
+  const V='37.8.1';
   const SCHEMA='mesheures.widget.v378';
   const TYPES={T:'Travail',REPOS:'Repos',NUIT:'Nuit',RC:'Repos compensateur',CP:'Congés payés',MAL:'Maladie',FORMATION:'Formation',
     MISE_A_NIVEAU:'Mise à niveau diplôme',VISITE_MEDICALE:'Visite médicale',REUNION:'Réunion',AUTRE_ACTIVITE:'Autre activité'};
@@ -88,11 +89,20 @@
     };
   }
 
+  /* V37.8.1-B : quatorzaine en cours, chiffres du bandeau de l'Accueil (MH31.quatorzaine, collectPeriod) :
+     TTE retenu pour les HS (CP et RC compris), objectif, restant, HS 25 %, HS 50 %, brut estimé. */
+  function quatorzaine(){
+    const q=safe(()=>root.MH31&&typeof root.MH31.quatorzaine==='function'?root.MH31.quatorzaine():null,null);
+    if(!q||!q.start||!q.end)return null;
+    return {debut:q.start,fin:q.end,tteMin:mn(q.actual),objectifMin:mn(q.objective),restantMin:mn(q.gap),
+      hs25Min:mn(q.h25),hs50Min:mn(q.h50),brutCents:Number.isFinite(Number(q.brut))&&q.brut!==null?Math.round(Number(q.brut)*100):null};
+  }
+
   function donnees(){
     const k=safe(()=>today(),null);
     if(!k)return null;
     return {schema:SCHEMA,version:V,date:k,genereLe:Date.now(),
-      jour:aujourdhui(k),prochain:prochain(),semaine:semaine(k),releve:releve(k)};
+      jour:aujourdhui(k),prochain:prochain(),semaine:semaine(k),quatorzaine:quatorzaine(),releve:releve(k)};
   }
 
   /* Envoi au widget : uniquement si le contenu a changé (l'heure de génération n'est pas comparée). */
