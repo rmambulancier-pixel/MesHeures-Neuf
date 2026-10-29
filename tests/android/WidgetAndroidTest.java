@@ -43,11 +43,11 @@ public class WidgetAndroidTest {
         ok(v.principal.equals("En service depuis 8h15") && v.detail.contains("fin programmée 18h00"), "« " + v.principal + " » · « " + v.detail + " »");
         ok(!v.principal.contains("Repos compensateur"), "le RC de la veille n'est pas présenté comme aujourd'hui");
         ok(v.perime && v.pied.equals("Données du 21/10 · ouvre MesHeures"), "pied : « " + v.pied + " »");
-        ok(v.semaine.startsWith("Semaine 16h41") && v.semainePourcent == 35, "semaine du 19/10 encore valable le 22/10 : « " + v.semaine + " » (" + v.semainePourcent + " %)");
-        ok(v.releveTitre.equals("Relevé 19/10 → 15/11") && v.brut.equals("367 €") && v.net.equals("289 €"), "relevé en cours : « " + v.releveTitre + " », brut « " + v.brut + " », net « " + v.net + " »");
+        ok(v.semaine.startsWith("Semaine ≈ 16h57") && v.semainePourcent == 35, "semaine du 19/10 encore valable le 22/10, + 16 min estimées depuis 08h15 (V37.8.1-D) : « " + v.semaine + " » (" + v.semainePourcent + " %)");
+        ok(v.releveTitre.equals("Relevé 19/10 → 15/11 · estimé") && v.brut.equals("367 €") && v.net.equals("289 €"), "relevé en cours : « " + v.releveTitre + " », brut « " + v.brut + " », net « " + v.net + " »");
 
         System.out.println("Widget « Semaine et paie » : jours de la semaine");
-        ok(v.semaineTitre.equals("Semaine du 19/10") && v.semaineTotal.equals("16h41 / 48h00"), "« " + v.semaineTitre + " » · « " + v.semaineTotal + " »");
+        ok(v.semaineTitre.equals("Semaine du 19/10") && v.semaineTotal.equals("≈ 16h57 / 48h00"), "« " + v.semaineTitre + " » · « " + v.semaineTotal + " »");
         ok(v.jours.size() == 7 && v.jours.get(0).nom.equals("Lun 19") && v.jours.get(0).valeur.equals("7h10") && v.jours.get(0).pourcent == 60, "lundi : « Lun 19 » 7h10, barre 60 % (sur 12 h)");
         ok(v.jours.get(1).depasse && v.jours.get(1).valeur.equals("10h30"), "mardi 10h30 : au-delà de 10 h, barre signalée");
         ok(v.jours.get(2).valeur.equals("RC") && v.jours.get(2).pourcent == 0, "mercredi : « RC », pas de barre");
@@ -62,7 +62,7 @@ public class WidgetAndroidTest {
         String enService = "{\"date\":\"2026-10-22\",\"type\":\"T\",\"libelle\":\"Travail\",\"deb\":\"08:15\",\"fin\":null,\"enService\":true,\"debutEpoch\":" + t("2026-10-22T08:15:00") + ",\"tteMin\":16,\"ampMin\":16,\"pauseMin\":0}";
         String prochain = "{\"date\":\"2026-10-23\",\"libelle\":\"Travail\",\"deb\":\"08:00\",\"fin\":\"18:00\",\"source\":\"programme\"}";
         v = WidgetModele.construire(resume("2026-10-22", t("2026-10-22T08:31:00"), enService, prochain), t("2026-10-22T08:40:00"), Z, Collections.emptyList());
-        ok("EN SERVICE".equals(v.etat) && v.principal.equals("En service depuis 8h15") && v.detail.equals("Pause 0h00 · TTE 0h16 à 8h31"), "« " + v.principal + " » · « " + v.detail + " » (TTE daté, pas de doublon du chronomètre)");
+        ok("EN SERVICE".equals(v.etat) && v.principal.equals("En service depuis 8h15") && v.detail.equals("Pause 0h00 · TTE ≈ 0h25 · calcul 8h31"), "« " + v.principal + " » · « " + v.detail + " » (TTE estimé 9 min après le calcul de 8h31, daté)");
         ok(v.prochain.equals("Prochain : Demain · Travail · 8h00 → 18h00"), "« " + v.prochain + " »");
         ok(!v.perime && v.pied.isEmpty(), "résumé du jour : pas de pied (place laissée au relevé)");
 
@@ -88,7 +88,7 @@ public class WidgetAndroidTest {
         v = WidgetModele.construire(resume("2026-10-22", t("2026-10-22T12:00:30"), arrete, "null"), t("2026-10-22T12:10:00"), Z, Collections.emptyList());
         ok(v.quatorzaineTitre.equals("Quatorzaine 19/10 → 01/11") && v.quatorzaineTotal.equals("68h55 / 70h00"), "« " + v.quatorzaineTitre + " » · « " + v.quatorzaineTotal + " »");
         ok(v.quatorzainePourcent == 98, "barre : 68h55 sur 70h00 = 98 % (" + v.quatorzainePourcent + " %)");
-        ok(v.quatorzaineDetail.equals("Restant 1h05 · HS 25 % 0h00 · HS 50 % 0h00") && v.quatorzaineBrut.equals("1 166 € brut") && v.quatorzaineMontant.equals("1 166 €"), "« " + v.quatorzaineDetail + " » · « " + v.quatorzaineBrut + " »");
+        ok(v.quatorzaineDetail.equals("Restant 1h05 · HS 25 % 0h00 · HS 50 % 0h00") && v.quatorzaineDetailCourt.equals("Restant 1h05 · HS 0h00") && v.quatorzaineBrut.equals("1 166 € brut") && v.quatorzaineMontant.equals("1 166 €"), "« " + v.quatorzaineDetail + " » · « " + v.quatorzaineBrut + " »");
         String hs = resume("2026-10-22", t("2026-10-22T12:00:30"), arrete, "null").replace("\"tteMin\":4135,\"objectifMin\":4200,\"restantMin\":65,\"hs25Min\":0,\"hs50Min\":0", "\"tteMin\":4500,\"objectifMin\":4200,\"restantMin\":0,\"hs25Min\":300,\"hs50Min\":0");
         v = WidgetModele.construire(hs, t("2026-10-22T12:10:00"), Z, Collections.emptyList());
         ok(v.quatorzainePourcent == 100 && v.quatorzaineTotal.equals("75h00 / 70h00") && v.quatorzaineDetail.equals("Restant 0h00 · HS 25 % 5h00 · HS 50 % 0h00"), "au-delà de 70 h : barre pleine, « " + v.quatorzaineDetail + " »");
@@ -101,6 +101,45 @@ public class WidgetAndroidTest {
         String sansQ = auj.replaceAll("\"quatorzaine\":\\{[^}]*\\},", "");
         v = WidgetModele.construire(sansQ, t("2026-10-22T09:00:00"), Z, Collections.emptyList());
         ok(!sansQ.contains("quatorzaine") && v.quatorzainePourcent == -1 && v.quatorzaineTitre.isEmpty(), "résumé sans quatorzaine (application 37.8.1-A) : bandeau masqué, rien d'autre ne change");
+
+        System.out.println("V37.8.1-D : estimation au fil du chronomètre (capture du 29/10 : calcul à 14h19, en service depuis 8h10)");
+        String srv = "{\"date\":\"2026-10-29\",\"type\":\"T\",\"libelle\":\"Travail\",\"deb\":\"08:10\",\"fin\":null,\"enService\":true,\"debutEpoch\":" + t("2026-10-29T08:10:00") + ",\"tteMin\":339,\"ampMin\":369,\"pauseMin\":30,\"ttePlancherMin\":0,\"pauses\":[[" + t("2026-10-29T12:00:00") + "," + t("2026-10-29T12:30:00") + "],[" + t("2026-10-29T14:45:00") + "," + t("2026-10-29T15:00:00") + "]]}";
+        String q29 = "{\"schema\":\"mesheures.widget.v378\",\"version\":\"37.8.1\",\"date\":\"2026-10-29\",\"genereLe\":" + t("2026-10-29T14:19:00") + ",\"jour\":" + srv + ",\"prochain\":null,\"semaine\":{\"debut\":\"2026-10-26\",\"fin\":\"2026-11-01\",\"tteMin\":1794,\"maxMin\":2880,\"jourMaxMin\":600,\"jours\":[{\"date\":\"2026-10-29\",\"type\":\"T\",\"tteMin\":339,\"texte\":\"\",\"enService\":true}]},\"quatorzaine\":{\"debut\":\"2026-10-19\",\"fin\":\"2026-11-01\",\"tteMin\":4474,\"objectifMin\":4200,\"restantMin\":0,\"hs25Min\":274,\"hs50Min\":0,\"brutCents\":127300,\"hs25MaxMin\":960,\"tauxHeureCents\":{\"nor\":1700,\"h25\":2125,\"h50\":2550}},\"releve\":{\"debut\":\"2026-10-19\",\"fin\":\"2026-11-15\",\"tteMin\":4474,\"hs25Min\":274,\"hs50Min\":0,\"brutCents\":127300,\"netCents\":100567,\"totalCents\":110000,\"provisoire\":true}}";
+        v = WidgetModele.construire(q29, t("2026-10-29T14:19:30"), Z, Collections.emptyList());
+        ok(!v.estimation && v.estimationEnCours && v.detail.equals("Pause 0h30 · TTE 5h39 à 14h19") && v.quatorzaineTotal.equals("74h34 / 70h00"), "juste après le calcul : valeurs de l'application, sans « ≈ » (« " + v.detail + " »)");
+        v = WidgetModele.construire(q29, t("2026-10-29T14:40:00"), Z, Collections.emptyList());
+        ok(v.estimation && v.estimationMin == 21 && v.detail.equals("Pause 0h30 · TTE ≈ 6h00 · calcul 14h19"), "14h40 : + 21 min, « " + v.detail + " »");
+        ok(v.semaineTotal.equals("≈ 30h15 / 48h00") && v.jours.get(0).valeur.equals("≈ 6h00"), "semaine « " + v.semaineTotal + " », jour « " + v.jours.get(0).valeur + " »");
+        ok(v.quatorzaineTotal.equals("≈ 74h55 / 70h00") && v.quatorzaineDetail.equals("≈ Restant 0h00 · HS 25 % 4h55 · HS 50 % 0h00") && v.quatorzaineDetailCourt.equals("≈ HS 25 % 4h55 · HS 50 % 0h00"), "quatorzaine « " + v.quatorzaineTotal + " » · « " + v.quatorzaineDetail + " »");
+        ok(v.quatorzaineMontant.equals("≈ 1 280 €"), "brut : 1 273,00 € + 21 min de HS 25 % à 21,25 €/h = 1 280,44 € → « " + v.quatorzaineMontant + " »");
+        ok(v.releveTitre.endsWith(" · estimé") && v.releve.equals("≈ TTE 74h55 · HS 25 % 4h55 · HS 50 % 0h00") && v.brut.equals("≈ 1 280 €") && v.net.equals("≈ 1 012 €"),
+           "relevé « " + v.releve + " », brut « " + v.brut + " », net « " + v.net + " » (coefficient du net conservé)");
+        v = WidgetModele.construire(q29, t("2026-10-29T15:10:00"), Z, Collections.emptyList());
+        ok(v.estimationMin == 36 && v.detail.equals("Pause 0h45 · TTE ≈ 6h15 · calcul 14h19"), "pause saisie 14h45 → 15h00 déduite : + 36 min (51 − 15), « " + v.detail + " »");
+        String q69 = q29.replace("\"tteMin\":4474,\"objectifMin\":4200,\"restantMin\":0,\"hs25Min\":274", "\"tteMin\":4170,\"objectifMin\":4200,\"restantMin\":30,\"hs25Min\":0");
+        v = WidgetModele.construire(q69, t("2026-10-29T15:34:00"), Z, Collections.emptyList());
+        ok(v.estimationMin == 60 && v.quatorzaineTotal.equals("≈ 70h30 / 70h00") && v.quatorzaineDetail.equals("≈ Restant 0h00 · HS 25 % 0h30 · HS 50 % 0h00") && v.quatorzaineMontant.equals("≈ 1 292 €"),
+           "palier franchi : 69h30 + 60 min = 30 min normales + 30 min HS 25 % (brut + 8,50 + 10,63 €) : « " + v.quatorzaineDetail + " » « " + v.quatorzaineMontant + " »");
+        String q955 = q29.replace("\"tteMin\":4474,\"objectifMin\":4200,\"restantMin\":0,\"hs25Min\":274", "\"tteMin\":5150,\"objectifMin\":4200,\"restantMin\":0,\"hs25Min\":950");
+        v = WidgetModele.construire(q955, t("2026-10-29T14:40:00"), Z, Collections.emptyList());
+        ok(v.quatorzaineDetail.equals("≈ Restant 0h00 · HS 25 % 16h00 · HS 50 % 0h11"), "plafond des HS 25 % (16 h) atteint : la suite en HS 50 % : « " + v.quatorzaineDetail + " »");
+        v = WidgetModele.construire(q29, t("2026-10-29T17:00:00"), Z, prog("2026-10-29|" + t("2026-10-29T08:10:00") + "|" + t("2026-10-29T16:00:00") + "|demarre|Travail"));
+        ok(v.estimationMin == 86 && !v.estimationEnCours && v.principal.equals("Service terminé à 16h00") && v.detail.equals("TTE ≈ 7h05 · ouvre MesHeures pour confirmer"),
+           "fin programmée 16h00 atteinte : estimation arrêtée à 16h00 (+ 86 min), « " + v.principal + " » « " + v.detail + " »");
+        String nouveau = q29.replace("\"genereLe\":" + t("2026-10-29T14:19:00"), "\"genereLe\":" + t("2026-10-29T15:30:00")).replace("\"tteMin\":339", "\"tteMin\":396");
+        v = WidgetModele.construire(nouveau, t("2026-10-29T15:30:10"), Z, Collections.emptyList());
+        ok(!v.estimation && v.detail.equals("Pause 0h30 · TTE 6h36 à 15h30") && !v.semaineTotal.startsWith("≈"), "application ouverte à 15h30 : calcul officiel, plus de « ≈ » (« " + v.detail + " »)");
+        String repos = q29.replace("\"enService\":true,\"debutEpoch\":" + t("2026-10-29T08:10:00"), "\"enService\":false,\"debutEpoch\":0");
+        v = WidgetModele.construire(repos, t("2026-10-29T18:00:00"), Z, Collections.emptyList());
+        ok(!v.estimation && !v.estimationEnCours && !v.quatorzaineTotal.startsWith("≈"), "pas de service en cours : rien d'estimé");
+        v = WidgetModele.construire(repos, t("2026-10-29T18:00:00"), Z, prog("2026-10-29|" + t("2026-10-29T17:00:00") + "|0|demarre|Travail"));
+        ok(v.estimationMin == 60 && v.estimationEnCours && v.detail.equals("TTE ≈ 1h00 · arrêt manuel") && v.quatorzaineTotal.equals("≈ 75h34 / 70h00"), "service démarré par l'alarme à 17h00, application fermée : + 60 min, « " + v.detail + " »");
+
+        String nuit = q29.replace("\"genereLe\":" + t("2026-10-29T14:19:00"), "\"genereLe\":" + t("2026-10-29T23:50:00")).replace("\"pauses\":[[", "\"pausesX\":[[");
+        v = WidgetModele.construire(nuit, t("2026-10-30T00:30:00"), Z, Collections.emptyList());
+        ok("EN SERVICE".equals(v.etat) && v.estimationMin == 40 && v.pied.isEmpty() && v.detail.startsWith("Pause 0h30 · TTE ≈ 6h19"), "service de nuit, calcul à 23h50 la veille, 00h30 : toujours en service, + 40 min (« " + v.detail + " »)");
+        v = WidgetModele.construire(nuit, t("2026-10-31T00:30:00"), Z, Collections.emptyList());
+        ok(!"EN SERVICE".equals(v.etat) && v.estimationMin == 0 && v.perime, "plus de 24 h après le calcul : plus d'estimation, « " + v.principal + " »");
 
         System.out.println("Résumé absent, ancien ou illisible");
         for (String raw : new String[]{null, "", "{", "{\"version\":\"34.1.2\",\"source\":\"MH30DataEngine\",\"tteJourMin\":0}"}) {

@@ -109,6 +109,9 @@ t('4 × 2 : semaine et quatorzaine sur une ligne chacune (libellé, barre, total
   assert.ok(/android:id="@\+id\/widget_s"[^>]*android:orientation="horizontal"/.test(x)&&/android:id="@\+id\/widget_q"[^>]*android:visibility="gone"/.test(x));
   assert.ok(x.indexOf('@+id/widget_espace')<x.indexOf('@+id/widget_s"')&&x.indexOf('@+id/widget_s"')<x.indexOf('@+id/widget_q"'),'espace libre au-dessus des compteurs');
   assert.ok(/boolean ligne = f == Format\.MOYEN;/.test(prov)&&/qBandeau = m\.quatorzainePourcent >= 0 && f != Format\.MOYEN_SANS_Q/.test(prov))});
+t('4 × 2 étroit (capture du 29/10, 14h20) : colonnes libellé et total ajustées (5 et 6 em), ligne détaillée courte au format 4 × 2',()=>{
+  const x=lay('widget_mesheures.xml');assert.equal((x.match(/minEms="5" android:maxLines="1"/g)||[]).length,2);assert.equal((x.match(/minEms="6" android:gravity="end"/g)||[]).length,2);
+  assert.ok(/ligne \? m\.quatorzaineDetailCourt : ""/.test(prov),'4 × 2 : forme courte');assert.ok(/texte\(v, R\.id\.widget_q_detail, m\.quatorzaineDetail\)/.test(prov),'agrandi : forme de l’Accueil')});
 t('agrandi : bandeau complet de l’Accueil (dates, total, barre, restant et HS, brut estimé), espace partagé entre les blocs',()=>{
   const x=lay('widget_mesheures_grand.xml');
   assert.ok(/widget_q_titre/.test(x)&&/Brut estimé de la quatorzaine/.test(x)&&/widget_q_montant/.test(x));
@@ -141,7 +144,7 @@ t('aperçus de la liste des widgets : mises en page dédiées, exemple lisible (
   const s=lay('widget_apercu_semaine.xml'),jours=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(j=>new RegExp('android:text="'+j+' \\d+"').test(s));
   assert.ok(jours.every(Boolean),'jours : '+jours);assert.ok(/24h03 \/ 48h00/.test(s)&&/481 €/.test(s));
   const v=lay('widget_apercu_service.xml');assert.ok(/En service depuis 8h15/.test(v)&&/Prochain : /.test(v)&&!/visibility="gone"/.test(v)&&!/android:id="@\+id/.test(v));
-  assert.ok(/android:text="Quatorzaine"/.test(v)&&/18h55 \/ 70h00/.test(v)&&/Restant 51h05 · HS 25 % 0h00 · HS 50 % 0h00/.test(v)&&/378 € brut/.test(v),'aperçu : bandeau Quatorzaine (exemple)')});
+  assert.ok(/android:text="Quatorzaine"/.test(v)&&/18h55 \/ 70h00/.test(v)&&/Restant 51h05 · HS 0h00/.test(v)&&/378 € brut/.test(v),'aperçu : bandeau Quatorzaine (exemple)')});
 
 /* V37.8.0 (capture 16h45) : widget Service en 4 × 2, environ 60 dp vides sous la barre de la semaine. */
 t('Service : espace libre entre le service et la semaine (barre en bas du widget)',()=>{
@@ -153,6 +156,14 @@ t('taille en portrait : hauteur MAX (et non MIN, plus petite, qui choisissait le
 
 console.log('4. Mises à jour');
 t('services programmés : chaque échéance (alarme, redémarrage) rafraîchit le widget',()=>{assert.ok(/MhWidgetProvider\.refreshAll\(c\)/.test(read(path.join(J,'programmation/ProgrammationNative.java'))))});
+t('V37.8.1-D : pendant un service, nouvelle estimation chaque minute, sans réveiller le téléphone ; annulée hors service',()=>{
+  const m=prov.slice(prov.indexOf('static void programmerMinute'),prov.indexOf('/** Mise à jour juste après minuit'));
+  assert.ok(/estimationEnCours\) \{ am\.cancel\(pi\); return; \}/.test(m),'annulée hors service');
+  assert.ok(/setExact\(AlarmManager\.RTC, suivante, pi\)/.test(m)&&!/RTC_WAKEUP/.test(m),'alarme sans réveil');
+  assert.ok(/maintenant % 60_000L \+ 60_000L/.test(m),'à la minute suivante');
+  assert.ok(/refreshAll\(Context context\) \{\n        MhWidgetSemaineProvider\.refreshAll\(context\);[^\n]*\n        programmerMinute\(context\);/.test(prov),'refreshAll (envoi de l’application, alarme) reprogramme');
+  assert.ok(/MhWidgetProvider\.programmerMinute\(context\)/.test(read(path.join(J,'widget/MhWidgetSemaineProvider.java'))),'widget Semaine et paie seul');
+  assert.ok(/"≈ "/.test(modele),'valeurs estimées marquées « ≈ »')});
 t('minuit : une mise à jour programmée après minuit ; 30 minutes : updatePeriodMillis',()=>{
   assert.ok(/programmerMinuit/.test(prov)&&/plusDays\(1\)\.atStartOfDay/.test(prov));assert.ok(/updatePeriodMillis="1800000"/.test(read(path.join(MAIN,'res/xml/mh_widget_info.xml'))))});
 t('changement de taille : mise en page recalculée (onAppWidgetOptionsChanged)',()=>{assert.ok(/onAppWidgetOptionsChanged/.test(prov)&&/widget_mesheures_petit/.test(prov))});

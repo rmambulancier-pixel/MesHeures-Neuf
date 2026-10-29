@@ -94,6 +94,33 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
       ok(!w.jour.enService&&w.jour.debutEpoch===0&&w.jour.fin,'arrêt : plus de service en cours, fin '+w.jour.fin);
       ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}
 
+    console.log('4. V37.8.1-D : estimation du widget (application fermée) = calcul réel de l’application, 5 h plus tard');
+    if(require('child_process').spawnSync('javac',['-version']).status===0){
+      const jours={};for(const k of ['2026-10-19','2026-10-20','2026-10-21','2026-10-22','2026-10-23','2026-10-24'])jours[k]={t:'T',deb:'07:00',fin:'18:00',p:[{d:'12:00',f:'12:30'}],panier:'NON'};
+      const {ctx,pg,errs}=await ouvrir(b,'2026-10-26T07:00:00',{s:R1.s,days:jours,periods:[],per:{start:'2026-09-21',nb:2},bul:{},bulletins:[],romi:{},cmp:{}});
+      await pg.evaluate(()=>{MH30Live.start();const d=DB.days['2026-10-26'];d.p=[{d:'12:00',f:'12:30'}];d.panier='NON';save();mhRefresh('test')});
+      await pg.clock.fastForward('03:00:00');await pg.clock.runFor(61000);
+      const w1=await dernier(pg);
+      await pg.clock.fastForward('05:00:00');await pg.clock.runFor(61000);
+      const w2=await dernier(pg);
+      ok(w1.jour.enService&&w2.jour.enService&&w2.genereLe-w1.genereLe>=4.9*3600000,'deux calculs de l’application pendant le service : '+new Date(w1.genereLe).toTimeString().slice(0,5)+' et '+new Date(w2.genereLe).toTimeString().slice(0,5));
+      ok(Array.isArray(w1.jour.pauses)&&w1.jour.pauses.length===1&&w1.jour.pauses[0][0]===new Date('2026-10-26T12:00:00').getTime(),'pause saisie 12h00 → 12h30 transmise avant d’être commencée');
+      const tx=w1.quatorzaine&&w1.quatorzaine.tauxHeureCents;
+      ok(tx&&tx.nor>0&&Math.abs(tx.h25-tx.nor*1.25)<=1&&Math.abs(tx.h50-tx.nor*1.5)<=1&&w1.quatorzaine.hs25MaxMin===R1.s.pl*60,'brut d’une heure (moteur de paie) : normale '+(tx&&tx.nor/100)+' €, HS 25 % '+(tx&&tx.h25/100)+' €, HS 50 % '+(tx&&tx.h50/100)+' € ; plafond HS 25 % '+(w1.quatorzaine&&w1.quatorzaine.hs25MaxMin/60)+' h');
+      ok(w1.quatorzaine.tteMin<4200&&w2.quatorzaine.tteMin>4200,'le palier de 70 h est franchi entre les deux calculs ('+w1.quatorzaine.tteMin+' → '+w2.quatorzaine.tteMin+' min)');
+      const os=require('os'),cp=require('child_process'),out=fs.mkdtempSync(path.join(os.tmpdir(),'mhe-')),J=path.join(__dirname,'../app/src/main/java/com/mesheures/app');
+      const c=cp.spawnSync('javac',['-encoding','UTF-8','-d',out,path.join(J,'programmation/ProgrammationPlan.java'),path.join(J,'widget/WidgetModele.java'),path.join(__dirname,'android/WidgetEstimation.java')],{encoding:'utf8'});
+      ok(c.status===0,'compilation WidgetModele '+(c.status===0?'':c.stderr));
+      const vue=(o,quand)=>{const f=path.join(out,'r'+quand+'.json');fs.writeFileSync(f,JSON.stringify(o));
+        const r=cp.spawnSync('java',['-Dfile.encoding=UTF-8','-Dstdout.encoding=UTF-8','-cp',out,'WidgetEstimation',f,String(quand)],{encoding:'utf8'});
+        return Object.fromEntries((r.stdout||'').trim().split('\n').map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1)]))};
+      const est=vue(w1,w2.genereLe),off=vue(w2,w2.genereLe),E='≈ ';
+      ok(off.estimationMin==='0'&&est.estimationMin===String(Math.round((w2.jour.tteMin-w1.jour.tteMin))),'estimation : + '+est.estimationMin+' min = TTE recalculé par l’application (+ '+(w2.jour.tteMin-w1.jour.tteMin)+' min, pause déduite)');
+      for(const k of ['semaineTotal','quatorzaineTotal','quatorzaineDetail','quatorzaineMontant','releve','brut','net'])
+        ok(est[k]===E+off[k],k+' : estimé « '+est[k]+' » = calcul de l’application « '+off[k]+' »');
+      ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}
+    else console.log('  --  javac indisponible : partie 4 ignorée');
+
     console.log('3. Sans pont Android (navigateur) : aucune erreur, rien envoyé');
     {const ctx=await b.newContext({serviceWorkers:'block'}),pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));
       await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(1500);

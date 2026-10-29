@@ -42,7 +42,7 @@
         <!-- Semaine : libellé, barre, total sur une ligne -->
         <LinearLayout android:id="@+id/widget_s" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
             android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:minEms="7" android:maxLines="1"
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:minEms="5" android:maxLines="1"
                 android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:text="Semaine"/>
             <FrameLayout android:layout_width="0dp" android:layout_height="6dp" android:layout_weight="1" android:layout_marginStart="6dp" android:layout_marginEnd="8dp">
                 <ProgressBar android:id="@+id/widget_barre" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
@@ -50,7 +50,7 @@
                 <ProgressBar android:id="@+id/widget_barre_depasse" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
                     android:max="100" android:progress="100" android:progressDrawable="@drawable/widget_barre_depasse" android:visibility="gone"/>
             </FrameLayout>
-            <TextView android:id="@+id/widget_semaine_val" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minEms="7" android:gravity="end" android:maxLines="1"
+            <TextView android:id="@+id/widget_semaine_val" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minEms="6" android:gravity="end" android:maxLines="1"
                 android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium"/>
         </LinearLayout>
 
@@ -58,13 +58,13 @@
         <LinearLayout android:id="@+id/widget_q" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
             android:orientation="vertical" android:visibility="gone">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:minEms="7" android:maxLines="1"
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:minEms="5" android:maxLines="1"
                     android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:text="Quatorzaine"/>
                 <FrameLayout android:layout_width="0dp" android:layout_height="6dp" android:layout_weight="1" android:layout_marginStart="6dp" android:layout_marginEnd="8dp">
                     <ProgressBar android:id="@+id/widget_q_barre" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
                         android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_barre"/>
                 </FrameLayout>
-                <TextView android:id="@+id/widget_q_total" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minEms="7" android:gravity="end" android:maxLines="1"
+                <TextView android:id="@+id/widget_q_total" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minEms="6" android:gravity="end" android:maxLines="1"
                     android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium"/>
             </LinearLayout>
             <LinearLayout android:id="@+id/widget_q_ligne" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"

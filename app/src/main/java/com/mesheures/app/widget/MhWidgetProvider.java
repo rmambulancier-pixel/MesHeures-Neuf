@@ -58,6 +58,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) updateOne(context, manager, id);
         programmerMinuit(context);
+        programmerMinute(context);
     }
 
     @Override public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
@@ -66,6 +67,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
 
     public static void refreshAll(Context context) {
         MhWidgetSemaineProvider.refreshAll(context);   /* V37.8.0 : les deux widgets suivent les mêmes mises à jour */
+        programmerMinute(context);
         try {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, MhWidgetProvider.class));
@@ -168,7 +170,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
                 } else {
                     boolean ligne = f == Format.MOYEN;
                     v.setViewVisibility(R.id.widget_q_ligne, ligne ? View.VISIBLE : View.GONE);
-                    texte(v, R.id.widget_q_detail, ligne ? m.quatorzaineDetail : "");
+                    texte(v, R.id.widget_q_detail, ligne ? m.quatorzaineDetailCourt : "");
                     texte(v, R.id.widget_q_brut, ligne ? m.quatorzaineBrut : "");
                 }
             }
@@ -192,6 +194,26 @@ public class MhWidgetProvider extends AppWidgetProvider {
     static void texte(RemoteViews v, int id, String s) {
         v.setViewVisibility(id, s == null || s.isEmpty() ? View.GONE : View.VISIBLE);
         v.setTextViewText(id, s == null ? "" : s);
+    }
+
+    /** V37.8.1-D : pendant un service, nouvelle estimation à chaque minute (heures, semaine, quatorzaine, relevé, brut).
+     *  Alarme sans réveil (RTC) : écran éteint, rien ne tourne ; à l'allumage, mise à jour immédiate. Hors service : annulée.
+     *  Dès que l'application recalcule, son résumé remplace l'estimation (WidgetModele). */
+    static final int CODE_MINUTE = 3781;
+    static void programmerMinute(Context context) {
+        try {
+            AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent i = new Intent(context, MhWidgetProvider.class).setAction(ACTION_REFRESH);
+            PendingIntent pi = PendingIntent.getBroadcast(context, CODE_MINUTE, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            long maintenant = System.currentTimeMillis();
+            if (!modele(context, maintenant).estimationEnCours) { am.cancel(pi); return; }
+            long suivante = maintenant - maintenant % 60_000L + 60_000L + 500L;
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExact(AlarmManager.RTC, suivante, pi);
+            else am.set(AlarmManager.RTC, suivante, pi);
+        } catch (RuntimeException e) {
+            android.util.Log.e("MesHeuresWidget", "minute", e);
+        }
     }
 
     /** Mise à jour juste après minuit : le widget ne présente jamais les données de la veille comme celles du jour. */

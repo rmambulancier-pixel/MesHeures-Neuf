@@ -32,6 +32,7 @@ public class MhWidgetSemaineProvider extends AppWidgetProvider {
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) updateOne(context, manager, id);
         MhWidgetProvider.programmerMinuit(context);
+        MhWidgetProvider.programmerMinute(context);
     }
 
     @Override public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {

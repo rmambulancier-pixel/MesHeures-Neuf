@@ -1,5 +1,5 @@
 /*
- * MesHeures V37.8.0-A : données du widget Android, source unique (jours de la semaine : V37.8.0 ; quatorzaine : V37.8.1-B).
+ * MesHeures V37.8.0-A : données du widget Android, source unique (jours de la semaine : V37.8.0 ; quatorzaine : V37.8.1-B ; estimation : V37.8.1-D).
  *
  * Avant : trois scripts (app-pwa.js, deux blocs d'app-v33-assistant.js) écrivaient chacun leur version des données,
  * le dernier écrit gagnait. HS, brut et net suivaient la période choisie dans l'écran Paie, les alertes venaient d'un
@@ -43,8 +43,21 @@
       date:jk,type:d&&d.t?String(d.t):'',libelle:d&&d.t?(TYPES[d.t]||String(d.t)):'',
       deb:d&&HM.test(String(d.deb||''))?d.deb:null,fin:d&&HM.test(String(d.fin||''))?d.fin:null,
       enService:!!enCours,debutEpoch:enCours?num(d.startEpoch):0,
-      tteMin:mn(r.tte),ampMin:mn(r.amp),pauseMin:mn(r.pz)
+      tteMin:mn(r.tte),ampMin:mn(r.amp),pauseMin:mn(r.pz),
+      /* V37.8.1-D : de quoi estimer le TTE au fil du chronomètre, application fermée (WidgetModele) :
+         pauses saisies du service (passées et à venir, en epoch) et plancher de TTE (réglage « minimum 4h30 ») */
+      pauses:enCours?pausesService(jk,d):[],ttePlancherMin:safe(()=>DB.s.min?270:0,0)
     };
+  }
+
+  /* Pauses du service en cours en epoch [début, fin], découpées par les règles de l'application (mhEffectivePauses)
+     sur toute la durée possible du service (24 h), y compris celles qui ne sont pas encore commencées. */
+  function pausesService(k,d){
+    return safe(()=>{
+      const a=P(d.deb);if(a==null||typeof mhEffectivePauses!=='function')return [];
+      const minuit=new Date(k+'T00:00:00').getTime();
+      return (mhEffectivePauses(d,a,a+1440).iv||[]).map(([x,y])=>[minuit+x*60000,minuit+y*60000]);
+    },[]);
   }
 
   /* Prochain service : règle de l'Accueil (MH31.prochainService), normalisée. */
@@ -95,7 +108,19 @@
     const q=safe(()=>root.MH31&&typeof root.MH31.quatorzaine==='function'?root.MH31.quatorzaine():null,null);
     if(!q||!q.start||!q.end)return null;
     return {debut:q.start,fin:q.end,tteMin:mn(q.actual),objectifMin:mn(q.objective),restantMin:mn(q.gap),
-      hs25Min:mn(q.h25),hs50Min:mn(q.h50),brutCents:Number.isFinite(Number(q.brut))&&q.brut!==null?Math.round(Number(q.brut)*100):null};
+      hs25Min:mn(q.h25),hs50Min:mn(q.h50),brutCents:Number.isFinite(Number(q.brut))&&q.brut!==null?Math.round(Number(q.brut)*100):null,
+      /* V37.8.1-D : paliers de la quatorzaine (calcPer : normales jusqu'à l'objectif, puis HS 25 % jusqu'à DB.s.pl, puis HS 50 %)
+         et brut d'une heure de plus dans chaque catégorie, calculé par le moteur de paie (ancienneté comprise) */
+      hs25MaxMin:mn(safe(()=>DB.s.pl*60,0)),tauxHeureCents:tauxHeure(q.start)};
+  }
+
+  /* Brut d'une heure de plus (normale, HS 25 %, HS 50 %) dans la quatorzaine : différence de brutOf, jamais de formule ici. */
+  function tauxHeure(debut){
+    return safe(()=>{
+      if(typeof calcPer!=='function'||typeof brutOf!=='function')return null;
+      const G=calcPer(debut,1).G,b=Number(brutOf(G).tot),plus=c=>Math.round((Number(brutOf({...G,[c]:num(G[c])+60}).tot)-b)*100);
+      return Number.isFinite(b)?{nor:plus('nor'),h25:plus('h25'),h50:plus('h50')}:null;
+    },null);
   }
 
   function donnees(){
