@@ -65,6 +65,7 @@ public final class WidgetModele {
         public int quatorzainePourcent = -1;
         public String quatorzaineDetail = "";   /* « Restant 1h05 · HS 25 % 0h00 · HS 50 % 0h00 » */
         public String quatorzaineBrut = "";     /* « 1 166 € brut » ; vide : brut inconnu */
+        public String quatorzaineMontant = "";  /* « 1 166 € » (format agrandi : « Brut estimé de la quatorzaine ») */
     }
 
     public static Vue construire(String json, long maintenant, ZoneId zone, List<ProgrammationPlan.Item> programmes) {
@@ -167,7 +168,7 @@ public final class WidgetModele {
             v.quatorzaineTotal = hm(tte) + (obj > 0 ? " / " + hm(obj) : "");
             v.quatorzainePourcent = obj > 0 ? (int) Math.min(100, Math.round(tte * 100 / obj)) : 0;
             v.quatorzaineDetail = "Restant " + hm(nombre(q, "restantMin")) + " · HS 25 % " + hm(nombre(q, "hs25Min")) + " · HS 50 % " + hm(nombre(q, "hs50Min"));
-            if (q.get("brutCents") instanceof Double) v.quatorzaineBrut = euros(nombre(q, "brutCents")) + " brut";
+            if (q.get("brutCents") instanceof Double) { v.quatorzaineMontant = euros(nombre(q, "brutCents")); v.quatorzaineBrut = v.quatorzaineMontant + " brut"; }
         }
 
         /* Relevé en cours */

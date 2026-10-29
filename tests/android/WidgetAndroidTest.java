@@ -88,12 +88,12 @@ public class WidgetAndroidTest {
         v = WidgetModele.construire(resume("2026-10-22", t("2026-10-22T12:00:30"), arrete, "null"), t("2026-10-22T12:10:00"), Z, Collections.emptyList());
         ok(v.quatorzaineTitre.equals("Quatorzaine 19/10 → 01/11") && v.quatorzaineTotal.equals("68h55 / 70h00"), "« " + v.quatorzaineTitre + " » · « " + v.quatorzaineTotal + " »");
         ok(v.quatorzainePourcent == 98, "barre : 68h55 sur 70h00 = 98 % (" + v.quatorzainePourcent + " %)");
-        ok(v.quatorzaineDetail.equals("Restant 1h05 · HS 25 % 0h00 · HS 50 % 0h00") && v.quatorzaineBrut.equals("1 166 € brut"), "« " + v.quatorzaineDetail + " » · « " + v.quatorzaineBrut + " »");
+        ok(v.quatorzaineDetail.equals("Restant 1h05 · HS 25 % 0h00 · HS 50 % 0h00") && v.quatorzaineBrut.equals("1 166 € brut") && v.quatorzaineMontant.equals("1 166 €"), "« " + v.quatorzaineDetail + " » · « " + v.quatorzaineBrut + " »");
         String hs = resume("2026-10-22", t("2026-10-22T12:00:30"), arrete, "null").replace("\"tteMin\":4135,\"objectifMin\":4200,\"restantMin\":65,\"hs25Min\":0,\"hs50Min\":0", "\"tteMin\":4500,\"objectifMin\":4200,\"restantMin\":0,\"hs25Min\":300,\"hs50Min\":0");
         v = WidgetModele.construire(hs, t("2026-10-22T12:10:00"), Z, Collections.emptyList());
         ok(v.quatorzainePourcent == 100 && v.quatorzaineTotal.equals("75h00 / 70h00") && v.quatorzaineDetail.equals("Restant 0h00 · HS 25 % 5h00 · HS 50 % 0h00"), "au-delà de 70 h : barre pleine, « " + v.quatorzaineDetail + " »");
         v = WidgetModele.construire(resume("2026-10-22", t("2026-10-22T12:00:30"), arrete, "null").replace(",\"brutCents\":116562}", ",\"brutCents\":null}"), t("2026-10-22T12:10:00"), Z, Collections.emptyList());
-        ok(v.quatorzainePourcent == 98 && v.quatorzaineBrut.isEmpty(), "brut inconnu : bandeau sans montant (jamais « 0 € »)");
+        ok(v.quatorzainePourcent == 98 && v.quatorzaineBrut.isEmpty() && v.quatorzaineMontant.isEmpty(), "brut inconnu : bandeau sans montant (jamais « 0 € »)");
         v = WidgetModele.construire(auj, t("2026-11-02T09:00:00"), Z, Collections.emptyList());
         ok(v.quatorzainePourcent == -1 && v.quatorzaineTitre.isEmpty() && v.quatorzaineDetail.isEmpty(), "02/11 : quatorzaine du 19/10 terminée, bandeau masqué");
         v = WidgetModele.construire(auj, t("2026-10-31T09:00:00"), Z, Collections.emptyList());

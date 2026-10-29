@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- V37.8.0 : widget « MesHeures · Service » (4 × 2) : jour, service en cours et chronomètre, prochain service, semaine.
-     Le relevé et la paie sont dans le widget « Semaine et paie » (widget_mesheures_semaine.xml).
+<!-- V37.8.1-C : widget « MesHeures · Service », format MOYEN (4 × 2) : jour, service en cours et chronomètre, prochain service,
+     puis semaine et quatorzaine sur une ligne chacune (libellé, barre, total), comme le widget « Semaine et paie ».
+     Le format GRAND (agrandi) est widget_mesheures_grand.xml ; Android choisit celui qui tient (MhWidgetProvider).
      Textes posés par MhWidgetProvider depuis WidgetModele (aucun calcul ici). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
@@ -22,10 +23,10 @@
                 android:textSize="20sp" android:textColor="@color/wg_onpc" android:fontFamily="sans-serif-medium" android:text="+"/>
         </LinearLayout>
 
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
             android:orientation="horizontal" android:gravity="center_vertical">
             <TextView android:id="@+id/widget_principal" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                android:textSize="18sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif" android:maxLines="2" android:ellipsize="end"
+                android:textSize="18sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif" android:maxLines="1" android:ellipsize="end"
                 android:text="Repos"/>
             <Chronometer android:id="@+id/widget_chrono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
                 android:textSize="18sp" android:textColor="@color/wg_primary" android:fontFamily="sans-serif-medium" android:visibility="gone"/>
@@ -35,30 +36,38 @@
         <TextView android:id="@+id/widget_prochain" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
             android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>
 
-        <!-- V37.8.0 : l'espace libre se place ici (semaine en bas du widget, plus de vide sous la barre) -->
+        <!-- espace libre entre le service et les compteurs (compteurs en bas du widget) -->
         <FrameLayout android:id="@+id/widget_espace" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
-        <TextView android:id="@+id/widget_semaine" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:visibility="gone"/>
-        <FrameLayout android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp">
-            <ProgressBar android:id="@+id/widget_barre" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
-                android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_barre" android:visibility="gone"/>
-            <ProgressBar android:id="@+id/widget_barre_depasse" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
-                android:max="100" android:progress="100" android:progressDrawable="@drawable/widget_barre_depasse" android:visibility="gone"/>
-        </FrameLayout>
 
-        <!-- V37.8.1-B : bandeau « Quatorzaine » de l'Accueil. Ligne Restant / HS / brut masquée si la hauteur manque
-             (MhWidgetProvider.Q_COMPLET), bandeau entier masqué sous Q_BARRE. -->
-        <LinearLayout android:id="@+id/widget_q" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+        <!-- Semaine : libellé, barre, total sur une ligne -->
+        <LinearLayout android:id="@+id/widget_s" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:minEms="7" android:maxLines="1"
+                android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:text="Semaine"/>
+            <FrameLayout android:layout_width="0dp" android:layout_height="6dp" android:layout_weight="1" android:layout_marginStart="6dp" android:layout_marginEnd="8dp">
+                <ProgressBar android:id="@+id/widget_barre" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
+                    android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_barre" android:visibility="gone"/>
+                <ProgressBar android:id="@+id/widget_barre_depasse" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
+                    android:max="100" android:progress="100" android:progressDrawable="@drawable/widget_barre_depasse" android:visibility="gone"/>
+            </FrameLayout>
+            <TextView android:id="@+id/widget_semaine_val" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minEms="7" android:gravity="end" android:maxLines="1"
+                android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium"/>
+        </LinearLayout>
+
+        <!-- V37.8.1-C : quatorzaine (bandeau de l'Accueil) : libellé, barre, total, puis Restant / HS / brut -->
+        <LinearLayout android:id="@+id/widget_q" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
             android:orientation="vertical" android:visibility="gone">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                <TextView android:id="@+id/widget_q_titre" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                    android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
-                <TextView android:id="@+id/widget_q_total" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
-                    android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:maxLines="1"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:minEms="7" android:maxLines="1"
+                    android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:text="Quatorzaine"/>
+                <FrameLayout android:layout_width="0dp" android:layout_height="6dp" android:layout_weight="1" android:layout_marginStart="6dp" android:layout_marginEnd="8dp">
+                    <ProgressBar android:id="@+id/widget_q_barre" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
+                        android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_barre"/>
+                </FrameLayout>
+                <TextView android:id="@+id/widget_q_total" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minEms="7" android:gravity="end" android:maxLines="1"
+                    android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium"/>
             </LinearLayout>
-            <ProgressBar android:id="@+id/widget_q_barre" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
-                android:layout_marginTop="4dp" android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_barre"/>
-            <LinearLayout android:id="@+id/widget_q_ligne" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+            <LinearLayout android:id="@+id/widget_q_ligne" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
                 android:orientation="horizontal" android:gravity="center_vertical">
                 <TextView android:id="@+id/widget_q_detail" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                     android:textSize="12sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif" android:maxLines="1" android:ellipsize="end"/>
