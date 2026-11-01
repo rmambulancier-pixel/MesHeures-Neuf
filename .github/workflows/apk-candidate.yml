@@ -22,9 +22,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  apk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+  # V37.9.0 : tous les tests d'abord (Node, puis navigateur). Ubuntu 24.04 : Playwright ne prend pas encore en charge
+  # Ubuntu 26 (ubuntu-latest depuis le 19/10/2026). La compilation n'a lieu que si tout passe.
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v7
@@ -45,6 +47,41 @@ jobs:
             if node "$t" > /tmp/t.log 2>&1; then echo "ok   $t"; else echo "ÉCHEC $t"; cat /tmp/t.log; echec=1; fi
           done
           exit $echec
+
+      - name: Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # V37.9.0 : les tests navigateur (application réelle dans Chromium : calculs de paie, widget, OCR, mise à jour du
+      # cache) tournent ici aussi ; avant, seulement en local. Un échec bloque la compilation et la publication de l'APK.
+      - name: Chromium pour les tests navigateur
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.56.0
+          npx playwright install --with-deps chromium
+
+      - name: Tests navigateur (Chromium)
+        env:
+          TZ: Europe/Paris
+        run: |
+          # mise à jour du cache testée depuis la version publiée (main), celle installée sur le téléphone
+          git fetch --no-tags origin main
+          git worktree add -f /tmp/ancienne "$(git merge-base HEAD origin/main)"
+          echec=0
+          for t in tests/*.browser.js; do
+            case "$t" in *sw-update*) set -- /tmp/ancienne . ;; *) set -- ;; esac
+            if timeout 900 node "$t" "$@" > /tmp/b.log 2>&1; then echo "ok   $t"; else echo "ÉCHEC $t (code $?)"; grep -E "FAIL|SKIP|Error" /tmp/b.log | head -20; echec=1; fi
+          done
+          exit $echec
+
+  apk:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
 
       - name: Java 21
         uses: actions/setup-java@v6

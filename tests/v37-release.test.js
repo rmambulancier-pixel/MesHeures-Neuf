@@ -11,14 +11,14 @@ const read=p=>fs.readFileSync(path.join(REPO,p),'utf8');
 const clone=o=>JSON.parse(JSON.stringify(o));
 let fails=0;
 function t(name,fn){try{fn();console.log('  ok  '+name)}catch(e){fails++;console.log('FAIL  '+name+'\n      '+(e&&e.message))}}
-const REL='37.8.1';   // version courante (V37.8.0 / 3780 → V37.8.1 / 3781)
+const REL=Object.fromEntries(require('fs').readFileSync(require('path').join(__dirname,'..','version.properties'),'utf8').trim().split(/\n/).map(l=>l.split('='))).VERSION;   // V37.9.0 : version courante lue dans version.properties (source unique, outils/version.js)
 /* V37.2 : la version reste 37.2.0 pendant les sous-lots ; la révision du cache change à chaque lot (37.2.0-B, -C…),
    sinon le service worker continuerait de servir les scripts du lot précédent sur le téléphone. */
 const REV=(fs.readFileSync(path.join(REPO,'app/src/main/assets/web/sw.js'),'utf8').match(/const CACHE='mesheures-shell-v([^']+)'/)||[])[1];
 
 console.log('Version Android');
-t('version.properties : VERSION=37.8.1, VERSION_CODE=3781 (37.8.0 / 3780 → 37.8.1 / 3781, même schéma)',()=>{
-  const p=Object.fromEntries(read('version.properties').trim().split(/\n/).map(l=>l.split('=')));assert.equal(p.VERSION,REL);assert.equal(p.VERSION_CODE,'3781');
+t('version.properties : VERSION='+REL+', VERSION_CODE selon le schéma a×100+b×10+c, croissant',()=>{
+  const p=Object.fromEntries(read('version.properties').trim().split(/\n/).map(l=>l.split('=')));assert.equal(p.VERSION,REL);
   const [a,b,c]=p.VERSION.split('.').map(Number);assert.equal(Number(p.VERSION_CODE),a*100+b*10+c);assert.ok(Number(p.VERSION_CODE)>3780,'versionCode croissant (installation par-dessus V37.2.0)')});
 t('build.gradle lit version.properties (versionName / versionCode non codés en dur)',()=>{
   const g=read('app/build.gradle');assert.ok(/versionCode releaseCode/.test(g)&&/versionName releaseVersion/.test(g)&&/version\.properties/.test(g))});

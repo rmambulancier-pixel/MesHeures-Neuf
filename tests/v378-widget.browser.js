@@ -121,6 +121,34 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
       ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}
     else console.log('  --  javac indisponible : partie 4 ignorée');
 
+    console.log('5. V37.9.0 : dimanche 01/11 férié coché, 10h → 23h : panier Auto, nuit, IDAJ, férié estimés = calcul de l’application');
+    if(require('child_process').spawnSync('javac',['-version']).status===0){
+      const jours={};for(const k of ['2026-10-19','2026-10-20','2026-10-21','2026-10-22','2026-10-23'])jours[k]={t:'T',deb:'07:00',fin:'18:00',p:[{d:'12:00',f:'12:30'}],panier:'NON'};
+      const s5={...R1.s,nuitMaj:25,dimPrime:20};
+      const {ctx,pg,errs}=await ouvrir(b,'2026-11-01T10:00:00',{s:s5,days:jours,periods:[],per:{start:'2026-09-21',nb:2},bul:{},bulletins:[],romi:{},cmp:{}});
+      await pg.evaluate(()=>{MH30Live.start();const d=DB.days['2026-11-01'];d.p=[{d:'13:00',f:'13:30'}];d.fer=true;delete d.panier;save();mhRefresh('test')});
+      await pg.clock.fastForward('00:55:00');await pg.clock.runFor(61000);
+      const w1=await dernier(pg);
+      await pg.clock.fastForward('12:00:00');await pg.clock.runFor(61000);
+      const w2=await dernier(pg);
+      const g=await pg.evaluate(()=>{const r=cd('2026-11-01');return {ir:r.ir,nuit:r.nuit,idaj:r.idaj,fer:r.fer,dim:r.dim}});
+      ok(w1.jour.repas&&w1.jour.repas.choix==='AUTO'&&w1.jour.repas.compte===0&&w1.jour.ferie===true&&w1.regles&&w1.regles.nuit[0]===21*60,'11h : panier Auto pas encore compté, férié coché, plage de nuit 21h transmise');
+      ok(g.ir===1&&g.nuit>0&&g.idaj>0&&g.fer>0&&g.dim===1,'23h, calcul de l’application : panier '+g.ir+', nuit '+g.nuit+' min, IDAJ '+g.idaj+' min, férié '+g.fer+' min, dimanche');
+      const os=require('os'),cp=require('child_process'),out=fs.mkdtempSync(path.join(os.tmpdir(),'mhe5-')),J=path.join(__dirname,'../app/src/main/java/com/mesheures/app');
+      cp.spawnSync('javac',['-encoding','UTF-8','-d',out,path.join(J,'programmation/ProgrammationPlan.java'),path.join(J,'widget/WidgetModele.java'),path.join(__dirname,'android/WidgetEstimation.java')],{encoding:'utf8'});
+      const vue=(o,quand)=>{const f=path.join(out,'r'+quand+'.json');fs.writeFileSync(f,JSON.stringify(o));
+        const r=cp.spawnSync('java',['-Dfile.encoding=UTF-8','-Dstdout.encoding=UTF-8','-cp',out,'WidgetEstimation',f,String(quand)],{encoding:'utf8'});
+        return Object.fromEntries((r.stdout||'').trim().split('\n').map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1)]))};
+      const est=vue(w1,w2.genereLe),off=vue(w2,w2.genereLe),E='≈ ';
+      ok(est.estimationMin===String(w2.jour.tteMin-w1.jour.tteMin),'estimation : + '+est.estimationMin+' min = TTE recalculé (+ '+(w2.jour.tteMin-w1.jour.tteMin)+' min)');
+      for(const k of ['quatorzaineMontant','brut','net'])ok(est[k]===E+off[k],k+' : estimé « '+est[k]+' » = calcul de l’application « '+off[k]+' » (panier, nuit, IDAJ, férié compris)');
+      for(const k of ['semaineTotal','quatorzaineTotal','quatorzaineDetail','releve'])ok(est[k]===E+off[k],k+' : « '+est[k]+' »');
+      /* contrôle : sans ces éléments, l'estimation du brut serait fausse (le test serait sans objet) */
+      const sans=JSON.parse(JSON.stringify(w1));delete sans.regles;sans.jour.ferie=false;sans.jour.repas={choix:'NON',compte:0};
+      ok(vue(sans,w2.genereLe).quatorzaineMontant!==est.quatorzaineMontant,'sans panier, nuit, IDAJ et férié, le brut estimé diffère : ces éléments comptent');
+      ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}
+    else console.log('  --  javac indisponible : partie 5 ignorée');
+
     console.log('3. Sans pont Android (navigateur) : aucune erreur, rien envoyé');
     {const ctx=await b.newContext({serviceWorkers:'block'}),pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));
       await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(1500);

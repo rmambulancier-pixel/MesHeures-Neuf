@@ -81,10 +81,15 @@ public final class WidgetModele {
         LocalDate jour = null;      /* jour du service (veille pour une nuit commencée la veille) */
         boolean resume = false;     /* service connu de l'application (sinon démarré par l'alarme après le dernier calcul) */
         long finProgrammee = 0L;
+        /* V37.9.0 : éléments de paie gagnés depuis le dernier calcul (règles de cdRaw) */
+        double nuit = 0, idaj = 0, ferie = 0;   /* minutes */
+        int paniers = 0, dimanches = 0, journees = 0;
     }
     static final long JOUR_MS = 24L * 3600_000L;
 
     static Estimation estimer(Map<String, Object> jour, boolean frais, long genere, long maintenant, ZoneId zone,
+                              List<ProgrammationPlan.Item> programmes) { return estimer(jour, null, frais, genere, maintenant, zone, programmes); }
+    static Estimation estimer(Map<String, Object> jour, Map<String, Object> regles, boolean frais, long genere, long maintenant, ZoneId zone,
                               List<ProgrammationPlan.Item> programmes) {
         Estimation e = new Estimation();
         ProgrammationPlan.Item natif = null;
@@ -118,7 +123,37 @@ public final class WidgetModele {
         e.pauseEnPlus = pause;
         e.delta = (int) Math.max(0, Math.round(Math.max(plancher, base + ecoule) - resume));
         e.enCours = fin == maintenant;
+        elements(e, jour, regles, m0, m1, zone);
         return e;
+    }
+
+    /** V37.9.0 : nuit (minutes d'amplitude dans la plage de nuit), IDAJ (amplitude au-delà du seuil), férié (TTE),
+     *  panier « Auto » (fenêtre repas couverte), et pour un service démarré par l'alarme : journée (habillage), dimanche. */
+    static void elements(Estimation e, Map<String, Object> jour, Map<String, Object> regles, long m0, long m1, ZoneId zone) {
+        if (regles == null || e.jour == null || m1 <= m0) return;
+        long minuit = Math.floorDiv(e.jour.atStartOfDay(zone).toInstant().toEpochMilli(), 60000L);
+        String type = e.resume ? texte(jour, "type") : "T";
+        Object n = regles.get("nuit");
+        if (n instanceof List && ((List<?>) n).size() == 2 && ((List<?>) n).get(0) instanceof Double && ((List<?>) n).get(1) instanceof Double) {
+            int nd = ((Double) ((List<?>) n).get(0)).intValue(), nf = ((Double) ((List<?>) n).get(1)).intValue();
+            for (long m = m0; m < m1; m++) { long tm = Math.floorMod(m - minuit, 1440L); if (tm >= nd || tm < nf) e.nuit++; }
+        }
+        if (!"T".equals(type)) return;   /* service de nuit (NUIT) : ni IDAJ, ni panier, ni férié (cdRaw) */
+        double debMin = e.resume ? nombre(jour, "debMin") : m0 - minuit;
+        double amp0 = e.resume ? nombre(jour, "ampMin") : 0, amp1 = amp0 + (m1 - m0), seuil = nombre(regles, "idajSeuilMin");
+        if (seuil > 0) e.idaj = Math.max(0, amp1 - seuil) - Math.max(0, amp0 - seuil);
+        if (e.resume && bool(jour, "ferie")) e.ferie = e.delta;
+        Map<String, Object> repas = e.resume ? objet(jour, "repas") : null;
+        boolean auto = repas == null ? !e.resume : "AUTO".equals(texte(repas, "choix"));
+        if (auto && (repas == null || nombre(repas, "compte") <= 0)) {
+            double b = debMin + amp1;   /* fin du service en minutes du jour (au-delà de 1440 après minuit) */
+            Object f = regles.get("fenetresRepas");
+            if (f instanceof List) for (Object w : (List<?>) f) if (w instanceof List && ((List<?>) w).size() == 2) {
+                double wd = ((Double) ((List<?>) w).get(0)), wf = ((Double) ((List<?>) w).get(1));
+                if (debMin <= wd && b >= wf) { e.paniers = 1; break; }
+            }
+        }
+        if (!e.resume) { e.journees = 1; if (e.jour.getDayOfWeek() == java.time.DayOfWeek.SUNDAY) e.dimanches = 1; }
     }
 
     /** Paliers de la quatorzaine (calcPer) : normales jusqu'à l'objectif, HS 25 % jusqu'au plafond, puis HS 50 %. */
@@ -172,7 +207,7 @@ public final class WidgetModele {
         serviceNatif(v, jour, frais ? genere : 0L, maintenant, zone, programmes, auj);
 
         /* V37.8.1-D : estimation au fil du chronomètre ; le prochain calcul de l'application la remplace */
-        Estimation est = estimer(jour, frais, genere, maintenant, zone, programmes);
+        Estimation est = estimer(jour, objet(o, "regles"), frais, genere, maintenant, zone, programmes);
         int dEst = est.delta;
         v.estimation = dEst > 0;
         v.estimationEnCours = est.enCours;
@@ -259,7 +294,10 @@ public final class WidgetModele {
                 dNor = apres[0] - avant[0]; d25 = apres[1] - avant[1]; d50 = apres[2] - avant[2];
                 h25 += d25; h50 += d50; restant = Math.max(0, obj - tte); hsEstimees = true;
                 if (taux != null && q.get("brutCents") instanceof Double) {
-                    dBrut = (dNor * nombre(taux, "nor") + d25 * nombre(taux, "h25") + d50 * nombre(taux, "h50")) / 60.0;
+                    dBrut = (dNor * nombre(taux, "nor") + d25 * nombre(taux, "h25") + d50 * nombre(taux, "h50")) / 60.0
+                          /* V37.9.0 : nuit, IDAJ, férié (par heure) ; panier IR, dimanche, journée d'habillage (par unité) */
+                          + (est.nuit * nombre(taux, "nuit") + est.idaj * nombre(taux, "idaj") + est.ferie * nombre(taux, "fer")) / 60.0
+                          + est.paniers * nombre(taux, "ir") + est.dimanches * nombre(taux, "dim") + est.journees * nombre(taux, "hab");
                     brutEstime = true;
                 }
             }

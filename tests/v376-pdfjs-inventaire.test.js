@@ -10,6 +10,7 @@
  * Lancer : node tests/v376-pdfjs-inventaire.test.js
  */
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert');
+const REVISION=Object.fromEntries(require('fs').readFileSync(require('path').join(__dirname,'..','version.properties'),'utf8').trim().split(/\n/).map(l=>l.split('='))).REVISION;   /* V37.9.0 : révision du cache lue dans version.properties */
 const WEB=path.join(__dirname,'..','app/src/main/assets/web'),SC=path.join(WEB,'scripts'),V=path.join(WEB,'vendor/pdfjs');
 let fails=0;const t=(n,f)=>{try{f();console.log('  ok  '+n)}catch(e){fails++;console.log('FAIL  '+n+'\n      '+(e&&e.message))}};
 const sha=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
@@ -77,10 +78,10 @@ t('index.html : chargeur avant les modules, plus de bibliothèque pdf.js chargé
   assert.ok(h.indexOf('vendor/pdfjs/pdf.min.js')<h.indexOf('scripts/romi-master.js'))});
 
 console.log('Cache hors ligne (sw.js)');
-t('bibliothèque, worker et décodeurs dans le cache ; révision 37.8.1',()=>{
+t('bibliothèque, worker et décodeurs dans le cache ; révision '+REVISION,()=>{
   const s=fs.readFileSync(path.join(WEB,'sw.js'),'utf8');
   for(const f of ['pdf.min.js','pdf-6.4.299.module.js','pdf-6.4.299.worker.module.js','wasm/jbig2.wasm','wasm/jbig2_nowasm_fallback.js','wasm/openjpeg.wasm','wasm/openjpeg_nowasm_fallback.js','wasm/qcms_bg.wasm'])
     assert.ok(s.includes("'./vendor/pdfjs/"+f+"'"),f);
-  assert.ok(/const CACHE='mesheures-shell-v37\.8\.1'/.test(s),'révision de cache')   /* V37.6.0-F : scripts modifiés (programmation), nouvelle révision */});
+  assert.ok(s.includes("const CACHE='mesheures-shell-v"+REVISION+"'"),'révision de cache')   /* V37.6.0-F : scripts modifiés (programmation), nouvelle révision */});
 
 console.log(fails?`\n${fails} échec(s)`:'\nTests V37.6.0-D (inventaire pdf.js) : OK');process.exit(fails?1:0);
