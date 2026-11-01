@@ -113,7 +113,7 @@ srv.listen(0,async()=>{
     console.log('21. Cache 37.0-G → 37.0-H');
     const OLD=fs.mkdtempSync(path.join(os.tmpdir(),'mh37g-'));
     const CUR=(fs.readFileSync(path.join(NEW,'sw.js'),'utf8').match(/const CACHE='([^']+)'/)||[])[1];
-    cp.execSync('git archive 7ada3ed app/src/main/assets/web | tar -x -C '+JSON.stringify(OLD),{cwd:REPO,stdio:'ignore'});
+    require('./lib/ancienne-version.js')('37.0-G',OLD,NEW);   /* V37.9.0 : figée dans tests/fixtures (avant : git archive 7ada3ed, historique Termux seulement) */
     ROOT=path.join(OLD,'app/src/main/assets/web');
     const ctx=await b.newContext({viewport:{width:412,height:915}}),pg=await ctx.newPage();await pg.clock.setFixedTime(NOW);
     await pg.addInitScript(d=>{try{if(!localStorage.getItem('mesheures_v3'))localStorage.setItem('mesheures_v3',JSON.stringify(d))}catch(e){}},seed('2026-09-21'));
