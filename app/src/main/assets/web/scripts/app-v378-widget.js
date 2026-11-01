@@ -46,8 +46,18 @@
       tteMin:mn(r.tte),ampMin:mn(r.amp),pauseMin:mn(r.pz),
       /* V37.8.1-D : de quoi estimer le TTE au fil du chronomètre, application fermée (WidgetModele) :
          pauses saisies du service (passées et à venir, en epoch) et plancher de TTE (réglage « minimum 4h30 ») */
-      pauses:enCours?pausesService(jk,d):[],ttePlancherMin:safe(()=>DB.s.min?270:0,0)
+      pauses:enCours?pausesService(jk,d):[],ttePlancherMin:safe(()=>DB.s.min?270:0,0),
+      /* V37.9.0 : de quoi estimer aussi panier, nuit, IDAJ et férié (règles de cdRaw, app-core.js) */
+      debMin:enCours?safe(()=>P(d.deb),null):null,
+      repas:enCours?safe(()=>({choix:mhMealChoice(d)||'AUTO',compte:mn(r.ir)}),null):null,
+      ferie:enCours?!!(d&&d.fer):false
     };
+  }
+
+  /* V37.9.0 : règles communes de l'estimation (réglages) : plage de nuit, seuil d'IDAJ, fenêtres repas (en minutes du jour) */
+  function regles(){
+    return safe(()=>({nuit:[P(DB.s.nuitDeb),P(DB.s.nuitFin)],idajSeuilMin:mn(num(DB.s.idaj)*60),
+      fenetresRepas:(typeof mhMealWindows==='function'?mhMealWindows(DB.s):[]).map(w=>[w.deb,w.fin])}),null);
   }
 
   /* Pauses du service en cours en epoch [début, fin], découpées par les règles de l'application (mhEffectivePauses)
@@ -118,8 +128,10 @@
   function tauxHeure(debut){
     return safe(()=>{
       if(typeof calcPer!=='function'||typeof brutOf!=='function')return null;
-      const G=calcPer(debut,1).G,b=Number(brutOf(G).tot),plus=c=>Math.round((Number(brutOf({...G,[c]:num(G[c])+60}).tot)-b)*100);
-      return Number.isFinite(b)?{nor:plus('nor'),h25:plus('h25'),h50:plus('h50')}:null;
+      const G=calcPer(debut,1).G,b=Number(brutOf(G).tot),plus=(c,n)=>Math.round((Number(brutOf({...G,[c]:num(G[c])+(n||60)}).tot)-b)*100);
+      /* par heure : normales, HS, nuit, férié, IDAJ ; par unité (V37.9.0) : panier IR (part taxable), dimanche, journée d'habillage */
+      return Number.isFinite(b)?{nor:plus('nor'),h25:plus('h25'),h50:plus('h50'),nuit:plus('nuit'),fer:plus('fer'),idaj:plus('idaj'),
+        ir:plus('ir',1),dim:plus('dim',1),hab:plus('hab',num(DB.s.hab))}:null;
     },null);
   }
 
@@ -127,7 +139,7 @@
     const k=safe(()=>today(),null);
     if(!k)return null;
     return {schema:SCHEMA,version:V,date:k,genereLe:Date.now(),
-      jour:aujourdhui(k),prochain:prochain(),semaine:semaine(k),quatorzaine:quatorzaine(),releve:releve(k)};
+      jour:aujourdhui(k),prochain:prochain(),semaine:semaine(k),quatorzaine:quatorzaine(),releve:releve(k),regles:regles()};
   }
 
   /* Envoi au widget : uniquement si le contenu a changé (l'heure de génération n'est pas comparée). */

@@ -1,6 +1,6 @@
 {
  "moteur": "tesseract.js 5.1.1",
- "date": "2026-10-26",
+ "date": "2026-11-01",
  "lectures": [
   {
    "mode": "titre",
@@ -160,22 +160,22 @@
    "mode": "nom",
    "texte": "DUPONT Jean",
    "fond": "#fff",
-   "lu": "DUPONT Juan",
+   "lu": "",
    "juste": false
   },
   {
    "mode": "entete",
    "texte": "V 09/10",
    "fond": "#fff",
-   "lu": "Vv 09/10",
-   "juste": false
+   "lu": "V 09/10",
+   "juste": true
   },
   {
    "mode": "cellule",
    "texte": "Congés 35",
    "fond": "#e8f5e9",
-   "lu": "Congés 35",
-   "juste": true
+   "lu": "Congés 36",
+   "juste": false
   },
   {
    "mode": "cellule",

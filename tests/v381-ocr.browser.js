@@ -45,10 +45,13 @@ const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''
     await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(1500);
     const t0=Date.now();
     const res=await pg.evaluate(async E=>{
+      /* V37.9.0 : police de l'application (fonts/), et non « sans-serif » : celle-ci change d'une machine à l'autre (GitHub :
+         « Congés 35 » lu autrement), la référence ne serait pas comparable */
+      const fo=new FontFace('MHOcr','url(./fonts/GoogleSansFlex-mh.woff)');await fo.load();document.fonts.add(fo);
       const ocr=await MHPlanningOCR.creer(),out=[];
       for(const [mode,texte,fond,encre,o] of E){
         const c=document.createElement('canvas');c.width=420;c.height=mode==='titre'?60:54;const x=c.getContext('2d');
-        x.fillStyle=fond;x.fillRect(0,0,c.width,c.height);x.fillStyle=encre;x.font=(o&&o.taille?o.taille:(mode==='titre'?24:26))+'px sans-serif';if(o&&o.flou)x.filter='blur('+o.flou+'px)';x.textBaseline='middle';x.textAlign='center';x.fillText(texte,c.width/2,c.height/2);   /* centré, comme dans une cellule de planning (la marge intérieure de MHPlanningOCR écarte les liserés) */
+        x.fillStyle=fond;x.fillRect(0,0,c.width,c.height);x.fillStyle=encre;x.font=(o&&o.taille?o.taille:(mode==='titre'?24:26))+'px MHOcr';if(o&&o.flou)x.filter='blur('+o.flou+'px)';x.textBaseline='middle';x.textAlign='center';x.fillText(texte,c.width/2,c.height/2);   /* centré, comme dans une cellule de planning (la marge intérieure de MHPlanningOCR écarte les liserés) */
         const d=x.getImageData(0,0,c.width,c.height),img={width:d.width,height:d.height,data:d.data};
         const r=await ocr.lire(img,{x:0,y:0,w:c.width,h:c.height},mode);out.push({mode,texte,fond,lu:r.text,conf:r.conf});
       }

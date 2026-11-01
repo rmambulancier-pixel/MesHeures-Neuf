@@ -141,6 +141,17 @@ public class WidgetAndroidTest {
         v = WidgetModele.construire(nuit, t("2026-10-31T00:30:00"), Z, Collections.emptyList());
         ok(!"EN SERVICE".equals(v.etat) && v.estimationMin == 0 && v.perime, "plus de 24 h après le calcul : plus d'estimation, « " + v.principal + " »");
 
+        System.out.println("V37.9.0 : nuit, journée et dimanche dans l'estimation du brut");
+        String regles = ",\"regles\":{\"nuit\":[1260,360],\"idajSeuilMin\":0,\"fenetresRepas\":[[690,840]]}}";
+        String q29r = q29.replace("\"tauxHeureCents\":{\"nor\":1700,\"h25\":2125,\"h50\":2550}", "\"tauxHeureCents\":{\"nor\":1700,\"h25\":2125,\"h50\":2550,\"nuit\":425,\"fer\":1700,\"idaj\":1700,\"ir\":530,\"dim\":2000,\"hab\":216}");
+        q29r = q29r.substring(0, q29r.length() - 1) + regles;
+        String soir = q29r.replace("\"genereLe\":" + t("2026-10-29T14:19:00"), "\"genereLe\":" + t("2026-10-29T20:30:00"));
+        v = WidgetModele.construire(soir, t("2026-10-29T21:30:00"), Z, Collections.emptyList());
+        ok(v.estimationMin == 60 && v.quatorzaineMontant.equals("≈ 1 296 €"), "20h30 → 21h30 : 60 min de HS 25 % (21,25 €) + 30 min de nuit après 21h (2,13 €) : « " + v.quatorzaineMontant + " »");
+        String reposR = q29r.replace("\"enService\":true,\"debutEpoch\":" + t("2026-10-29T08:10:00"), "\"enService\":false,\"debutEpoch\":0");
+        v = WidgetModele.construire(reposR, t("2026-11-01T10:00:00"), Z, prog("2026-11-01|" + t("2026-11-01T08:00:00") + "|0|demarre|Travail"));
+        ok(v.estimationMin == 120 && v.quatorzaineMontant.equals("≈ 1 338 €"), "dimanche 01/11, service démarré par l'alarme à 8h : 2 h de HS 25 % (42,50 €) + prime dimanche (20 €) + habillage (2,16 €) : « " + v.quatorzaineMontant + " »");
+
         System.out.println("Résumé absent, ancien ou illisible");
         for (String raw : new String[]{null, "", "{", "{\"version\":\"34.1.2\",\"source\":\"MH30DataEngine\",\"tteJourMin\":0}"}) {
             v = WidgetModele.construire(raw, t("2026-10-22T09:00:00"), Z, Collections.emptyList());
