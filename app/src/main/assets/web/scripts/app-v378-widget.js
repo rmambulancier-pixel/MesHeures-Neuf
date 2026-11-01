@@ -16,7 +16,7 @@
  */
 (function(root){
   'use strict';
-  const V='37.8.1';
+  const V='37.9.0';
   const SCHEMA='mesheures.widget.v378';
   const TYPES={T:'Travail',REPOS:'Repos',NUIT:'Nuit',RC:'Repos compensateur',CP:'Congés payés',MAL:'Maladie',FORMATION:'Formation',
     MISE_A_NIVEAU:'Mise à niveau diplôme',VISITE_MEDICALE:'Visite médicale',REUNION:'Réunion',AUTRE_ACTIVITE:'Autre activité'};

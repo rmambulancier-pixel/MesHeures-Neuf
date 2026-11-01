@@ -22,9 +22,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  apk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+  # V37.9.0 : tous les tests d'abord (Node, puis navigateur). Ubuntu 24.04 : Playwright ne prend pas encore en charge
+  # Ubuntu 26 (ubuntu-latest depuis le 19/10/2026). La compilation n'a lieu que si tout passe.
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v7
@@ -72,6 +74,20 @@ jobs:
             if timeout 900 node "$t" "$@" > /tmp/b.log 2>&1; then echo "ok   $t"; else echo "ÉCHEC $t (code $?)"; grep -E "FAIL|SKIP|Error" /tmp/b.log | head -20; echec=1; fi
           done
           exit $echec
+
+  apk:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
 
       - name: SDK Android 37
         run: |

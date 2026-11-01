@@ -20,7 +20,9 @@ const wf=read('.github/workflows/apk-candidate.yml');
 t('série navigateur lancée, avant la compilation Gradle et la publication de l’APK',()=>{
   const n=wf.indexOf('Tests navigateur (Chromium)'),g=wf.indexOf('assembleDebug'),u=wf.indexOf('upload-artifact');
   assert.ok(n>0&&n<g&&g<u,'ordre : navigateur '+n+', Gradle '+g+', publication '+u);
-  assert.ok(/for t in tests\/\*\.browser\.js/.test(wf)&&/exit \$echec/.test(wf))});
+  assert.ok(/for t in tests\/\*\.browser\.js/.test(wf)&&/exit \$echec/.test(wf));
+  assert.ok(/\n  apk:\n    needs: tests\n/.test(wf),'APK compilé seulement si le job des tests réussit');
+  assert.ok(/\n  tests:\n    runs-on: ubuntu-24\.04\n/.test(wf),'tests sur Ubuntu 24.04 (Playwright)')});
 t('Chromium installé (Playwright), fuseau horaire de Paris',()=>{
   assert.ok(/npm install [^\n]*playwright@\d+\.\d+\.\d+/.test(wf)&&/npx playwright install --with-deps chromium/.test(wf));
   assert.ok(/TZ: Europe\/Paris/.test(wf))});
