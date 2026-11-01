@@ -16,6 +16,9 @@ const R1=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/ref-2026-08-24
 const R2=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/ref-2026-09-21.json'),'utf8'));
 const NOW=new Date('2026-10-08T10:00:00');
 const types={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.wasm':'application/wasm','.gz':'application/gzip'};
+/* V37.8.1 : tesseract.js-core 7 écrit ses diagnostics internes (stderr C++, ex. « Bottom=0, top=160 ») en console.error,
+   5.1.1 les écrivait en console.warn. Ils viennent du worker du moteur, pas de l'application : seuls ceux-là sont ignorés. */
+const moteurOCR=m=>{const u=(m.location()||{}).url||'';return /\/vendor\/tesseract\//.test(u)||/^blob:/.test(u)};
 let fails=0;const ok=(c,m)=>{console.log((c?'  ok  ':'FAIL  ')+m);if(!c)fails++};const info=m=>console.log('  ··  '+m);
 const srv=http.createServer((q,r)=>{const p=decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/,'/index.html');
   fs.readFile(path.join(WEB,p),(e,b)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':types[path.extname(p)]||'application/octet-stream'});r.end(b)})});
@@ -53,7 +56,7 @@ function pdfScan(pages){const parts=[],off=[];let n=0;const push=b=>{parts.push(
   push('trailer\n<< /Size '+total+' /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF\n');return Buffer.concat(parts)}
 async function open(b,W,theme){
   const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:W,height:915},deviceScaleFactor:2,colorScheme:theme,isMobile:true,hasTouch:true});
-  const pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!/planning-source|Failed to load resource/.test(m.text()))errs.push(m.text())});
+  const pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!/planning-source|Failed to load resource/.test(m.text())&&!moteurOCR(m))errs.push(m.text()+' @'+((m.location()||{}).url||'?'))});
   pg.__answers=[];pg.__dialogs=[];pg.on('dialog',d=>{pg.__dialogs.push(d.type()+':'+d.message());const a=pg.__answers.shift();if(a===false)d.dismiss();else if(d.type()==='prompt')d.accept(a==null?d.defaultValue():String(a));else d.accept()});
   await pg.clock.setFixedTime(NOW);
   await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mesheures_v3',JSON.stringify(d.db));localStorage.setItem('mesheures_theme',d.t);if(d.pl)localStorage.setItem('mh_planning_v372',d.pl);sessionStorage.setItem('s','1')}}catch(e){}},{db:seed(),t:theme,pl:pg.__pl||null});

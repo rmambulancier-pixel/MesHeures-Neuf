@@ -20,7 +20,7 @@ import java.util.Map;
  *
  *  - Résumé d'un autre jour : jamais présenté comme celui d'aujourd'hui (« Données du 21/10 »).
  *  - Service programmé démarré ou terminé par l'alarme APRÈS le dernier résumé : il prime (le widget le sait avant l'application).
- *  - Semaine et relevé : affichés seulement si aujourd'hui en fait encore partie.
+ *  - Semaine, quatorzaine et relevé : affichés seulement si aujourd'hui en fait encore partie.
  */
 public final class WidgetModele {
     private WidgetModele() { }
@@ -59,7 +59,74 @@ public final class WidgetModele {
         public String semaineTitre = "";    /* « Semaine du 19/10 » */
         public String semaineTotal = "";    /* « 22h41 / 48h00 » */
         public List<Jour> jours = new ArrayList<>();
+        /* V37.8.1-B : bandeau « Quatorzaine » de l'Accueil (widget Service) ; quatorzainePourcent -1 : bandeau masqué */
+        public String quatorzaineTitre = "";    /* « Quatorzaine 19/10 → 01/11 » */
+        public String quatorzaineTotal = "";    /* « 68h55 / 70h00 » */
+        public int quatorzainePourcent = -1;
+        public String quatorzaineDetail = "";   /* « Restant 1h05 · HS 25 % 0h00 · HS 50 % 0h00 » */
+        public String quatorzaineBrut = "";     /* « 1 166 € brut » ; vide : brut inconnu */
+        public String quatorzaineDetailCourt = "";  /* 4 × 2 : « Restant 1h05 · HS 0h00 » ou « HS 25 % 4h34 · HS 50 % 0h00 » */
+        public String quatorzaineMontant = "";  /* « 1 166 € » (format agrandi : « Brut estimé de la quatorzaine ») */
+        /* V37.8.1-D : estimation au fil du chronomètre (application fermée) ; « ≈ » devant chaque valeur estimée */
+        public boolean estimation = false;      /* au moins une valeur estimée depuis le dernier calcul de l'application */
+        public boolean estimationEnCours = false; /* service en cours : nouvelle estimation chaque minute */
+        public int estimationMin = 0;           /* minutes de TTE ajoutées depuis le dernier calcul */
     }
+
+    /** V37.8.1-D : temps de travail écoulé depuis le dernier calcul de l'application, pauses saisies déduites. */
+    static final class Estimation {
+        int delta = 0;              /* minutes de TTE à ajouter (journée, semaine, quatorzaine, relevé) */
+        double pauseEnPlus = 0;     /* minutes de pause écoulées depuis le dernier calcul */
+        boolean enCours = false;    /* le service continue : l'estimation avancera encore */
+        LocalDate jour = null;      /* jour du service (veille pour une nuit commencée la veille) */
+        boolean resume = false;     /* service connu de l'application (sinon démarré par l'alarme après le dernier calcul) */
+        long finProgrammee = 0L;
+    }
+    static final long JOUR_MS = 24L * 3600_000L;
+
+    static Estimation estimer(Map<String, Object> jour, boolean frais, long genere, long maintenant, ZoneId zone,
+                              List<ProgrammationPlan.Item> programmes) {
+        Estimation e = new Estimation();
+        ProgrammationPlan.Item natif = null;
+        if (programmes != null) for (ProgrammationPlan.Item it : programmes) {
+            if (it.debMs > 0 && it.debMs <= maintenant && it.debMs > maintenant - JOUR_MS && (it.finMs <= 0 || it.finMs > Math.max(genere, it.debMs))) { natif = it; break; }
+        }
+        long deb, fin = maintenant;
+        double base, resume, plancher = jour == null ? 0 : nombre(jour, "ttePlancherMin");
+        List<long[]> pauses = new ArrayList<>();
+        if (frais && jour != null && bool(jour, "enService") && genere > 0) {
+            deb = genere; base = nombre(jour, "ampMin") - nombre(jour, "pauseMin"); resume = nombre(jour, "tteMin");
+            e.resume = true; e.jour = date(texte(jour, "date"));
+            Object l = jour.get("pauses");
+            if (l instanceof List) for (Object x : (List<?>) l) if (x instanceof List && ((List<?>) x).size() == 2
+                    && ((List<?>) x).get(0) instanceof Double && ((List<?>) x).get(1) instanceof Double)
+                pauses.add(new long[]{((Double) ((List<?>) x).get(0)).longValue(), ((Double) ((List<?>) x).get(1)).longValue()});
+            if (natif != null && natif.finMs > 0) { e.finProgrammee = natif.finMs; if (natif.finMs <= maintenant) fin = natif.finMs; }
+        } else if (natif != null && natif.debMs > genere) {
+            deb = natif.debMs; base = 0; resume = 0; plancher = 0;
+            e.jour = Instant.ofEpochMilli(natif.debMs).atZone(zone).toLocalDate();
+            if (natif.finMs > 0) { e.finProgrammee = natif.finMs; if (natif.finMs <= maintenant) fin = natif.finMs; }
+        } else {
+            return e;
+        }
+        fin = Math.min(fin, deb + JOUR_MS);
+        if (fin <= deb) { e.enCours = fin == maintenant; return e; }
+        /* en minutes d'horloge, comme l'application (heure début et heure courante en HH:MM) */
+        long m0 = Math.floorDiv(deb, 60000L), m1 = Math.floorDiv(fin, 60000L), pause = 0;
+        for (long[] p : pauses) pause += Math.max(0, Math.min(m1, Math.floorDiv(p[1], 60000L)) - Math.max(m0, Math.floorDiv(p[0], 60000L)));
+        double ecoule = m1 - m0 - pause;
+        e.pauseEnPlus = pause;
+        e.delta = (int) Math.max(0, Math.round(Math.max(plancher, base + ecoule) - resume));
+        e.enCours = fin == maintenant;
+        return e;
+    }
+
+    /** Paliers de la quatorzaine (calcPer) : normales jusqu'à l'objectif, HS 25 % jusqu'au plafond, puis HS 50 %. */
+    static double[] paliers(double seuil, double objectif, double max25) {
+        double nor = Math.min(seuil, objectif), h25 = Math.min(Math.max(seuil - objectif, 0), max25), h50 = Math.max(seuil - objectif - max25, 0);
+        return new double[]{nor, h25, h50};
+    }
+    static final String E = "≈ ";
 
     public static Vue construire(String json, long maintenant, ZoneId zone, List<ProgrammationPlan.Item> programmes) {
         Vue v = new Vue();
@@ -75,8 +142,9 @@ public final class WidgetModele {
         }
         LocalDate date = date(texte(o, "date"));
         long genere = (long) nombre(o, "genereLe");
-        boolean frais = auj.equals(date);
         Map<String, Object> jour = objet(o, "jour");
+        /* V37.8.1-D : un service en cours au dernier calcul reste le service du moment après minuit (nuit), 24 h au plus */
+        boolean frais = auj.equals(date) || (jour != null && bool(jour, "enService") && genere > 0 && maintenant - genere < JOUR_MS && maintenant >= genere);
 
         /* Aujourd'hui */
         if (frais && jour != null) {
@@ -102,6 +170,24 @@ public final class WidgetModele {
             v.principal = "Ouvre MesHeures pour mettre à jour";
         }
         serviceNatif(v, jour, frais ? genere : 0L, maintenant, zone, programmes, auj);
+
+        /* V37.8.1-D : estimation au fil du chronomètre ; le prochain calcul de l'application la remplace */
+        Estimation est = estimer(jour, frais, genere, maintenant, zone, programmes);
+        int dEst = est.delta;
+        v.estimation = dEst > 0;
+        v.estimationEnCours = est.enCours;
+        v.estimationMin = dEst;
+        if (dEst > 0) {
+            String calcul = genere > 0 ? " · calcul " + heure(Instant.ofEpochMilli(genere).atZone(zone)) : "";
+            if (est.resume) {
+                double tteJour = nombre(jour, "tteMin") + dEst;
+                if ("EN SERVICE".equals(v.etat))
+                    v.detail = "Pause " + hm(nombre(jour, "pauseMin") + est.pauseEnPlus) + " · TTE " + E + hm(tteJour) + calcul;
+                else v.detail = "TTE " + E + hm(tteJour) + " · ouvre MesHeures pour confirmer";
+            } else {
+                v.detail = "TTE " + E + hm(dEst) + (est.finProgrammee > 0 ? " · fin programmée " + heure(Instant.ofEpochMilli(est.finProgrammee).atZone(zone)) : " · arrêt manuel");
+            }
+        }
 
         /* Prochain service : celui du résumé, ou un service programmé plus proche connu d'Android */
         String prochainTxt = "";
@@ -129,11 +215,13 @@ public final class WidgetModele {
         /* Semaine civile */
         Map<String, Object> s = objet(o, "semaine");
         if (s != null && contient(texte(s, "debut"), texte(s, "fin"), auj)) {
-            double tte = nombre(s, "tteMin"), max = nombre(s, "maxMin");
-            v.semaine = "Semaine " + hm(tte) + (max > 0 ? " / " + hm(max) : "");
+            boolean sd = dEst > 0 && est.jour != null && contient(texte(s, "debut"), texte(s, "fin"), est.jour);
+            double tte = nombre(s, "tteMin") + (sd ? dEst : 0), max = nombre(s, "maxMin");
+            String ms = sd ? E : "";
+            v.semaine = "Semaine " + ms + hm(tte) + (max > 0 ? " / " + hm(max) : "");
             if (max > 0) { v.semainePourcent = (int) Math.min(100, Math.round(tte * 100 / max)); v.semaineDepassee = tte > max; }
             v.semaineTitre = "Semaine du " + court(date(texte(s, "debut")));
-            v.semaineTotal = hm(tte) + (max > 0 ? " / " + hm(max) : "");
+            v.semaineTotal = ms + hm(tte) + (max > 0 ? " / " + hm(max) : "");
             double jourMax = nombre(s, "jourMaxMin");
             Object liste = s.get("jours");
             if (liste instanceof List) for (Object x : (List<?>) liste) {
@@ -143,9 +231,10 @@ public final class WidgetModele {
                 if (d == null) continue;
                 Jour l = new Jour();
                 l.nom = JOURS_COURTS[d.getDayOfWeek().getValue() - 1].replace(".", "") + " " + d.getDayOfMonth();
-                double m = nombre(j, "tteMin");
+                boolean jd = sd && d.equals(est.jour);
+                double m = nombre(j, "tteMin") + (jd ? est.delta : 0);
                 String tx = texte(j, "texte");
-                l.valeur = m > 0 ? hm(m) : (tx.isEmpty() ? "—" : tx);
+                l.valeur = m > 0 ? (jd ? E : "") + hm(m) : (tx.isEmpty() ? "—" : tx);
                 l.pourcent = (int) Math.min(100, Math.round(m * 100 / 720));
                 l.aujourdhui = d.equals(auj);
                 l.depasse = jourMax > 0 && m > jourMax;
@@ -153,13 +242,54 @@ public final class WidgetModele {
             }
         }
 
-        /* Relevé en cours */
+        /* V37.8.1-B : quatorzaine en cours (chiffres du bandeau de l'Accueil).
+           V37.8.1-D : avec l'estimation, les minutes ajoutées suivent les paliers de calcPer (normales, HS 25 %, HS 50 %)
+           et le brut avance du brut d'une heure de chaque catégorie, calculé par l'application (tauxHeureCents). */
+        double dNor = 0, d25 = 0, d50 = 0, dBrut = 0;
+        boolean hsEstimees = false, brutEstime = false;
+        Map<String, Object> q = objet(o, "quatorzaine");
+        if (q != null && contient(texte(q, "debut"), texte(q, "fin"), auj)) {
+            boolean qd = dEst > 0 && est.jour != null && contient(texte(q, "debut"), texte(q, "fin"), est.jour);
+            double tte0 = nombre(q, "tteMin"), obj = nombre(q, "objectifMin"), tte = tte0 + (qd ? dEst : 0);
+            double h25 = nombre(q, "hs25Min"), h50 = nombre(q, "hs50Min"), restant = nombre(q, "restantMin");
+            Map<String, Object> taux = objet(q, "tauxHeureCents");
+            if (qd && obj > 0 && q.get("hs25MaxMin") instanceof Double) {
+                double max25 = nombre(q, "hs25MaxMin");
+                double[] avant = paliers(tte0, obj, max25), apres = paliers(tte, obj, max25);
+                dNor = apres[0] - avant[0]; d25 = apres[1] - avant[1]; d50 = apres[2] - avant[2];
+                h25 += d25; h50 += d50; restant = Math.max(0, obj - tte); hsEstimees = true;
+                if (taux != null && q.get("brutCents") instanceof Double) {
+                    dBrut = (dNor * nombre(taux, "nor") + d25 * nombre(taux, "h25") + d50 * nombre(taux, "h50")) / 60.0;
+                    brutEstime = true;
+                }
+            }
+            String m = qd ? E : "";
+            v.quatorzaineTitre = "Quatorzaine " + court(date(texte(q, "debut"))) + " → " + court(date(texte(q, "fin")));
+            v.quatorzaineTotal = m + hm(tte) + (obj > 0 ? " / " + hm(obj) : "");
+            v.quatorzainePourcent = obj > 0 ? (int) Math.min(100, Math.round(tte * 100 / obj)) : 0;
+            v.quatorzaineDetail = (hsEstimees ? E : "") + "Restant " + hm(restant) + " · HS 25 % " + hm(h25) + " · HS 50 % " + hm(h50);
+            /* le restant et les HS ne coexistent pas (HS au-delà de l'objectif) : forme courte sans perte, pour le 4 × 2 */
+            v.quatorzaineDetailCourt = (hsEstimees ? E : "") + (restant > 0 || h25 + h50 <= 0 ? "Restant " + hm(restant) + " · HS 0h00" : "HS 25 % " + hm(h25) + " · HS 50 % " + hm(h50));
+            if (q.get("brutCents") instanceof Double) {
+                v.quatorzaineMontant = (brutEstime ? E : "") + euros(nombre(q, "brutCents") + dBrut);
+                v.quatorzaineBrut = v.quatorzaineMontant + " brut";
+            }
+        }
+
+        /* Relevé en cours (deux quatorzaines dont celle en cours : mêmes minutes, mêmes HS, même brut en plus) */
         Map<String, Object> r = objet(o, "releve");
         if (r != null && contient(texte(r, "debut"), texte(r, "fin"), auj)) {
-            v.releveTitre = "Relevé " + court(date(texte(r, "debut"))) + " → " + court(date(texte(r, "fin")));
-            v.releve = "TTE " + hm(nombre(r, "tteMin")) + " · HS 25 % " + hm(nombre(r, "hs25Min")) + " · HS 50 % " + hm(nombre(r, "hs50Min"));
-            if (r.get("brutCents") instanceof Double) v.brut = euros(nombre(r, "brutCents"));
-            if (r.get("netCents") instanceof Double) v.net = euros(nombre(r, "netCents"));
+            boolean rd = dEst > 0 && est.jour != null && contient(texte(r, "debut"), texte(r, "fin"), est.jour);
+            v.releveTitre = "Relevé " + court(date(texte(r, "debut"))) + " → " + court(date(texte(r, "fin"))) + (rd ? " · estimé" : "");
+            v.releve = (rd ? E : "") + "TTE " + hm(nombre(r, "tteMin") + (rd ? dEst : 0)) + " · HS 25 % " + hm(nombre(r, "hs25Min") + (rd && hsEstimees ? d25 : 0))
+                    + " · HS 50 % " + hm(nombre(r, "hs50Min") + (rd && hsEstimees ? d50 : 0));
+            boolean rb = rd && brutEstime;
+            double brut0 = nombre(r, "brutCents");
+            if (r.get("brutCents") instanceof Double) v.brut = (rb ? E : "") + euros(brut0 + (rb ? dBrut : 0));
+            if (r.get("netCents") instanceof Double) {
+                double net0 = nombre(r, "netCents"), coef = brut0 > 0 ? net0 / brut0 : 0;   /* net salaire = brut × coefficient (brutOf) */
+                v.net = (rb ? E : "") + euros(net0 + (rb ? dBrut * coef : 0));
+            }
         }
 
         /* V37.8.0 : pied seulement quand il faut agir (résumé d'un autre jour) ; sinon la place sert au relevé. */

@@ -1,0 +1,69 @@
+# Maintenance des outils (V37.8.1) : versions disponibles et bibliothèques embarquées.
+# Déclenchement : push sur une branche outils/* (ou à la main). main n'est jamais concernée.
+#  1. Relève les dernières versions stables (Google Maven, Maven Central, Gradle, npm) en annotations et dans le résumé.
+#  2. Récupère tesseract.js et tesseract.js-core à la version demandée (fichier .github/outils-versions.txt) et les
+#     dépose dans vendor-maj/ sur la même branche, pour être testés AVANT toute intégration dans l'application.
+name: Outils
+
+on:
+  push:
+    branches: ['outils/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  outils:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Dernières versions stables
+        run: |
+          set +e
+          stable(){ grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | grep -viE 'alpha|beta|rc|dev|eap|-M[0-9]' | sort -V | tail -1; }
+          G=https://dl.google.com/dl/android/maven2
+          {
+            echo "### Versions stables disponibles ($(date -u +%F))"
+            echo '```'
+            for a in com/android/tools/build/gradle androidx/core/core androidx/activity/activity androidx/webkit/webkit androidx/compose/compose-bom; do
+              echo "$a = $(curl -fsSL $G/$a/maven-metadata.xml | stable)"
+            done
+            echo "kotlin compose plugin = $(curl -fsSL https://repo1.maven.org/maven2/org/jetbrains/kotlin/plugin/compose/org.jetbrains.kotlin.plugin.compose.gradle.plugin/maven-metadata.xml | stable)"
+            echo "gradle = $(curl -fsSL https://services.gradle.org/versions/current | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')"
+            for p in tesseract.js tesseract.js-core pdfjs-dist; do echo "npm $p = $(npm view $p version)"; done
+            echo "sheetjs = $(curl -fsSL https://cdn.sheetjs.com/xlsx-latest/package/package.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY" | grep ' = ' | while read -r l; do echo "::notice::$l"; done
+
+      - name: Récupérer les bibliothèques demandées
+        run: |
+          set -e
+          [ -f .github/outils-versions.txt ] || { echo "aucune demande"; exit 0; }
+          . .github/outils-versions.txt
+          rm -rf vendor-maj && mkdir -p vendor-maj/tesseract/core && cd vendor-maj
+          npm pack "tesseract.js@${TESSERACT_JS}" "tesseract.js-core@${TESSERACT_CORE}" --silent
+          mkdir js core-src && tar -xzf tesseract.js-${TESSERACT_JS}.tgz -C js && tar -xzf tesseract.js-core-${TESSERACT_CORE}.tgz -C core-src
+          cp js/package/dist/tesseract.min.js js/package/dist/worker.min.js tesseract/
+          cp core-src/package/*.wasm.js tesseract/core/
+          cp js/package/LICENSE.md tesseract/LICENSE-tesseract.js.md 2>/dev/null || true
+          cp core-src/package/LICENSE tesseract/LICENSE-tesseract.js-core.txt 2>/dev/null || true
+          rm -rf js core-src *.tgz
+          ( cd tesseract && sha256sum tesseract.min.js worker.min.js core/* > SHA256SUMS )
+          echo "tesseract.js ${TESSERACT_JS}, tesseract.js-core ${TESSERACT_CORE} (npm, $(date -u +%F))" > tesseract/PROVENANCE.txt
+          ls -la tesseract tesseract/core
+
+      - name: Déposer sur la branche
+        run: |
+          [ -d vendor-maj ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor-maj
+          git diff --cached --quiet && { echo "rien de nouveau"; exit 0; }
+          git commit -m "Outils : bibliothèques récupérées depuis npm (vendor-maj/)"
+          git push

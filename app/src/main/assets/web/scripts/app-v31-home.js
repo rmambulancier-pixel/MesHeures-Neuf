@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const V = '37.8.0';
+  const V = '37.8.1';
   const WORK = ['T', 'NUIT'];
   const WINDOW_DAYS = 28;
   const NB = '\u00a0';
@@ -696,7 +696,14 @@
     return collectNextService(today(), data.days, prevuIndex());
   }
 
-  window.MH31 = { version: V, renderHome, prochainService };
+  /* V37.8.1-B : bandeau « Quatorzaine » de l'Accueil (même calcul, collectPeriod), en lecture seule, pour le widget Android. */
+  function quatorzaine() {
+    const data = db();
+    if (!data) return null;
+    return safe(() => collectPeriod(today(), data.days, prevuIndex()), null);
+  }
+
+  window.MH31 = { version: V, renderHome, prochainService, quatorzaine };
 
   if ((window.curTab || 'home') === 'home') renderHome();
 })();

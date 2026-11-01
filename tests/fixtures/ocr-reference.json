@@ -1,0 +1,188 @@
+{
+ "moteur": "tesseract.js 5.1.1",
+ "date": "2026-10-26",
+ "lectures": [
+  {
+   "mode": "titre",
+   "texte": "Planning du 02/11/2026 au 29/11/2026",
+   "fond": "#fff",
+   "lu": "Planning du 02/11/2026 au 29/11/2026",
+   "juste": true
+  },
+  {
+   "mode": "entete",
+   "texte": "L 05/10",
+   "fond": "#fff",
+   "lu": "L 05/10",
+   "juste": true
+  },
+  {
+   "mode": "entete",
+   "texte": "M 06/10",
+   "fond": "#fff",
+   "lu": "M 06/10",
+   "juste": true
+  },
+  {
+   "mode": "entete",
+   "texte": "J 08/10",
+   "fond": "#fff",
+   "lu": "J 08/10",
+   "juste": true
+  },
+  {
+   "mode": "entete",
+   "texte": "V 09/10",
+   "fond": "#fff",
+   "lu": "V 09/10",
+   "juste": true
+  },
+  {
+   "mode": "entete",
+   "texte": "S 10/10",
+   "fond": "#fff",
+   "lu": "S 10/10",
+   "juste": true
+  },
+  {
+   "mode": "entete",
+   "texte": "D 11/10",
+   "fond": "#fff",
+   "lu": "D 11/10",
+   "juste": true
+  },
+  {
+   "mode": "nom",
+   "texte": "ROTH Mickael",
+   "fond": "#fff",
+   "lu": "ROTH Mickael",
+   "juste": true
+  },
+  {
+   "mode": "nom",
+   "texte": "DUPONT Jean",
+   "fond": "#fff",
+   "lu": "DUPONT Jean",
+   "juste": true
+  },
+  {
+   "mode": "nom",
+   "texte": "MARTIN Lea",
+   "fond": "#fff",
+   "lu": "MARTIN Lea",
+   "juste": true
+  },
+  {
+   "mode": "cellule",
+   "texte": "SAMU",
+   "fond": "#fff",
+   "lu": "SAMU",
+   "juste": true
+  },
+  {
+   "mode": "cellule",
+   "texte": "Jour 7h",
+   "fond": "#fff",
+   "lu": "Jour 7h",
+   "juste": true
+  },
+  {
+   "mode": "cellule",
+   "texte": "Repos",
+   "fond": "#fff",
+   "lu": "Repos",
+   "juste": true
+  },
+  {
+   "mode": "cellule",
+   "texte": "Condo m",
+   "fond": "#fff",
+   "lu": "Condo m",
+   "juste": true
+  },
+  {
+   "mode": "cellule",
+   "texte": "Congés 35",
+   "fond": "#fff",
+   "lu": "Congés 35",
+   "juste": true
+  },
+  {
+   "mode": "cellule",
+   "texte": "CP",
+   "fond": "#fff",
+   "lu": "CP",
+   "juste": true
+  },
+  {
+   "mode": "cellule",
+   "texte": "8h00 20h00",
+   "fond": "#fff",
+   "lu": "8h00 20h00",
+   "juste": true
+  },
+  {
+   "mode": "cellule",
+   "texte": "SAMU",
+   "fond": "#c62828",
+   "lu": "SAMU",
+   "juste": true
+  },
+  {
+   "mode": "cellule",
+   "texte": "Repos",
+   "fond": "#1565c0",
+   "lu": "Repos",
+   "juste": true
+  },
+  {
+   "mode": "cellule",
+   "texte": "Jour 7h",
+   "fond": "#2e7d32",
+   "lu": "Jour 7h",
+   "juste": true
+  },
+  {
+   "mode": "cellule",
+   "texte": "Jour 7h",
+   "fond": "#fff",
+   "lu": "Jour 7h",
+   "juste": true
+  },
+  {
+   "mode": "cellule",
+   "texte": "SAMU",
+   "fond": "#fff",
+   "lu": "",
+   "juste": false
+  },
+  {
+   "mode": "nom",
+   "texte": "DUPONT Jean",
+   "fond": "#fff",
+   "lu": "DUPONT Juan",
+   "juste": false
+  },
+  {
+   "mode": "entete",
+   "texte": "V 09/10",
+   "fond": "#fff",
+   "lu": "Vv 09/10",
+   "juste": false
+  },
+  {
+   "mode": "cellule",
+   "texte": "Congés 35",
+   "fond": "#e8f5e9",
+   "lu": "Congés 35",
+   "juste": true
+  },
+  {
+   "mode": "cellule",
+   "texte": "8h00 20h00",
+   "fond": "#fff",
+   "lu": "",
+   "juste": false
+  }
+ ]
+}

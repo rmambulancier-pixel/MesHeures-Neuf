@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- V37.8.0 : widget « MesHeures · Service » (4 × 2) : jour, service en cours et chronomètre, prochain service, semaine.
+     Le relevé et la paie sont dans le widget « Semaine et paie » (widget_mesheures_semaine.xml).
+     Textes posés par MhWidgetProvider depuis WidgetModele (aucun calcul ici). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_background"
+    android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="12dp" android:paddingBottom="12dp"
+    android:clipToOutline="true">
+    <LinearLayout android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/widget_titre" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:textSize="14sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"
+                android:text="Jeudi 22 octobre"/>
+            <TextView android:id="@+id/widget_etat" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:background="@drawable/widget_pastille" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="3dp" android:paddingBottom="3dp"
+                android:textSize="11sp" android:textColor="@color/wg_onpc" android:fontFamily="sans-serif-medium" android:letterSpacing="0.04"
+                android:text="EN SERVICE" android:visibility="gone"/>
+            <TextView android:id="@+id/widget_add" android:layout_width="32dp" android:layout_height="32dp" android:layout_marginStart="8dp"
+                android:background="@drawable/widget_add_bg" android:gravity="center" android:contentDescription="Ouvrir la journée"
+                android:textSize="20sp" android:textColor="@color/wg_onpc" android:fontFamily="sans-serif-medium" android:text="+"/>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/widget_principal" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:textSize="18sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif" android:maxLines="2" android:ellipsize="end"
+                android:text="Repos"/>
+            <Chronometer android:id="@+id/widget_chrono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+                android:textSize="18sp" android:textColor="@color/wg_primary" android:fontFamily="sans-serif-medium" android:visibility="gone"/>
+        </LinearLayout>
+        <TextView android:id="@+id/widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="13sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>
+        <TextView android:id="@+id/widget_prochain" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+            android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>
+
+        <!-- V37.8.0 : l'espace libre se place ici (semaine en bas du widget, plus de vide sous la barre) -->
+        <FrameLayout android:id="@+id/widget_espace" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+        <TextView android:id="@+id/widget_semaine" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:visibility="gone"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp">
+            <ProgressBar android:id="@+id/widget_barre" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
+                android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_barre" android:visibility="gone"/>
+            <ProgressBar android:id="@+id/widget_barre_depasse" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
+                android:max="100" android:progress="100" android:progressDrawable="@drawable/widget_barre_depasse" android:visibility="gone"/>
+        </FrameLayout>
+
+        <!-- V37.8.1-B : bandeau « Quatorzaine » de l'Accueil. Ligne Restant / HS / brut masquée si la hauteur manque
+             (MhWidgetProvider.Q_COMPLET), bandeau entier masqué sous Q_BARRE. -->
+        <LinearLayout android:id="@+id/widget_q" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:orientation="vertical" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <TextView android:id="@+id/widget_q_titre" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+                <TextView android:id="@+id/widget_q_total" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+                    android:textSize="13sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:maxLines="1"/>
+            </LinearLayout>
+            <ProgressBar android:id="@+id/widget_q_barre" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp"
+                android:layout_marginTop="4dp" android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_barre"/>
+            <LinearLayout android:id="@+id/widget_q_ligne" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+                android:orientation="horizontal" android:gravity="center_vertical">
+                <TextView android:id="@+id/widget_q_detail" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:textSize="12sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif" android:maxLines="1" android:ellipsize="end"/>
+                <TextView android:id="@+id/widget_q_brut" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+                    android:textSize="12sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:maxLines="1"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView android:id="@+id/widget_pied" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:textSize="12sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>
+    </LinearLayout>
+</LinearLayout>

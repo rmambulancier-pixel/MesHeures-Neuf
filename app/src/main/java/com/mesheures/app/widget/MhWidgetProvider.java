@@ -8,8 +8,10 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.SizeF;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -20,7 +22,9 @@ import com.mesheures.app.programmation.ProgrammationPlan;
 
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * V37.8.0 : widget « MesHeures · Service » (le relevé et la paie : MhWidgetSemaineProvider).
@@ -31,8 +35,20 @@ public class MhWidgetProvider extends AppWidgetProvider {
     public static final String PREFS = "mh_widget";
     public static final String KEY_PAYLOAD = "payload";
     public static final String ACTION_REFRESH = "com.mesheures.app.widget.REFRESH";
-    /** Sous ces dimensions (dp), mise en page compacte ; sous MOYEN_HAUTEUR, la ligne de détail est masquée. */
-    static final int PETIT_HAUTEUR = 150, PETIT_LARGEUR = 230, MOYEN_HAUTEUR = 175;
+    /** Sous PETIT_LARGEUR dp de large : petit format. */
+    static final int PETIT_LARGEUR = 230;
+    /* V37.8.1-C : hauteur nécessaire (dp) de chaque format = fixe + par unité de taille de police (Paramètres > Affichage).
+       Valeurs tirées des mises en page par tests/lib/widget-hauteur.js (vérifiées par v378-widget-android.test.js).
+       Avant (37.8.1-B) : seuils fixes comparés à la hauteur annoncée au widget ; sur le Pixel (police agrandie), celle-ci
+       dépassait la place réelle et la dernière ligne était coupée. Maintenant Android choisit le format qui tient. */
+    static final int[] MOYEN_SANS_Q = {47, 96}, MOYEN_SANS_LIGNE = {50, 114}, MOYEN = {53, 129}, GRAND = {89, 149}, PIED = {6, 16};
+    static int besoin(int[] c, float police, boolean pied) {
+        float p = Math.max(1f, police);   /* police réduite : la hauteur du bouton + domine, on garde celle de la police normale */
+        return Math.round(c[0] + c[1] * p + (pied ? PIED[0] + PIED[1] * p : 0));
+    }
+
+    /** Formats du widget Service, du plus petit au plus complet. */
+    enum Format { PETIT, MOYEN_SANS_Q, MOYEN_SANS_LIGNE, MOYEN, GRAND }
 
     @Override public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
@@ -42,6 +58,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) updateOne(context, manager, id);
         programmerMinuit(context);
+        programmerMinute(context);
     }
 
     @Override public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
@@ -50,6 +67,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
 
     public static void refreshAll(Context context) {
         MhWidgetSemaineProvider.refreshAll(context);   /* V37.8.0 : les deux widgets suivent les mêmes mises à jour */
+        programmerMinute(context);
         try {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, MhWidgetProvider.class));
@@ -60,22 +78,59 @@ public class MhWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    /* V37.8.0 : taille réelle en portrait = largeur MIN, hauteur MAX (convention d'Android). Avant : hauteur MIN (paysage),
-       plus petite : le grand format pouvait être choisi pour une zone trop basse et son bas était coupé. */
+    /* Android 11 et avant : taille annoncée (portrait : largeur MIN, hauteur MAX). Android 12 et plus : non utilisée,
+       le lanceur choisit lui-même parmi les formats fournis selon la place réelle (RemoteViews par taille). */
     static int hauteur(Bundle o) { return o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)); }
-    static boolean petit(Bundle o) {
-        if (o == null) return false;
-        int h = hauteur(o), w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
-        return (h > 0 && h < PETIT_HAUTEUR) || (w > 0 && w < PETIT_LARGEUR);
+    static Format choisir(int largeur, int hauteur, float police, boolean pied) {
+        if (largeur > 0 && largeur < PETIT_LARGEUR) return Format.PETIT;
+        if (hauteur <= 0) return Format.MOYEN;
+        if (hauteur >= besoin(GRAND, police, pied)) return Format.GRAND;
+        if (hauteur >= besoin(MOYEN, police, pied)) return Format.MOYEN;
+        if (hauteur >= besoin(MOYEN_SANS_LIGNE, police, pied)) return Format.MOYEN_SANS_LIGNE;
+        if (hauteur >= besoin(MOYEN_SANS_Q, police, pied)) return Format.MOYEN_SANS_Q;
+        return Format.PETIT;
     }
-    static boolean moyen(Bundle o) { int h = hauteur(o); return h > 0 && h < MOYEN_HAUTEUR; }
 
     private static void updateOne(Context context, AppWidgetManager manager, int widgetId) {
-        Bundle options = manager.getAppWidgetOptions(widgetId);
-        boolean compact = petit(options), serre = !compact && moyen(options);
-        RemoteViews v = new RemoteViews(context.getPackageName(), compact ? R.layout.widget_mesheures_petit : R.layout.widget_mesheures);
         long maintenant = System.currentTimeMillis();
         WidgetModele.Vue m = modele(context, maintenant);
+        float police = context.getResources().getConfiguration().fontScale;
+        boolean pied = !m.pied.isEmpty();
+        RemoteViews v;
+        if (Build.VERSION.SDK_INT >= 31) {
+            /* du plus petit au plus grand : Android affiche le plus grand qui tient dans la taille réelle */
+            Map<SizeF, RemoteViews> formats = new LinkedHashMap<>();
+            formats.put(new SizeF(1f, 1f), vue(context, widgetId, Format.PETIT, m, maintenant));
+            int precedent = 0;
+            for (Format f : new Format[]{Format.MOYEN_SANS_Q, Format.MOYEN_SANS_LIGNE, Format.MOYEN, Format.GRAND}) {
+                int h = besoin(constantes(f), police, pied);
+                if (h <= precedent) continue;
+                formats.put(new SizeF(PETIT_LARGEUR, h), vue(context, widgetId, f, m, maintenant));
+                precedent = h;
+            }
+            v = new RemoteViews(formats);
+        } else {
+            Bundle o = manager.getAppWidgetOptions(widgetId);
+            int w = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+            v = vue(context, widgetId, choisir(w, hauteur(o), police, pied), m, maintenant);
+        }
+        manager.updateAppWidget(widgetId, v);
+    }
+
+    static int[] constantes(Format f) {
+        switch (f) {
+            case GRAND: return GRAND;
+            case MOYEN: return MOYEN;
+            case MOYEN_SANS_LIGNE: return MOYEN_SANS_LIGNE;
+            default: return MOYEN_SANS_Q;
+        }
+    }
+
+    /** Pose les textes d'un format. */
+    static RemoteViews vue(Context context, int widgetId, Format f, WidgetModele.Vue m, long maintenant) {
+        boolean compact = f == Format.PETIT;
+        int layout = compact ? R.layout.widget_mesheures_petit : f == Format.GRAND ? R.layout.widget_mesheures_grand : R.layout.widget_mesheures;
+        RemoteViews v = new RemoteViews(context.getPackageName(), layout);
 
         v.setTextViewText(R.id.widget_titre, m.titre);
         texte(v, R.id.widget_etat, m.etat);
@@ -87,23 +142,45 @@ public class MhWidgetProvider extends AppWidgetProvider {
             v.setChronometer(R.id.widget_chrono, SystemClock.elapsedRealtime(), null, false);
             v.setViewVisibility(R.id.widget_chrono, View.GONE);
         }
-        texte(v, R.id.widget_semaine, m.semaine);
         boolean barre = m.semainePourcent >= 0;
         v.setViewVisibility(R.id.widget_barre, barre && !m.semaineDepassee ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.widget_barre_depasse, barre && m.semaineDepassee ? View.VISIBLE : View.GONE);
         if (barre) v.setProgressBar(R.id.widget_barre, 100, m.semainePourcent, false);
 
-        if (!compact) {
-            texte(v, R.id.widget_detail, serre ? "" : m.detail);
+        if (compact) {
+            texte(v, R.id.widget_semaine, m.semaine);
+        } else {
+            texte(v, R.id.widget_detail, m.detail);
             texte(v, R.id.widget_prochain, m.prochain);
             texte(v, R.id.widget_pied, m.pied);
+            v.setViewVisibility(R.id.widget_s, m.semaineTotal.isEmpty() ? View.GONE : View.VISIBLE);
+            v.setTextViewText(R.id.widget_semaine_val, m.semaineTotal);
+
+            /* V37.8.1-C : bandeau Quatorzaine ; le format choisi dit ce qui tient */
+            boolean qBandeau = m.quatorzainePourcent >= 0 && f != Format.MOYEN_SANS_Q;
+            v.setViewVisibility(R.id.widget_q, qBandeau ? View.VISIBLE : View.GONE);
+            if (qBandeau) {
+                v.setTextViewText(R.id.widget_q_total, m.quatorzaineTotal);
+                v.setProgressBar(R.id.widget_q_barre, 100, m.quatorzainePourcent, false);
+                if (f == Format.GRAND) {
+                    v.setTextViewText(R.id.widget_q_titre, m.quatorzaineTitre);
+                    texte(v, R.id.widget_q_detail, m.quatorzaineDetail);
+                    v.setViewVisibility(R.id.widget_q_paie, m.quatorzaineMontant.isEmpty() ? View.GONE : View.VISIBLE);
+                    v.setTextViewText(R.id.widget_q_montant, m.quatorzaineMontant);
+                } else {
+                    boolean ligne = f == Format.MOYEN;
+                    v.setViewVisibility(R.id.widget_q_ligne, ligne ? View.VISIBLE : View.GONE);
+                    texte(v, R.id.widget_q_detail, ligne ? m.quatorzaineDetailCourt : "");
+                    texte(v, R.id.widget_q_brut, ligne ? m.quatorzaineBrut : "");
+                }
+            }
 
             Intent add = new Intent(context, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("mh_deeplink", "jour");
             v.setOnClickPendingIntent(R.id.widget_add, PendingIntent.getActivity(context, widgetId + 10000, add, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         }
         Intent open = new Intent(context, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         v.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, widgetId, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-        manager.updateAppWidget(widgetId, v);
+        return v;
     }
 
     /** Contenu commun aux deux widgets : résumé de l'application + services programmés connus d'Android. */
@@ -117,6 +194,26 @@ public class MhWidgetProvider extends AppWidgetProvider {
     static void texte(RemoteViews v, int id, String s) {
         v.setViewVisibility(id, s == null || s.isEmpty() ? View.GONE : View.VISIBLE);
         v.setTextViewText(id, s == null ? "" : s);
+    }
+
+    /** V37.8.1-D : pendant un service, nouvelle estimation à chaque minute (heures, semaine, quatorzaine, relevé, brut).
+     *  Alarme sans réveil (RTC) : écran éteint, rien ne tourne ; à l'allumage, mise à jour immédiate. Hors service : annulée.
+     *  Dès que l'application recalcule, son résumé remplace l'estimation (WidgetModele). */
+    static final int CODE_MINUTE = 3781;
+    static void programmerMinute(Context context) {
+        try {
+            AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent i = new Intent(context, MhWidgetProvider.class).setAction(ACTION_REFRESH);
+            PendingIntent pi = PendingIntent.getBroadcast(context, CODE_MINUTE, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            long maintenant = System.currentTimeMillis();
+            if (!modele(context, maintenant).estimationEnCours) { am.cancel(pi); return; }
+            long suivante = maintenant - maintenant % 60_000L + 60_000L + 500L;
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExact(AlarmManager.RTC, suivante, pi);
+            else am.set(AlarmManager.RTC, suivante, pi);
+        } catch (RuntimeException e) {
+            android.util.Log.e("MesHeuresWidget", "minute", e);
+        }
     }
 
     /** Mise à jour juste après minuit : le widget ne présente jamais les données de la veille comme celles du jour. */
