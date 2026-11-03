@@ -122,6 +122,16 @@ async function readRomi1(file,lib){
     const c=pages[0];
     const periodRaw=await readText(w,c,Z.period),per=parsePeriod(periodRaw);
     const fields={};
+    /* V37.9.1 : ancre de la maquette (« du jj/mm/aaaa au jj/mm/aaaa » à sa place). Sans elle, ce n'est pas le relevé de
+       clôture : les autres zones tomberaient sur d'autres cases (décompte journalier : « HS 125 % éligibles 2,06 » était
+       le forfait habillage). Aucune zone n'est lue, aucune valeur n'est reprise. */
+    if(!per){
+      for(const k of ['periodStart','periodEnd','ttePeriodH','presenceDays','hsPeriodH','tteYearH','hsYearH','presenceYearDays','cpN1PreviousBalance','cpN1Acquired','cpN1Taken','cpN1Balance','cpNPreviousBalance','cpNAcquired','cpNTaken','cpNBalance','rcPreviousH','rcAcquiredH','rcTakenH','rcBalanceH','salaryBaseH','amplitudeOverH','hs125EligibleH','hs125PaidH','hs125ToRcH','hs150EligibleH','hs150PaidH','hs150ToRcH','seniorityPct','habillageEur','mealCount','uniqueMealCount'])
+        fields[k]={key:k,status:'missing',value:null,sources:[]};
+      fields.periodStart.sources=[{page:1,text:periodRaw,zone:[Z.period.x0,Z.period.y0,Z.period.x1,Z.period.y1]}];
+      const why='Document non reconnu : ce n’est pas le relevé de clôture ROMI1 (période « du … au … » introuvable). Aucune valeur n’est reprise.';
+      return {fields,check:{ok:false,blocking:[{key:'document',why}],warnings:[]},canonical:{},cells:[],ok:false,nonReconnu:true,source:'zones',note:why,pdfInfo:{pages:pages.length,width:PDF_W,height:PDF_H}};
+    }
     fields.periodStart=dateField('periodStart','Début de période',per&&per.start,periodRaw,Z.period);
     fields.periodEnd=dateField('periodEnd','Fin de période',per&&per.end,periodRaw,Z.period);
     const spec=[
