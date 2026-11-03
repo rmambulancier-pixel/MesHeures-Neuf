@@ -89,7 +89,16 @@
     return [];
   }
 
-  function getRomi(){return records()[0]||null}
+  /* V37.9.1 : décomptes journaliers enregistrés : relevés à part entière (TTE, HS, jours) ; le plus récent l'emporte,
+     comme pour les relevés de clôture. Champs propres à la clôture (RC, HS payées, CP) : absents, affichés « — ». */
+  function decomptes(){
+    try{return (window.MHRomiJournalier&&typeof window.MHRomiJournalier.releves==='function'?window.MHRomiJournalier.releves():[])
+      .map(r=>({...r,start:r.periodStart,end:r.periodEnd,tteH:r.ttePeriodH,hsPeriodeH:r.hsPeriodH,joursPresence:r.presenceDays}))}catch(e){return []}
+  }
+  function getRomi(){
+    const a=records(),d=decomptes().filter(x=>!a.some(y=>y.start===x.start&&y.end===x.end));
+    return a.concat(d).sort((x,y)=>String(y.end).localeCompare(String(x.end))||String(y.start).localeCompare(String(x.start)))[0]||null;
+  }
   function rv(r,...keys){for(const k of keys){const n=num(r?.[k]);if(n!=null)return n}return null}
   const isoMonth=s=>/^\d{4}-\d{2}$/.test(String(s||''))?s:'';
 
@@ -230,7 +239,7 @@
     const dayRows=b.local.rows.map(x=>`<tr><td>${x.k}</td><td class="n">${hm(x.tte)}</td><td class="n">${hm(x.amp)}</td><td>${x.alerts.length?'⚠️ '+x.alerts.length:'✓'}</td></tr>`).join('');
     host.innerHTML=`<div class="card mh-romi35-card">
       <h2>🔎 Rapprochement ROMI1 ↔ MesHeures</h2>
-      <div class="al ${ok?'k':'w'}"><b>${ok?'Contrôle terminé':'Écarts à vérifier'}</b><br><small>Période ROMI1 utilisée : ${esc(b.r.start)} → ${esc(b.r.end)} · ${b.local.span} jours. La quatorzaine Paie sélectionnée n'intervient pas.</small></div>
+      <div class="al ${ok?'k':'w'}"><b>${ok?'Contrôle terminé':'Écarts à vérifier'}</b><br><small>Période ROMI1 utilisée : ${esc(b.r.start)} → ${esc(b.r.end)} · ${b.local.span} jours${b.r.decompte?' (décompte journalier : comparaison jour par jour dans l’écran ROMI1)':''}. La quatorzaine Paie sélectionnée n'intervient pas.</small></div>
       <div class="kpis"><div class="kpi"><b>${hh(b.romi.tteH)}</b><span>TTE ROMI1</span></div><div class="kpi"><b>${hh(b.romi.hsH)}</b><span>HS ROMI1</span></div><div class="kpi"><b>${b.romi.presence??'—'}</b><span>Jours ROMI1</span></div><div class="kpi"><b>${hh(b.romi.rcCumH)}</b><span>RC cumulé ROMI1</span></div></div>
       <div style="overflow:auto;margin-top:10px"><table><thead><tr><th>Indicateur</th><th class="n">MesHeures</th><th class="n">ROMI1</th><th class="n">Écart</th></tr></thead><tbody>
       ${row(b.checks[0],x=>hh(x/60))}${row(b.checks[1],x=>hh(x/60))}${row(b.checks[2],x=>String(x))}

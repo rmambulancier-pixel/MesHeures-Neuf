@@ -254,6 +254,24 @@ const stock={
   supprimer(cle){const a=stock.tous();delete a[cle];try{localStorage.setItem(STORE,JSON.stringify(a))}catch(e){}}
 };
 
+/* ---------- relevés pour le rapprochement (MHRomiRecon, bloc V35.7) ----------
+   Un décompte enregistré devient un relevé ROMI1 avec son détail journalier, au format attendu par MHRomiRecon :
+   jours [{date, presence, debut, fin, pauseMin, tteMin}] (journées AC ; repos H3 : absence ; habillage HA : hors TTE). */
+function releves(){
+  return Object.values(stock.tous()).filter(d=>d&&d.debut&&d.fin&&Array.isArray(d.jours)).map(d=>{
+    const par={};
+    for(const j of d.jours){
+      const x=par[j.date]=par[j.date]||{date:j.date,presence:false,debut:null,fin:null,pauseMin:0,tteMin:0,ac:0};
+      if(j.act==='AC'){x.presence=true;x.ac++;if(x.debut==null)x.debut=hhmm(j.deb);x.fin=hhmm(j.fin);
+        x.pauseMin+=(j.repDeb!=null&&j.repFin!=null)?ecart(j.repDeb,j.repFin):0;x.tteMin+=j.tte||0}
+    }
+    const jours=Object.values(par).map(({ac,...x})=>x).sort((a,b)=>a.date.localeCompare(b.date));
+    const hs=(d.semaines||[]).reduce((a,s)=>a+(s.hs||0),0);
+    return {source:'decompte-journalier',periodStart:d.debut,periodEnd:d.fin,ttePeriodH:d.total.tte/60,hsPeriodH:hs/60,
+      presenceDays:jours.filter(x=>x.presence).length,jours,decompte:true};
+  });
+}
+
 /* ---------- affichage ---------- */
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const h=m=>m==null?'—':(m<0?'−':'')+Math.floor(Math.abs(m)/60)+'h'+String(Math.abs(m)%60).padStart(2,'0');
@@ -303,23 +321,31 @@ function html(res){
     o+='<tr'+(c.ecartTte?' style="color:var(--danger,#ff6b6b)"':'')+'><td>'+fr(c.date).slice(0,5)+'</td><td style="white-space:nowrap">'+hor+'</td><td>'+(c.romi.tte?h(c.romi.tte):'—')+'</td><td>'+(c.mh.tte?h(c.mh.tte):'—')+'</td><td>'+signe(c.ecartTte)+'</td></tr>';
   }
   o+='</table></div>'
-    +'<button id="mhRomiJSave" class="ok" style="margin-top:9px;width:100%"'+(bloque?' disabled':'')+'>💾 Enregistrer le décompte</button>'
+    +(res.luLe?'<button id="mhRomiJRetour" style="margin-top:9px;width:100%">← Retour à l’écran ROMI1</button><div class="al i" style="font-size:12px">Enregistré le '+esc(new Date(res.luLe).toLocaleDateString('fr-FR'))+'. Comparaison recalculée avec les journées actuelles de MesHeures.</div>'
+      :'<button id="mhRomiJSave" class="ok" style="margin-top:9px;width:100%"'+(bloque?' disabled':'')+'>💾 Enregistrer le décompte</button>')
     +'<div class="al i" style="font-size:12px">Comparaison seulement : aucune journée de MesHeures n’est modifiée.</div></div>';
-  return o+historique();
+  return o+(res.luLe?'':historique());
 }
 function historique(){
   const a=Object.entries(stock.tous()).sort((x,y)=>y[0].localeCompare(x[0]));
   if(!a.length)return '';
   return '<div class="card"><h2>Décomptes journaliers enregistrés</h2>'+a.map(([k,d])=>'<div class="al i"><b>'+fr(d.debut)+' → '+fr(d.fin)+'</b> · amplitude '+h(d.total&&d.total.amp)+' · TTE '+h(d.total&&d.total.tte)
-    +' · '+((d.resume&&d.resume.joursTravailles)||0)+' j <button data-romij-del="'+esc(k)+'" style="float:right">✕</button></div>').join('')+'</div>';
+    +' · '+((d.resume&&d.resume.joursTravailles)||0)+' j <button data-romij-del="'+esc(k)+'" style="float:right">✕</button>'
+    +'<br><button data-romij-voir="'+esc(k)+'" style="margin-top:6px">Voir la comparaison jour par jour</button></div>').join('')+'</div>';
 }
 function brancher(el,res,rafraichir){
   const b=el.querySelector('#mhRomiJSave');
   if(b&&res)b.onclick=()=>{if(stock.enregistrer(res)){try{document.dispatchEvent(new CustomEvent('mh:romi1-jours-saved'))}catch(e){}b.textContent='✅ Décompte enregistré';b.disabled=true;rafraichir&&setTimeout(rafraichir,600)}};
+  /* décompte enregistré : comparaison rouverte, recalculée avec les journées actuelles de MesHeures */
+  el.querySelectorAll('[data-romij-voir]').forEach(x=>x.onclick=()=>{const d=stock.tous()[x.getAttribute('data-romij-voir')];if(!d)return;
+    const r={type:'journalier',ok:true,blocages:[],avertissements:[],...d};
+    el.innerHTML='<div class="card"><h2>📋 ROMI1</h2><div class="al i">Décompte enregistré</div></div>'+html(r);
+    const ret=el.querySelector('#mhRomiJRetour');if(ret)ret.onclick=()=>rafraichir&&rafraichir();
+    try{el.scrollIntoView({block:'start'})}catch(e){}});
   el.querySelectorAll('[data-romij-del]').forEach(x=>x.onclick=()=>{const id=x.getAttribute('data-romij-del'),D=root.MHDialogue,suppr=()=>{stock.supprimer(id);rafraichir&&rafraichir()};
     if(!D){if(confirm('Supprimer ce décompte ?'))suppr();return}
     D.confirmer({titre:'Supprimer ce décompte journalier ?',message:'Le décompte enregistré dans MesHeures sera supprimé. Tes journées ne changent pas.',action:'Supprimer',danger:true}).then(ok=>{if(ok)suppr()})});
 }
 
-root.MHRomiJournalier={version:VERSION,lire,comparer,stock,hhmm,html,historique,brancher,quatorzaines,_test:{hm,duree,euro,dateIso,raisonIncoherence,verifier,resumer,rendre,grille,bande,casesLegende,binariser}};
+root.MHRomiJournalier={version:VERSION,lire,comparer,stock,hhmm,html,historique,brancher,quatorzaines,releves,_test:{hm,duree,euro,dateIso,raisonIncoherence,verifier,resumer,rendre,grille,bande,casesLegende,binariser}};
 })(typeof window!=='undefined'?window:globalThis);

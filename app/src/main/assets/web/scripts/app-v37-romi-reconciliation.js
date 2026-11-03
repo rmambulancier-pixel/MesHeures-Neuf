@@ -13,8 +13,8 @@
  *  - ROMI1 : MH_ROMI.list(), valeurs telles qu'importées.
  *    Détail journalier : champ optionnel « jours » (ou « days ») d'un relevé :
  *      [{date:'AAAA-MM-JJ', presence:true|false, debut:'HH:MM', fin:'HH:MM', pauseMin|pauseH, tteMin|tteH}]
- *    Le lecteur ROMI1 actuel ne produit pas ce champ : sans lui, seuls les totaux sont comparés
- *    et l'écart reste « à analyser ».
+ *    V37.9.1 : fourni par les décomptes journaliers ROMI1 enregistrés (MHRomiJournalier.releves) ; sans décompte,
+ *    seuls les totaux sont comparés et l'écart reste « à analyser ».
  * Tolérance : ±15 min (identique au Smart Control et au Compteur heures), par période et par journée.
  */
 (function(){
@@ -32,8 +32,17 @@
   function releves(){
     try{
       if(!window.MH_ROMI||typeof window.MH_ROMI.list!=='function')return [];
-      return (window.MH_ROMI.list()||[]).filter(x=>x&&isoDay(x.periodStart)&&isoDay(x.periodEnd)&&x.periodStart<=x.periodEnd);
+      return avecDecomptes((window.MH_ROMI.list()||[])).filter(x=>x&&isoDay(x.periodStart)&&isoDay(x.periodEnd)&&x.periodStart<=x.periodEnd);
     }catch(e){return []}
+  }
+
+  /* V37.9.1 : décomptes journaliers ROMI1 enregistrés (MHRomiJournalier). Même période qu'un relevé de clôture : son
+     détail journalier lui est joint (totaux de la clôture conservés) ; sinon le décompte est un relevé à part entière. */
+  function avecDecomptes(list){
+    let d=[];try{d=window.MHRomiJournalier&&typeof window.MHRomiJournalier.releves==='function'?window.MHRomiJournalier.releves():[]}catch(e){d=[]}
+    const out=list.map(x=>{const j=d.find(y=>y.periodStart===x.periodStart&&y.periodEnd===x.periodEnd);return j&&!x.jours&&!x.days?{...x,jours:j.jours,decompte:true}:x});
+    for(const j of d)if(!list.some(x=>x.periodStart===j.periodStart&&x.periodEnd===j.periodEnd))out.push(j);
+    return out;
   }
 
   /* Détail journalier ROMI1, normalisé sans rien compléter. */
@@ -117,5 +126,5 @@
       journalier:{...det,ecartRestant:ecart!=null&&det.ecartExplique!=null?ecart-det.ecartExplique:ecart}};
   }
 
-  window.MHRomiRecon={version:V,TOLERANCE:TOL,analyze};
+  window.MHRomiRecon={version:V,TOLERANCE:TOL,analyze,releves};
 })();

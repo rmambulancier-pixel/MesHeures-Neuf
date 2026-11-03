@@ -81,6 +81,26 @@ const PLAN=[['2026-11-02','07:00','15:30','12:00','12:30',1554],['2026-11-03','0
     const st=await pg.evaluate(()=>({cles:Object.keys(MHRomiJournalier.stock.tous()),jours:(Object.values(MHRomiJournalier.stock.tous())[0]||{}).jours,txt:document.getElementById('s-romi').innerText}));
     ok(st.cles.length===1&&st.cles[0]==='2026-11-02_2026-11-15'&&st.jours.length===26&&/Décomptes journaliers enregistrés/.test(st.txt),'enregistré (2026-11-02 → 2026-11-15, 26 lignes), visible dans l’historique');
     ok(await pg.evaluate(a=>localStorage.getItem('mesheures_v3')===a,avant),'journées de MesHeures inchangées (comparaison seulement)');
+
+    console.log('5. Décompte enregistré : historique, rapprochements (capture du 03/11, 14h09)');
+    await pg.waitForFunction(()=>!!document.querySelector('[data-romij-voir]'),null,{timeout:5000});
+    await pg.click('[data-romij-voir]');await pg.waitForTimeout(300);
+    const v=await pg.evaluate(()=>{const t=document.getElementById('s-romi').innerText;const tb=document.querySelectorAll('#s-romi table.mh-romij')[1];
+      const l=tb?[...tb.querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>td.textContent.trim())).find(x=>x[0]==='12/11'):null;return {t,l,retour:!!document.getElementById('mhRomiJRetour'),save:!!document.getElementById('mhRomiJSave')}});
+    ok(v.l&&v.l[4]==='+0h30'&&v.retour&&!v.save&&/Enregistré le/.test(v.t),'« Voir la comparaison jour par jour » : comparaison rouverte (12/11 + 0h30), retour, pas de second enregistrement');
+    await pg.click('#mhRomiJRetour');await pg.waitForTimeout(300);
+    ok(await pg.evaluate(()=>/Décomptes journaliers enregistrés/.test(document.getElementById('s-romi').innerText)&&!!document.getElementById('mhRomiFile')),'retour à l’écran ROMI1');
+    const rr=await pg.evaluate(()=>{const a=MHRomiRecon.analyze({start:'2026-11-02',end:'2026-11-15'});return {statut:a.statut,ecart:a.ecartTte,tteR:a.employeur.tte,hs:a.employeur.hs,dispo:a.journalier.disponible,
+      aVerifier:a.journalier.aVerifier,comparables:a.journalier.comparables,l12:(a.journalier.lignes.find(x=>x.date==='2026-11-12')||{}).diff,reste:a.journalier.ecartRestant}});
+    ok(rr.statut==='comparable'&&rr.tteR===6035&&rr.hs===1835&&rr.ecart===30,'MHRomiRecon (Compteur, Assistant paie, Dossier) : relevé 02/11 → 15/11 du décompte, TTE 100h35, HS 30h35, écart + 0h30');
+    ok(rr.dispo&&rr.comparables===12&&rr.aVerifier===1&&rr.l12===30&&rr.reste===0,'écart localisé jour par jour : 12/11 (+ 30 min), 12 journées comparées (dimanches de repos non saisis : non comparables), écart restant 0');
+    const v35=await pg.evaluate(()=>{const b=mhRomiReconciliation.build();return {s:b.r&&b.r.start,e:b.r&&b.r.end,dec:!!(b.r&&b.r.decompte),tte:b.checks&&b.checks[0].delta}});
+    ok(v35.s==='2026-11-02'&&v35.e==='2026-11-15'&&v35.dec&&v35.tte===30,'bloc « Rapprochement ROMI1 ↔ MesHeures » : le décompte (le plus récent) est utilisé, écart TTE + 0h30');
+    /* clôture et décompte de la même période : le détail journalier est joint à la clôture, ses totaux sont conservés */
+    const fu=await pg.evaluate(()=>{const k='mh_romi_master_v35',a=JSON.parse(localStorage.getItem(k)||'{}');
+      a['2026-11-02_2026-11-15']={schema:'romi1/1',data:{periodStart:'2026-11-02',periodEnd:'2026-11-15',ttePeriodH:100.5,hsPeriodH:30.5,presenceDays:12,rcBalanceH:10}};localStorage.setItem(k,JSON.stringify(a));
+      const r=MHRomiRecon.analyze({start:'2026-11-02',end:'2026-11-15'});return {tteR:r.employeur.tte,rc:r.employeur.rcCumul,dispo:r.journalier.disponible,n:MHRomiRecon.analyze&&r.journalier.comparables}});
+    ok(fu.tteR===6030&&fu.rc===600&&fu.dispo&&fu.n===12,'clôture de la même période : totaux de la clôture (100h30, RC 10h), détail du décompte joint');
     ok(!ext.length,'aucune requête extérieure'+(ext.length?' : '+ext.slice(0,2).join(', '):''));
     ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));
     await ctx.close();
