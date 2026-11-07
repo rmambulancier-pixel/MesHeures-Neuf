@@ -50,6 +50,7 @@ public final class ProgrammationNative {
         SharedPreferences p = prefs(c);
         List<ProgrammationPlan.Item> items = ProgrammationPlan.parse(p.getString("lignes", ""));
         Set<String> marques = ProgrammationPlan.lireMarques(p.getString("marques", ""));
+        java.util.Map<String, String> affiches = ProgrammationPlan.lireLibelles(p.getString("libelles", ""));
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if ("demarrage".equals(origine)) {
             /* Redémarrage ou mise à jour : Android a effacé les notifications. Les services encore en cours (début notifié, fin non notifiée) sont réaffichés. */
@@ -59,15 +60,20 @@ public final class ProgrammationNative {
         try {
             for (String k : ProgrammationPlan.aRetirer(marques, items)) { if (nm != null) nm.cancel(idNotification(k)); marques.remove(ProgrammationPlan.cleDebut(k)); }
             for (ProgrammationPlan.Action a : ProgrammationPlan.dues(items, now, marques)) {
-                notifier(c, nm, a);
+                notifier(c, nm, a, affiches);
                 if (a.debutAussi || !a.fin) marques.add(ProgrammationPlan.cleDebut(a.item.k));
                 if (a.fin) marques.add(ProgrammationPlan.cleFin(a.item.k));
             }
+            /* V37.9.1-E : libellé corrigé par l'application pendant le service : notification mise à jour */
+            for (ProgrammationPlan.Item it : ProgrammationPlan.libellesChanges(items, now, marques, affiches)) notifier(c, nm, new ProgrammationPlan.Action(it, false, false), affiches);
         } catch (RuntimeException e) {
             android.util.Log.e("MesHeuresProgrammation", "notification", e);
         }
         marques = ProgrammationPlan.purger(marques, items, now);
-        SharedPreferences.Editor ed = p.edit().putString("marques", ProgrammationPlan.ecrireMarques(marques));
+        java.util.Set<String> cles = new java.util.HashSet<>();
+        for (ProgrammationPlan.Item it : items) cles.add(it.k);
+        affiches.keySet().retainAll(cles);
+        SharedPreferences.Editor ed = p.edit().putString("marques", ProgrammationPlan.ecrireMarques(marques)).putString("libelles", ProgrammationPlan.ecrireLibelles(affiches));
         if ("alarme".equals(origine)) ed.putLong("derniereAlarme", now);
         if ("demarrage".equals(origine)) ed.putLong("dernierDemarrage", now);
         long prochaine = ProgrammationPlan.prochaine(items, now, marques);
@@ -79,7 +85,7 @@ public final class ProgrammationNative {
 
     static int idNotification(String k) { return 3000 + Math.abs(k.hashCode() % 90000); }
 
-    private static void notifier(Context c, NotificationManager nm, ProgrammationPlan.Action a) {
+    private static void notifier(Context c, NotificationManager nm, ProgrammationPlan.Action a, java.util.Map<String, String> affiches) {
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CANAL, "Services programmés", NotificationManager.IMPORTANCE_DEFAULT));
         if (Build.VERSION.SDK_INT >= 24 && !nm.areNotificationsEnabled()) return;
@@ -96,6 +102,7 @@ public final class ProgrammationNative {
              .setWhen(a.item.debMs).setUsesChronometer(true).setShowWhen(true).setOngoing(true).setOnlyAlertOnce(true);
         }
         nm.notify(idNotification(a.item.k), b.build());
+        affiches.put(a.item.k, a.item.libelle == null ? "" : a.item.libelle);
     }
 
     private static PendingIntent intentAlarme(Context c) {

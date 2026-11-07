@@ -142,7 +142,7 @@
   /* Pour le pilotage : service programmé non encore appliqué (durée effective inconnue : l'amplitude n'est pas du TTE). */
   function service(k){const D=days(),d=D&&D[k],p=d&&d.prog;
     if(!p||p.etat!=='programme'||!libre(d))return null;
-    return {src:'programme',k,tte:0,deb:p.deb,fin:p.fin||null,type:p.type,libelle:p.source&&p.source.libelle||TYPES[p.type]}}
+    return {src:'programme',k,tte:0,deb:p.deb,fin:p.fin||null,type:p.type,libelle:libelleSource(p)||TYPES[p.type]}}
 
   function prochaineEcheance(){
     const D=days();if(!D)return null;let best=null;
@@ -152,6 +152,16 @@
     return best;
   }
 
+  /* V37.9.1-E : libellé d'un service repris du Prévu = libellé actuel de sa règle de planning (même type), et non celui
+     recopié le jour de la programmation : une programmation faite avant 37.9.1-D garde « Condo m » dans source.libelle
+     (notification « Condo m démarré à 08:00 », capture du 07/11) ; elle s'affiche « Condom ». Donnée enregistrée inchangée. */
+  function libelleSource(p){
+    const s=p&&p.source;if(!s)return '';
+    if(s.type==='prevu'&&s.prevuType){try{const P=window.MHPlanning,r=P&&P.DICT_V1&&(P.DICT_V1.regles||[]).filter(x=>x.type===s.prevuType);
+      if(r&&r.length===1&&!r[0].dureeDuLibelle)return r[0].libelle}catch(e){}}
+    return String(s.libelle||'');
+  }
+
   /* Lot 2 : synchronisation vers la couche Android (alarmes exactes, notification chronomètre, redémarrage du téléphone).
    * Android ne calcule rien de métier : il reçoit seulement des échéances (une ligne par service : clé|début ms|fin ms ou 0|état|libellé)
    * et affiche une notification. La journée réelle est toujours écrite par rapprocher(), au premier contact de l'application avec l'horloge. */
@@ -159,7 +169,7 @@
   function lignesAndroid(){
     const D=days();if(!D)return '';const out=[];
     Object.keys(D).sort().forEach(k=>{const d=D[k],p=d&&d.prog;if(!p||!hm(p.deb))return;
-      const lib=String(p.source&&p.source.libelle||TYPES[p.type]||'Service').replace(/[|\r\n]/g,' ').slice(0,60);
+      const lib=String(libelleSource(p)||TYPES[p.type]||'Service').replace(/[|\r\n]/g,' ').slice(0,60);
       if(p.etat==='programme'&&libre(d))out.push([k,debMs(k,p),p.fin?finMs(k,p):0,'programme',lib].join('|'));
       else if(p.etat==='demarre'&&d&&d.running&&!d.fin)out.push([k,debMs(k,p),p.fin?finMs(k,p):0,'demarre',lib].join('|'))});
     return out.join('\n');
@@ -213,7 +223,7 @@
         '<button type="button" data-k="prog-valider" onclick="MHProgrammation.ui.valider(\''+k+'\')">Programmer</button>';
     }else if(p.etat==='programme'){
       const c=!libre(d);
-      corps='<b>Programmé : '+p.deb+' → '+(p.fin||'fin non programmée')+' · '+TYPES[p.type]+(p.source&&p.source.type==='prevu'?' (depuis Prévu : '+esc(p.source.libelle)+')':'')+'</b>'+
+      corps='<b>Programmé : '+p.deb+' → '+(p.fin||'fin non programmée')+' · '+TYPES[p.type]+(p.source&&p.source.type==='prevu'?' (depuis Prévu : '+esc(libelleSource(p))+')':'')+'</b>'+
         (c?'<div class="mh30-alert warn">🟠 Journée déjà saisie : la programmation ne sera pas appliquée.</div>':'')+champs(p.deb,fin,p.type,false)+
         '<button type="button" data-k="prog-valider" onclick="MHProgrammation.ui.valider(\''+k+'\')">Modifier</button>'+
         '<button type="button" class="danger" data-k="prog-annuler" onclick="MHProgrammation.ui.annuler(\''+k+'\')">Annuler la programmation</button>';
@@ -250,7 +260,7 @@
     notifications(){const b=pont();try{if(b&&b.programmationDemanderNotifications)b.programmationDemanderNotifications()}catch(e){}}
   };
 
-  window.MHProgrammation={version:V,programmer,annuler,detacher,rapprocher,etat,service,prochaineEcheance,planifier,depuisPrevu,carte,ui,vide,libre,saisie,lignesAndroid,synchroniserAndroid,androidStatut};
+  window.MHProgrammation={version:V,programmer,annuler,detacher,rapprocher,etat,service,prochaineEcheance,planifier,depuisPrevu,carte,ui,vide,libre,saisie,lignesAndroid,synchroniserAndroid,libelleSource,androidStatut};
 
   /* Démarrage : DB est chargée (app.js) ; rapprochement immédiat, puis minuterie. */
   try{rapprocher()}catch(e){console.warn('MesHeures programmation',e)}

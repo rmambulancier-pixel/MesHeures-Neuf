@@ -67,6 +67,29 @@ public final class ProgrammationPlan {
         return out;
     }
 
+    /** V37.9.1-E : services en cours dont le début est déjà notifié mais dont le libellé transmis par l'application diffère de
+     *  celui de la notification affichée (ou inconnu : notification posée avant 37.9.1-E). La notification est alors reposée
+     *  sous le même identifiant, sans nouvelle alerte. Capture du 07/11 : « Condo m démarré à 08:00 » après la correction. */
+    public static List<Item> libellesChanges(List<Item> items, long now, Set<String> notifies, java.util.Map<String, String> affiches) {
+        List<Item> out = new ArrayList<>();
+        for (Item it : items) {
+            boolean enCours = notifies.contains(cleDebut(it.k)) && !notifies.contains(cleFin(it.k)) && it.debMs <= now && (it.finMs == 0 || it.finMs > now);
+            String lib = it.libelle == null ? "" : it.libelle;
+            if (enCours && !lib.equals(affiches.get(it.k))) out.add(it);
+        }
+        return out;
+    }
+    public static java.util.Map<String, String> lireLibelles(String s) {
+        java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
+        if (s != null) for (String l : s.split("\n")) { int i = l.indexOf('\t'); if (i > 0) m.put(l.substring(0, i), l.substring(i + 1)); }
+        return m;
+    }
+    public static String ecrireLibelles(java.util.Map<String, String> m) {
+        StringBuilder b = new StringBuilder();
+        for (java.util.Map.Entry<String, String> e : m.entrySet()) { if (b.length() > 0) b.append('\n'); b.append(e.getKey()).append('\t').append(e.getValue().replace('\n', ' ').replace('\t', ' ')); }
+        return b.toString();
+    }
+
     /** Prochaine échéance future (début non notifié, ou fin non notifiée), 0 si aucune. */
     public static long prochaine(List<Item> items, long now, Set<String> notifies) {
         long best = 0;
