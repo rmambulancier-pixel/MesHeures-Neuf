@@ -49,6 +49,14 @@ t('5. changement d’année : décembre 2026 → janvier 2027',()=>{const m=load
   assert.equal(m.C.ajouterMois('2026-12',1),'2027-01');assert.equal(m.C.ajouterMois('2027-01',-1),'2026-12');
   const j=m.C.mois(m.st,'2027-01');assert.equal(j.titre,'Janvier 2027');assert.equal(j.resume.prevus,19);assert.equal(m.C.entree(m.st,'2027-01-19').libelle,'Jour 7h');assert.equal(m.C.entree(m.st,'2027-01-20').etat,'aucun')});
 
+t('V37.9.1-D : « Condom » (ville), et non « Condo m » : fiche validée avant 37.9.1-D affichée « Condom », fiche enregistrée inchangée',()=>{const m=load();casReel(m);
+  assert.equal(m.C.entree(m.st,'2026-11-07').libelle,'Condom','nouvelle lecture');
+  for(const [k,v] of m.ls.map)if(v.includes('"Condom"'))m.ls.map.set(k,v.split('"libelle":"Condom"').join('"libelle":"Condo m"'));   /* fiche de 37.2 à 37.9.1-C */
+  const brut=[...m.ls.map.values()].join('');assert.ok(brut.includes('"libelle":"Condo m"')&&!brut.includes('"libelle":"Condom"'),'fiche ancienne simulée');
+  assert.equal(m.C.entree(m.st,'2026-11-07').libelle,'Condom','calendrier');assert.equal(m.st.prevu('2026-11-07')[0].libelle,'Condom','prevu(date) : Accueil, programmation, widget');
+  assert.ok([...m.ls.map.values()].join('').includes('"libelle":"Condo m"'),'fiche enregistrée non modifiée');
+  assert.equal(m.P.libelleAffiche({regle:'JOUR',libelle:'Jour 7h'}),'Jour 7h');assert.equal(m.P.libelleAffiche({regle:null,libelle:'Truc'}),'Truc')});
+
 console.log('Libellés validés (jamais réinterprétés)');
 const LIB=[['6. Jour 7h','Jour 7h','JOUR',420,null],['7. Repos','Repos','REPOS',null,null],['8. Samu','Samu','GARDE_SAMU',null,{debut:'08:00',fin:'20:00'}],
   ['9. Condo m','Condo m','GARDE_COMMERCIALE',null,{debut:'08:00',fin:'20:00'}],['10. Congés 35','Congés 35','CONGES_35H',null,null]];

@@ -340,8 +340,13 @@ async function readFile(file,opts){
   opts=opts||{};
   const lib=root.pdfjsLib;if(!lib)throw new Error('PDF.js indisponible');
   const buf=new Uint8Array(await file.arrayBuffer());
-  const ex=await extractItemsFromPdf(lib,buf);
+  const ex=await extractItemsFromPdf(lib,buf.slice());   /* copie : pdf.js peut détacher le tampon qu'on lui donne */
   if(!hasTextLayer(ex.items)){
+    /* V37.9.1 : décompte journalier (« ETAT_ClotureDecompteMultiple », souvent sans couche texte) reconnu d'abord */
+    if(root.MHRomiJournalier){
+      const j=await root.MHRomiJournalier.lire(buf.slice(),lib);
+      if(j.type==='journalier')return {journalier:j,fileName:file.name,source:'journalier',ok:j.ok,fields:{},check:{ok:j.ok,blocking:[],warnings:[]}};
+    }
     if(!root.MHSpecializedReader)throw new Error('Lecteur spécialisé indisponible');
     const res=await root.MHSpecializedReader.readRomi1(file,lib);
     res.source='zones';
@@ -397,6 +402,17 @@ function render(){
   const warn=r&&r.check.warnings.length?'<div class="al i">⚠️ '+r.check.warnings.map(w=>esc(w.why)).join('<br>⚠️ ')+'</div>':'';
   const note=r&&r.note?'<div class="al i">'+esc(r.note)+'</div>':'';
   const hist=Object.entries(store.all()).sort((a,b)=>b[0].localeCompare(a[0]));
+  /* V37.9.1 : décompte journalier : affichage dédié (MHRomiJournalier) */
+  if(r&&r.journalier&&root.MHRomiJournalier){
+    rootEl.innerHTML='<div class="card"><h2>📋 ROMI1 <span class="sub">MASTER '+VERSION+'</span></h2>'
+      +'<input id="mhRomiFile" type="file" accept=".pdf,application/pdf" style="width:100%">'
+      +'<div class="al i">Source : '+esc(r.fileName)+' · méthode : décompte journalier (grille du tableau, OCR, totaux contrôlés)</div></div>'
+      +root.MHRomiJournalier.html(r.journalier);
+    document.getElementById('mhRomiFile').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;S={res:null,err:null,busy:true};render();
+      try{S={res:await readFile(f),err:null,busy:false}}catch(x){S={res:null,err:'Lecture impossible : '+x.message,busy:false}}render()};
+    root.MHRomiJournalier.brancher(rootEl,r.journalier,render);
+    return;
+  }
   rootEl.innerHTML='<div class="card"><h2>📋 ROMI1 <span class="sub">MASTER '+VERSION+'</span></h2>'
    +'<div class="al i">Lecture géométrique du PDF. Chaque valeur est rattachée à son libellé et à sa colonne. Rien n\'est deviné ni recalculé.</div>'
    +'<input id="mhRomiFile" type="file" accept=".pdf,application/pdf" style="width:100%">'
@@ -408,7 +424,7 @@ function render(){
    +(dbg?'<div class="card"><b>JSON détecté (avant enregistrement)</b>'
      +'<div style="display:flex;gap:6px;margin:6px 0"><button id="mhRomiCopyJson">Copier le JSON</button><button id="mhRomiCopyGeo">Copier la géométrie</button></div>'
      +'<textarea readonly rows="10" style="width:100%;font-size:11px" id="mhRomiJsonBox">'+esc(debugJson())+'</textarea></div>':'')
-   +'</div><div class="card"><h2>Historique ROMI1</h2>'
+   +'</div>'+(root.MHRomiJournalier?root.MHRomiJournalier.historique():'')+'<div class="card"><h2>Historique ROMI1</h2>'
    +(hist.length?hist.map(([k,h])=>'<div class="al i"><b>'+esc(h.data.periodStart)+' → '+esc(h.data.periodEnd)+'</b> · TTE '+fmt(h.data.ttePeriodH)+' h · HS '+fmt(h.data.hsPeriodH)+' h · RC '+fmt(h.data.rcBalanceH)+' h <button data-del="'+esc(k)+'" style="float:right">✕</button></div>').join(''):'<div class="al i">Aucun relevé enregistré.</div>')
    +'</div>';
   document.getElementById('mhRomiFile').onchange=async e=>{
@@ -433,6 +449,7 @@ function render(){
     }catch(e){}
   };
   document.getElementById('mhRomiDbg').onchange=e=>{localStorage.setItem(DEBUG_KEY,e.target.checked?'1':'0');render()};
+  if(root.MHRomiJournalier)root.MHRomiJournalier.brancher(rootEl,null,render);   /* V37.9.1 : historique des décomptes journaliers */
   const cj=document.getElementById('mhRomiCopyJson'),cg=document.getElementById('mhRomiCopyGeo');
   if(cj)cj.onclick=()=>copy(debugJson());if(cg)cg.onclick=()=>copy(geometryJson());
   /* V37.4.1 : confirmation explicite dans une fenêtre intégrée (MHDialogue) ; sans le module, confirm() d'origine */

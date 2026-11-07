@@ -150,7 +150,13 @@ t('fichiers hors périmètre identiques au tag v37.3.0 : app-core.js, modules Pl
   const fichiers=[].concat(fs.readdirSync(SC).filter(f=>/^app-v37[23]-/.test(f))).map(f=>'app/src/main/assets/web/scripts/'+f);
   let base;try{base=cp.execSync('git rev-parse --verify -q v37.3.0^{commit} || git ls-remote origin "refs/tags/v37.3.0^{}" | cut -f1',{cwd:REPO,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim().split('\n')[0]}catch(e){base=''}
   if(!base)base='bad6ce635c0f521c07da0038c2eea9c760c238b4';
-  const diff=cp.execSync('git diff --name-only '+base+' -- '+fichiers.join(' '),{cwd:REPO,encoding:'utf8'}).trim();assert.equal(diff,'');
+  /* V37.9.1-D : trois modules Planning modifiés (libellé « Condom », coupure des libellés) : comparés au tag une fois ces
+     seules modifications annulées (tests/lib/planning-v3791d.js) ; les autres doivent être identiques */
+  const D=require('./lib/planning-v3791d');
+  const diff=cp.execSync('git diff --name-only '+base+' -- '+fichiers.join(' '),{cwd:REPO,encoding:'utf8'}).trim().split('\n').filter(Boolean);
+  assert.deepEqual(diff.filter(f=>!D.fichiers.includes(path.basename(f))),[],'modules non prévus modifiés');
+  for(const f of D.fichiers){const ref=cp.execSync('git show '+base+':app/src/main/assets/web/scripts/'+f,{cwd:REPO,encoding:'utf8',maxBuffer:1<<26});
+    assert.equal(D.annuler(f,fs.readFileSync(path.join(SC,f),'utf8')),ref,f+' : modification hors V37.9.1-D')}
   /* V37.6.0 : app-core.js ne diffère du tag que par le correctif D1 (minute de début d'un service en cours), annulé ici */
   const coreRef=cp.execSync('git show '+base+':app/src/main/assets/web/scripts/app-core.js',{cwd:REPO,encoding:'utf8',maxBuffer:1<<26});
   assert.equal(require('./lib/core-v376')(fs.readFileSync(path.join(SC,'app-core.js'),'utf8')),coreRef)});

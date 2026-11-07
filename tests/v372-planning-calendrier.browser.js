@@ -72,7 +72,7 @@ srv.listen(0,async()=>{
       ok(await pg.locator('#s-prevu [data-k="mois-titre"]').innerText()==='Novembre 2026','› : Novembre 2026');
       const c3=await cellule(pg,'2026-11-03'),c7=await cellule(pg,'2026-11-07'),c11=await cellule(pg,'2026-11-11'),c5=await cellule(pg,'2026-11-05');
       ok(c3.etat==='identique'&&/Jour 7h/.test(c3.texte)&&/×2/.test(c3.texte),'03/11 : chevauchement identique (×2), « Jour 7h »');
-      ok(/Condo m/.test(c7.texte)&&/Jour f/i.test(c11.texte)&&/Repos/.test(c5.texte),'07/11 « Condo m », 11/11 « Jour férié », 05/11 « Repos » (planning B)');
+      ok(/Condom/.test(c7.texte)&&!/Condo m/.test(c7.texte)&&/Jour f/i.test(c11.texte)&&/Repos/.test(c5.texte),'07/11 « Condom », 11/11 « Jour férié », 05/11 « Repos » (planning B)');
       ok(/05\/10\/2026 → 04\/11\/2026[\s\S]*page 2[\s\S]*02\/11\/2026 → 02\/12\/2026[\s\S]*page 1/.test(await pg.locator('#s-prevu [data-k="sources"]').innerText()),'novembre : les deux plannings sources listés (période, fichier, page)');
       await pg.locator('#s-prevu .mh372-j[data-date="2026-11-03"]').click();await pg.waitForTimeout(100);
       const d3=await pg.locator('#s-prevu [data-k="jour-detail"]').innerText();
@@ -80,7 +80,7 @@ srv.listen(0,async()=>{
       ok(/page 2/.test(d3)&&/page 1/.test(d3)&&/05\/10\/2026 → 04\/11\/2026/.test(d3)&&/02\/11\/2026 → 02\/12\/2026/.test(d3)&&/Durée prévue\s*7h/.test(d3)&&/validé le/.test(d3),'détail : durée, source, page, tableau, période, statut de validation');
       ok(!/travaillé le|journée travaillée|heures réelles/i.test(d3)&&/ne prouve pas/.test(d3),'jamais présenté comme travaillé');
       await pg.locator('#s-prevu .mh372-j[data-date="2026-11-07"]').click();await pg.waitForTimeout(100);
-      ok(/Horaires prévus\s*08:00 → 20:00 \(amplitude 12h\)/.test(await pg.locator('#s-prevu [data-k="jour-detail"]').innerText()),'07/11 « Condo m » : horaires 08:00 → 20:00 du dictionnaire');
+      ok(/Horaires prévus\s*08:00 → 20:00 \(amplitude 12h\)/.test(await pg.locator('#s-prevu [data-k="jour-detail"]').innerText()),'07/11 « Condom » : horaires 08:00 → 20:00 du dictionnaire');
       await pg.locator('#s-prevu [data-k="mois-suiv"]').click();await pg.waitForTimeout(100);
       ok(await pg.locator('#s-prevu [data-k="mois-titre"]').innerText()==='Décembre 2026'&&(await cellule(pg,'2026-12-02')).etat==='prévu'&&(await cellule(pg,'2026-12-03')).etat==='aucun','› : Décembre 2026 (01-02 prévus, 03 rien)');
       await pg.locator('#s-prevu [data-k="mois-suiv"]').click();await pg.waitForTimeout(100);
@@ -123,6 +123,10 @@ srv.listen(0,async()=>{
         const lab=[...document.querySelectorAll('#s-prevu .mh372-j[data-date="2026-11-12"] .mh372-l')].map(e=>{const r=e.getBoundingClientRect();return r.height>8&&r.width>20});
         return {min:Math.min(...w),max:Math.max(...w),right:Math.max(...c.map(r=>r.right)),lab:lab[0]}});
       ok(!o.length&&g.right<=W&&g.max-g.min<=1&&g.min>=36&&g.lab&&!errs.length,W+' px · '+(theme==='dark'?'sombre':'clair')+' : calendrier sans défilement latéral, 7 colonnes égales ('+g.min+' px), libellés lisibles'+(o.length?' ('+o.join(', ')+')':''));
+      /* V37.9.1-D (capture du 07/11, 15h28) : « Condo / m » ; le mot ne se coupe plus, il tient dans la case */
+      const lc=await pg.evaluate(()=>{const l=document.querySelector('#s-prevu .mh372-j[data-date="2026-11-07"] .mh372-l'),r=document.createRange();r.selectNodeContents(l);
+        const tops=new Set([...r.getClientRects()].map(x=>Math.round(x.top)));return {lignes:tops.size,deborde:l.scrollWidth>l.clientWidth+0.5,taille:getComputedStyle(l).fontSize,texte:l.textContent}});
+      ok(lc.texte==='Condom'&&lc.lignes===1&&!lc.deborde,W+' px : « Condom » sur une ligne, sans coupure ni débordement (police '+lc.taille+', '+lc.lignes+' ligne(s))');
       if(W===360)await pg.screenshot({path:path.join(os.tmpdir(),'mh372-cal-360-'+theme+'.png'),fullPage:true});
       await ctx.close()}
   }catch(e){fails++;console.log('FAIL  exception : '+(e&&e.stack||e))}

@@ -33,7 +33,7 @@ t('Jour 8h / Jour 7h30 : la durée suit le libellé',()=>{assert.equal(P.interpr
 t('Repos → REPOS, sans durée',()=>{const i=P.interpreter('Repos');assert.deepEqual([i.type,i.dureeMin],['REPOS',null])});
 t('Samu → garde SAMU 08:00 → 20:00 (amplitude 12h00), temps de travail effectif NON déduit',()=>{const i=P.interpreter('Samu');
   assert.deepEqual([i.type,i.horaires,i.amplitudeMin,i.dureeMin,i.applicable],['GARDE_SAMU',{debut:'08:00',fin:'20:00'},720,null,true])});
-t('« Condo m » (sur deux lignes), « Condom », « Condo » → garde commerciale 08:00 → 20:00',()=>{['Condo\nm','Condom','CONDO M','Condo'].forEach(x=>{const i=P.interpreter(x);
+t('« Condo m » (sur deux lignes), « Condom », « Condo » → garde commerciale « Condom » 08:00 → 20:00 (V37.9.1-D : libellé « Condom », nom de la ville)',()=>{['Condo\nm','Condom','CONDO M','Condo'].forEach(x=>{const i=P.interpreter(x);
   assert.deepEqual([i.type,i.horaires,i.amplitudeMin],['GARDE_COMMERCIALE',{debut:'08:00',fin:'20:00'},720],x)})});
 t('« Congés 35 » → CONGES_35H (contrat 35 h), jamais une durée ni un CP automatique',()=>{const i=P.interpreter('Congés\n35');assert.deepEqual([i.type,i.dureeMin,i.applicable],['CONGES_35H',null,true]);assert.ok(/Jamais converti/.test(i.note))});
 t('« Récup 39h » → ne concerne pas le salarié (applicable = false), pas de durée « 39h »',()=>{const i=P.interpreter('Récup\n39h');assert.deepEqual([i.type,i.applicable,i.dureeMin],['RECUP_39H',false,null])});
@@ -103,14 +103,14 @@ const PL=P.creer(base());
 t('31 journées interprétées, dates du 02/11 au 02/12, nature « prévisionnel », statut brouillon',()=>{
   assert.equal(PL.interpretation.length,31);assert.equal(PL.interpretation[0].date,'2026-11-02');assert.equal(PL.interpretation[30].date,'2026-12-02');
   assert.equal(PL.nature,'prévisionnel');assert.equal(PL.statut,'brouillon');assert.equal(PL.salarie.choix,'utilisateur')});
-t('répartition : 11 Jour 7h, 12 Repos, 4 Condo m, 1 férié, 2 Matin, 1 Après-midi',()=>{const n={};PL.interpretation.forEach(x=>{n[x.type]=(n[x.type]||0)+1});
+t('répartition : 11 Jour 7h, 12 Repos, 4 Condom, 1 férié, 2 Matin, 1 Après-midi',()=>{const n={};PL.interpretation.forEach(x=>{n[x.type]=(n[x.type]||0)+1});
   assert.deepEqual(n,{JOUR:11,REPOS:12,GARDE_COMMERCIALE:4,FERIE:1,MATIN:2,APRES_MIDI:1})});
 t('durée prévue : 11 × 7h00 = 77h00 pour les journées « Jour 7h » ; gardes : amplitude 8h00 → 20h00 sans durée de travail',()=>{
   assert.equal(PL.interpretation.filter(x=>x.type==='JOUR').reduce((s,x)=>s+x.dureeMin,0),77*60);
   PL.interpretation.filter(x=>x.type==='GARDE_COMMERCIALE').forEach(x=>{assert.equal(x.dureeMin,null);assert.equal(x.amplitudeMin,720)})});
 t('anomalies : Matin (23/11, 26/11) et Après-midi (25/11) signalés « à vérifier », rien d’autre',()=>{
   assert.deepEqual(PL.anomalies.map(a=>a.code+' '+a.date),['NON_APPLICABLE 2026-11-23','NON_APPLICABLE 2026-11-25','NON_APPLICABLE 2026-11-26'])});
-t('OCR brut et interprétation séparés ; confiance = OCR × correspondance',()=>{assert.equal(PL.ocr.cellules[5].texte,'Condo\nm');assert.equal(PL.interpretation[5].libelle,'Condo m');assert.equal(PL.interpretation[0].confiance,0.9)});
+t('OCR brut et interprétation séparés ; confiance = OCR × correspondance',()=>{assert.equal(PL.ocr.cellules[5].texte,'Condo\nm');assert.equal(PL.interpretation[5].libelle,'Condom');assert.equal(PL.interpretation[0].confiance,0.9)});
 t('« Jour 1h » lu au milieu de « Jour 7h » → anomalie DUREE_INHABITUELLE (possible 7 lu 1)',()=>{
   const g=clone(grille);g.cellules[LROTH][0].texte='Jour 1h';const p=P.creer(base({ligne:P.extraireLigne(g,LROTH)}));assert.ok(p.anomalies.some(a=>a.code==='DUREE_INHABITUELLE'&&a.date==='2026-11-02'))});
 t('libellé inconnu et faible confiance OCR signalés',()=>{const g=clone(grille);g.cellules[LROTH][1]={texte:'Astreinte X',conf:90};g.cellules[LROTH][2]={texte:'Repos',conf:30};
@@ -155,7 +155,7 @@ t('chevauchement : 05/10 → 04/11 et 02/11 → 02/12 partagent 02, 03 et 04/11,
   assert.equal(st.liste().length,1,'rien d’écrit par le contrôle')});
 t('prévu(date) : lecture seule des plannings enregistrés ; un brouillon n’est jamais lu',()=>{
   const S=fakeStorage(),st=P.store(S);assert.deepEqual(st.prevu('2026-11-02'),[]);st.enregistrer(PL);const w=S.writes.length;
-  assert.deepEqual(st.prevu('2026-11-07').map(x=>[x.type,x.libelle,x.dureeMin]),[['GARDE_COMMERCIALE','Condo m',null]]);assert.deepEqual(st.prevu('2027-01-01'),[]);assert.equal(S.writes.length,w)});
+  assert.deepEqual(st.prevu('2026-11-07').map(x=>[x.type,x.libelle,x.dureeMin]),[['GARDE_COMMERCIALE','Condom',null]]);assert.deepEqual(st.prevu('2027-01-01'),[]);assert.equal(S.writes.length,w)});
 t('sauvegarde : planning sans photo (aucune donnée d’image), restauration validée, original « à vérifier »',()=>{
   const S=fakeStorage(),st=P.store(S);assert.equal(st.exporter(),null);st.enregistrer(PL);const e=st.exporter(),j=JSON.stringify(e);
   assert.ok(!/data:image|base64/i.test(j));assert.deepEqual(Object.keys(e.plannings[Object.keys(e.plannings)[0]].source).sort(),['mime','nom','original','sha256','taille']);

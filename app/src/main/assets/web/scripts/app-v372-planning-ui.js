@@ -59,7 +59,7 @@
       '.mh372-grid .mh372-dow{font-size:11px;color:var(--dim);text-align:center;font-weight:600;padding:2px 0}'+
       '.mh372-grid .mh372-j{min-height:58px;padding:3px 2px 3px 4px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--txt);text-align:left;display:flex;flex-direction:column;gap:1px;position:relative;overflow:hidden;font-weight:400;margin:0;min-width:0}'+
       '.mh372-grid .mh372-j[data-hors="1"]{opacity:.38}.mh372-grid .mh372-j[data-etat="aucun"] .mh372-l{color:var(--dim)}'+
-      '.mh372-grid .mh372-j .mh372-n{font-size:12px;font-weight:700;line-height:1.1}.mh372-grid .mh372-j .mh372-l{font-size:10.5px;line-height:1.15;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}'+
+      '.mh372-grid .mh372-j .mh372-n{font-size:12px;font-weight:700;line-height:1.1}.mh372-grid .mh372-j .mh372-l{font-size:10.5px;line-height:1.15;overflow-wrap:normal;word-break:normal;hyphens:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}'+
       '.mh372-grid .mh372-j .mh372-c{position:absolute;left:0;top:0;bottom:0;width:3px}'+
       '.mh372-grid .mh372-j[data-etat="conflit"]{border:2px solid #b26a00}.mh372-grid .mh372-j[data-aujourdhui="1"]{box-shadow:inset 0 0 0 2px #5b8def}'+
       '.mh372-grid .mh372-j[aria-pressed="true"]{outline:2px solid var(--txt);outline-offset:1px}'+
@@ -374,6 +374,17 @@
       (M.plannings.length?'<div class="mh372-src" data-k="sources"><b>Plannings de ce mois</b><ul style="padding-left:18px;margin:4px 0 0">'+M.plannings.map(pr=>'<li>'+dFr(pr.periode.debut)+' → '+dFr(pr.periode.fin)+' · '+provTxt(pr)+'</li>').join('')+'</ul></div>':
         '<p class="mut" style="font-size:12.5px" data-k="sources">Aucun planning validé ne couvre ce mois.</p>')+'</div>'}
 
+  /* V37.9.1-D : « Condom » s'affichait « Condo / m » (coupure dans le mot, overflow-wrap:anywhere). Les libellés ne se coupent
+     plus qu'entre les mots ; un mot plus large que la case réduit la taille du texte (jusqu'à 7 px), et seulement au-delà
+     le mot est coupé. Mesuré dès que la grille a une taille (onglet affiché, rotation). */
+  function ajusterLibelles(sec){
+    const g=sec&&sec.querySelector('.mh372-grid');if(!g)return;
+    let largeur=0;
+    const fit=()=>{if(!g.clientWidth||g.clientWidth===largeur)return;largeur=g.clientWidth;g.querySelectorAll('.mh372-l').forEach(l=>{l.style.fontSize='';l.style.overflowWrap='';
+      let f=10.5;while(l.scrollWidth>l.clientWidth+0.5&&f>7){f-=0.5;l.style.fontSize=f+'px'}
+      if(l.scrollWidth>l.clientWidth+0.5)l.style.overflowWrap='anywhere'})};
+    if(typeof ResizeObserver==='function'){try{new ResizeObserver(fit).observe(g)}catch(e){fit()}}else fit();
+  }
   function render(){
     const sec=$('s-prevu');if(!sec||!P()||!I())return;
     css();urls.forEach(u=>{try{URL.revokeObjectURL(u)}catch(e){}});urls=[];
@@ -384,7 +395,7 @@
     if(r&&vue.analyse){const a=analyseCourante(r);if(a){sec.innerHTML=msgHtml()+analyseHtml(r,a);sourceVignette(r);return}vue={fiche:r.id}}
     if(r){sec.innerHTML=msgHtml()+ficheHtml(r);apercu(r);return}
     const og=ongletCourant();
-    if(og==='planning'){sec.innerHTML='<div class="mh372">'+ongletsHtml(og)+'</div>'+msgHtml()+calendrierHtml();return}
+    if(og==='planning'){sec.innerHTML='<div class="mh372">'+ongletsHtml(og)+'</div>'+msgHtml()+calendrierHtml();ajusterLibelles(sec);return}
     /* V37.3 : 📊 Comparaison Prévu ↔ Réel (analyse en lecture seule, module isolé) */
     if(og==='comparaison'&&root.MHComparaisonUI){sec.innerHTML='<div class="mh372">'+ongletsHtml(og)+'</div>'+msgHtml()+root.MHComparaisonUI.html(st());return}
     sec.innerHTML='<div class="mh372">'+ongletsHtml(og)+'</div><div class="card mh372"><span class="mh31-eyebrow">PLANNING PRÉVISIONNEL · OCR / VALIDATION</span><h2 style="margin:4px 0 6px">📋 Prévu</h2>'+

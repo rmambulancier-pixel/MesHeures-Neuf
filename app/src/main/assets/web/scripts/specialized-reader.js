@@ -122,6 +122,16 @@ async function readRomi1(file,lib){
     const c=pages[0];
     const periodRaw=await readText(w,c,Z.period),per=parsePeriod(periodRaw);
     const fields={};
+    /* V37.9.1 : ancre de la maquette (« du jj/mm/aaaa au jj/mm/aaaa » à sa place). Sans elle, ce n'est pas le relevé de
+       clôture : les autres zones tomberaient sur d'autres cases (décompte journalier : « HS 125 % éligibles 2,06 » était
+       le forfait habillage). Aucune zone n'est lue, aucune valeur n'est reprise. */
+    if(!per){
+      for(const k of ['periodStart','periodEnd','ttePeriodH','presenceDays','hsPeriodH','tteYearH','hsYearH','presenceYearDays','cpN1PreviousBalance','cpN1Acquired','cpN1Taken','cpN1Balance','cpNPreviousBalance','cpNAcquired','cpNTaken','cpNBalance','rcPreviousH','rcAcquiredH','rcTakenH','rcBalanceH','salaryBaseH','amplitudeOverH','hs125EligibleH','hs125PaidH','hs125ToRcH','hs150EligibleH','hs150PaidH','hs150ToRcH','seniorityPct','habillageEur','mealCount','uniqueMealCount'])
+        fields[k]={key:k,status:'missing',value:null,sources:[]};
+      fields.periodStart.sources=[{page:1,text:periodRaw,zone:[Z.period.x0,Z.period.y0,Z.period.x1,Z.period.y1]}];
+      const why='Document non reconnu : ce n’est pas le relevé de clôture ROMI1 (période « du … au … » introuvable). Aucune valeur n’est reprise.';
+      return {fields,check:{ok:false,blocking:[{key:'document',why}],warnings:[]},canonical:{},cells:[],ok:false,nonReconnu:true,source:'zones',note:why,pdfInfo:{pages:pages.length,width:PDF_W,height:PDF_H}};
+    }
     fields.periodStart=dateField('periodStart','Début de période',per&&per.start,periodRaw,Z.period);
     fields.periodEnd=dateField('periodEnd','Fin de période',per&&per.end,periodRaw,Z.period);
     const spec=[
@@ -404,6 +414,47 @@ function bulletinRowNumbers(lines,patterns){
   return bulletinNumbers(row.map(l=>String(l.text||'')).join(' '));
 }
 
+function bulletinHsLibelle(pct){
+  /* OCR : « 50% », « 50 % », « S0% », « 5O% » ; « 25% », « 2S% » */
+  const c=pct==='25'?'2[5s]':'[5s][0o]';
+  return new RegExp('^heures supplementaires (?:a )?'+c+' ?%');
+}
+
+function bulletinHsHeures(lines,pct){
+  const re=bulletinHsLibelle(pct);
+  const anchor=bulletinLineMatch(lines,[re]);
+  if(!anchor)return null;
+
+  /* 1. nombres sur la ligne du libellé, après le pourcentage */
+  const n=String(anchor.text||'')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+  const m=n.match(re);
+  const reste=m?n.slice(m.index+m[0].length):'';
+  const surLigne=bulletinNumbers(reste);
+  if(surLigne.length)return surLigne[0];
+
+  /* 2. même rangée du tableau : premier nombre à droite du libellé (colonne Base) */
+  const ac=(Number(anchor.y0||0)+Number(anchor.y1||0))/2;
+  const ah=Math.max(Number(anchor.y1||0)-Number(anchor.y0||0),1);
+  const tol=Math.max(2,ah*0.6);
+  const droite=lines.filter(l=>l!==anchor&&Number(l.page||1)===Number(anchor.page||1)&&Number(l.x0||0)>=Number(anchor.x1||0));
+  /* colonne Base : la plus à gauche des colonnes de nombres voisines (jamais le taux ni le montant) */
+  const voisins=droite.filter(l=>Math.abs((Number(l.y0||0)+Number(l.y1||0))/2-ac)<=ah*12&&/^[\d .,]+$/.test(String(l.text||'').trim()));
+  /* nombres alignés à droite (x1) ou à gauche (x0) dans leur colonne */
+  const x0Base=voisins.length?Math.min(...voisins.map(l=>Number(l.x0||0))):null;
+  const x1Base=voisins.length?Math.min(...voisins.map(l=>Number(l.x1||0))):null;
+  const rangee=droite
+    .filter(l=>x0Base==null||Number(l.x0||0)<=x0Base+15||Number(l.x1||0)<=x1Base+15)
+    .map(l=>({l,d:Math.abs((Number(l.y0||0)+Number(l.y1||0))/2-ac)}))
+    .filter(o=>o.d<=tol)
+    .sort((a,b)=>Number(a.l.x0||0)-Number(b.l.x0||0));
+  for(const o of rangee){
+    const v=bulletinNumbers(String(o.l.text||''));
+    if(v.length)return v[0];
+  }
+  return null;
+}
+
 function bulletinFirstNumber(lines,patterns){
   const line=bulletinLineMatch(lines,patterns);
   if(!line)return null;
@@ -572,23 +623,13 @@ async function readBulletin(file,lib){
       [/^salaire de base\b/]
     );
 
-    const hs25=bulletinLineMatch(
-      lines,
-      [/^heures supplementaires 25 ?%/]
-    );
-
-    const hs25H=hs25
-      ? bulletinNumbers(String(hs25.text).replace(/^.*?25 ?%/i,'')).shift() ?? null
-      : null;
-
-    const hs50=bulletinLineMatch(
-      lines,
-      [/^heures supplementaires 50 ?%/]
-    );
-
-    const hs50H=hs50
-      ? bulletinNumbers(String(hs50.text).replace(/^.*?50 ?%/i,'')).shift() ?? null
-      : null;
+    /*
+     * V37.9.1-C : heures HS 25 % et 50 %. Sur un bulletin réel (libellés à gauche, colonne « Base » à droite),
+     * Tesseract rend souvent le libellé et les nombres en blocs séparés : la ligne du libellé ne contient alors
+     * aucun nombre. On lit d'abord la ligne elle-même, puis la même rangée du tableau (colonne Base).
+     */
+    const hs25H=bulletinHsHeures(lines,'25');
+    const hs50H=bulletinHsHeures(lines,'50');
 
     const habillageAnchor=bulletinLineMatch(
       lines,
@@ -876,5 +917,5 @@ async function readBulletin(file,lib){
   }
 }
 
-root.MHSpecializedReader={version:'1.0.0',readRomi1,readBulletin};
+root.MHSpecializedReader={version:'1.0.0',readRomi1,readBulletin,_test:{bulletinHsHeures}};
 })(typeof window!=='undefined'?window:globalThis);

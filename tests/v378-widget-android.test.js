@@ -86,29 +86,35 @@ const lay=f=>read(path.join(MAIN,'res/layout',f));
      espace partagé entre les blocs. */
 const C=n=>{const r=new RegExp(n+' = \\{(\\d+), (\\d+)\\}').exec(prov);return r?[+r[1],+r[2]]:null};
 const besoin=(c,fs,pied)=>{const p=Math.max(1,fs);return Math.round(c[0]+c[1]*p+(pied?C('PIED')[0]+C('PIED')[1]*p:0))};
-const FORMATS=[['MOYEN_SANS_Q','widget_mesheures.xml',['widget_q']],['MOYEN_SANS_LIGNE','widget_mesheures.xml',['widget_q_ligne']],['MOYEN','widget_mesheures.xml',[]],['GRAND','widget_mesheures_grand.xml',[]]];
+const FORMATS=[['MOYEN_SANS_Q','widget_mesheures.xml',['widget_q','widget_r']],['MOYEN_SANS_LIGNE','widget_mesheures.xml',['widget_q_ligne','widget_r']],['MOYEN','widget_mesheures.xml',['widget_r']],['MOYEN_NET','widget_mesheures.xml',[]],['GRAND','widget_mesheures_grand.xml',[]]];
 t('hauteur nécessaire de chaque format (Java) = estimation de sa mise en page, police 0,85 à 2 (par excès, 5 dp au plus ; police réduite comptée comme normale)',()=>{
   for(const [n,f,m] of FORMATS)for(const pied of [false,true])for(const fs of [0.85,1,1.15,1.3,1.5,1.8,2]){
     const M2=(pied?['widget_barre_depasse']:MASQUES).concat(m),e=hauteur(lay(f),M2,{fs:Math.max(1,fs)}),e0=hauteur(lay(f),M2,{fs}),j=besoin(C(n),fs,pied);
     assert.ok(C(n),n);assert.ok(j>=e-1&&j<=e+5&&j>=e0-1,n+(pied?' + pied':'')+' police '+fs+' : Java '+j+' dp, estimé '+e+' dp')}});
 t('capture du 29/10 : le contenu de 37.8.1-B dépassait le 4 × 2 ; le format 4 × 2 de 37.8.1-C tient (même police, mêmes proportions)',()=>{
   const B=read(path.join(__dirname,'fixtures/widget-service-37.8.1-B.xml'));   /* mise en page de 37.8.1-B (commit 610cb49), celle de la capture */
-  for(const fs of [1,1.15,1.3,1.5]){const hB=hauteur(B,MASQUES,{fs}),hC=hauteur(lay('widget_mesheures.xml'),MASQUES,{fs});
+  for(const fs of [1,1.15,1.3,1.5]){const hB=hauteur(B,MASQUES,{fs}),hC=hauteur(lay('widget_mesheures.xml'),MASQUES.concat(['widget_r']),{fs});
     /* mesuré : B demandait 655 px, le widget en offre 636 */
     assert.ok(655*hC/hB<=636*0.94,'police '+fs+' : 4 × 2 = '+Math.round(655*hC/hB)+' px estimés pour 636 px ('+hC+' / '+hB+' dp)')}});
 t('Android 12 et plus : un format par taille, du plus petit au plus complet, hauteurs selon la police du téléphone',()=>{
   assert.ok(/getConfiguration\(\)\.fontScale/.test(prov),'police lue');
   assert.ok(/Build\.VERSION\.SDK_INT >= 31/.test(prov)&&/new RemoteViews\(formats\)/.test(prov)&&/new SizeF\(PETIT_LARGEUR, h\)/.test(prov));
-  assert.ok(/new Format\[\]\{Format\.MOYEN_SANS_Q, Format\.MOYEN_SANS_LIGNE, Format\.MOYEN, Format\.GRAND\}/.test(prov),'ordre croissant');
+  assert.ok(/new Format\[\]\{Format\.MOYEN_SANS_Q, Format\.MOYEN_SANS_LIGNE, Format\.MOYEN, Format\.MOYEN_NET, Format\.GRAND\}/.test(prov),'ordre croissant');
   for(const fs of [1,1.3,2])for(const pied of [false,true]){const h=FORMATS.map(([n])=>besoin(C(n),fs,pied));assert.ok(h.every((x,i)=>!i||x>h[i-1]),'hauteurs croissantes '+h)}});
 t('Android 11 et avant : même choix d’après la taille annoncée',()=>{
   assert.ok(/choisir\(w, hauteur\(o\), police, pied\)/.test(prov));
-  for(const n of ['GRAND','MOYEN','MOYEN_SANS_LIGNE','MOYEN_SANS_Q'])assert.ok(new RegExp('hauteur >= besoin\\('+n+', police, pied\\)\\) return Format\\.'+n).test(prov),n)});
+  for(const n of ['GRAND','MOYEN_NET','MOYEN','MOYEN_SANS_LIGNE','MOYEN_SANS_Q'])assert.ok(new RegExp('hauteur >= besoin\\('+n+', police, pied\\)\\) return Format\\.'+n).test(prov),n)});
 t('4 × 2 : semaine et quatorzaine sur une ligne chacune (libellé, barre, total) ; ligne Restant / HS / brut seulement au format MOYEN',()=>{
   const x=lay('widget_mesheures.xml');
   assert.ok(/android:id="@\+id\/widget_s"[^>]*android:orientation="horizontal"/.test(x)&&/android:id="@\+id\/widget_q"[^>]*android:visibility="gone"/.test(x));
   assert.ok(x.indexOf('@+id/widget_espace')<x.indexOf('@+id/widget_s"')&&x.indexOf('@+id/widget_s"')<x.indexOf('@+id/widget_q"'),'espace libre au-dessus des compteurs');
-  assert.ok(/boolean ligne = f == Format\.MOYEN;/.test(prov)&&/qBandeau = m\.quatorzainePourcent >= 0 && f != Format\.MOYEN_SANS_Q/.test(prov))});
+  assert.ok(/boolean ligne = f == Format\.MOYEN \|\| f == Format\.MOYEN_NET;/.test(prov)&&/qBandeau = m\.quatorzainePourcent >= 0 && f != Format\.MOYEN_SANS_Q/.test(prov))});
+t('V37.9.1-D : net du relevé en cours (4 semaines) : ligne « Relevé … net » aux formats MOYEN_NET et GRAND, masquée sinon',()=>{
+  for(const f of ['widget_mesheures.xml','widget_mesheures_grand.xml']){const x=lay(f);
+    assert.ok(/android:id="@\+id\/widget_r"[^>]*android:visibility="gone"/.test(x)&&/widget_r_titre/.test(x)&&/widget_r_net/.test(x),f);
+    assert.ok(x.indexOf('@+id/widget_r"')>x.indexOf('@+id/widget_q"')&&x.indexOf('@+id/widget_r"')<x.indexOf('@+id/widget_pied'),f+' : sous la quatorzaine')}
+  assert.ok(/boolean net = \(f == Format\.MOYEN_NET \|\| f == Format\.GRAND\) && !m\.releveNetTitre\.isEmpty\(\);/.test(prov));
+  assert.ok(/R\.id\.widget_r, net \? View\.VISIBLE : View\.GONE/.test(prov))});
 t('4 × 2 étroit (capture du 29/10, 14h20) : colonnes libellé et total ajustées (5 et 6 em), ligne détaillée courte au format 4 × 2',()=>{
   const x=lay('widget_mesheures.xml');assert.equal((x.match(/minEms="5" android:maxLines="1"/g)||[]).length,2);assert.equal((x.match(/minEms="6" android:gravity="end"/g)||[]).length,2);
   assert.ok(/ligne \? m\.quatorzaineDetailCourt : ""/.test(prov),'4 × 2 : forme courte');assert.ok(/texte\(v, R\.id\.widget_q_detail, m\.quatorzaineDetail\)/.test(prov),'agrandi : forme de l’Accueil')});
@@ -125,7 +131,7 @@ t('Semaine et paie : chaque identifiant posé existe dans sa mise en page',()=>{
   assert.deepEqual(utilises(sem).filter(x=>!ids2.has(x)),[])});
 t('Semaine et paie : brut et net gardent leur libellé sur la même ligne que le montant',()=>{const x=lay('widget_mesheures_semaine.xml');
   assert.ok(/android:text="brut"/.test(x)&&/android:text="net salaire"/.test(x))});
-t('Service : ni relevé de 4 semaines ni net (ils sont dans « Semaine et paie ») ; seul le brut de la quatorzaine, comme sur l’Accueil',()=>{const x=lay('widget_mesheures.xml');assert.ok(!/widget_carte|widget_brut|widget_net|widget_releve/.test(x));assert.ok(/widget_q_brut/.test(x))});
+t('Service : pas le détail du relevé (TTE, HS, brut : dans « Semaine et paie ») ; V37.9.1-D : seulement son net, sur une ligne (widget_r)',()=>{const x=lay('widget_mesheures.xml');assert.ok(!/widget_carte|widget_brut|widget_net"|widget_releve/.test(x));assert.ok(/widget_q_brut/.test(x)&&/widget_r_net/.test(x))});
 t('deux widgets déclarés : « MesHeures · Service » et « MesHeures · Semaine et paie »',()=>{const m=read(path.join(MAIN,'AndroidManifest.xml'));
   assert.ok(/\.widget\.MhWidgetProvider"[^>]*label="MesHeures · Service"/.test(m));assert.ok(/\.widget\.MhWidgetSemaineProvider"[^>]*label="MesHeures · Semaine et paie"/.test(m));
   assert.ok(/@xml\/mh_widget_semaine_info/.test(m))});

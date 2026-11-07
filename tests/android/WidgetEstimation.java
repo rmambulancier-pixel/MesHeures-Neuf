@@ -25,5 +25,6 @@ public class WidgetEstimation {
         System.out.println("releve=" + v.releve);
         System.out.println("brut=" + v.brut);
         System.out.println("net=" + v.net);
+        System.out.println("releveNet=" + v.releveNet);
     }
 }
