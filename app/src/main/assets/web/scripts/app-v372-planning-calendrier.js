@@ -33,7 +33,7 @@
     fiches(st).sort((a,b)=>String(a.periode.debut).localeCompare(String(b.periode.debut))||String(a.id).localeCompare(String(b.id))).forEach(p=>{const pr=provenance(p);
       p.interpretation.forEach(i=>{if(!ISO.test(String(i.date||'')))return;
         const e=m.get(i.date)||{date:i.date,nature:'prévisionnel',valeurs:[]};
-        e.valeurs.push({libelle:i.libelle,type:i.type,regle:i.regle||null,dureeMin:i.dureeMin==null?null:i.dureeMin,horaires:i.horaires||null,amplitudeMin:i.amplitudeMin==null?null:i.amplitudeMin,
+        e.valeurs.push({libelle:P().libelleAffiche?P().libelleAffiche(i):i.libelle,type:i.type,regle:i.regle||null,dureeMin:i.dureeMin==null?null:i.dureeMin,horaires:i.horaires||null,amplitudeMin:i.amplitudeMin==null?null:i.amplitudeMin,
           applicable:i.applicable,correspondance:i.correspondance||null,saisie:i.origine==='manuel'?'corrigée sur la fiche':'lecture validée',couleur:couleurDe(p,i.date),provenance:pr});
         m.set(i.date,e)})});
     m.forEach(e=>{const v=e.valeurs;e.provenances=v.map(x=>x.provenance);

@@ -6,7 +6,7 @@
  * ni TTE, HS, amplitude, quatorzaines, CP, IDAJ, repas, ROMI1.
  *
  * Décisions de l'utilisateur (08/10/2026) :
- *  - SAMU = garde de 8h00 à 20h00 ; « Condo m » (CONDOM) = garde commerciale de 8h00 à 20h00 ;
+ *  - SAMU = garde de 8h00 à 20h00 ; « Condom » (CONDOM, écrit « Condo / m » sur deux lignes dans la case) = garde commerciale de 8h00 à 20h00 ;
  *  - « Congés 35 » = congés des salariés au contrat 35 h (son contrat) ; jamais converti automatiquement en CP ;
  *  - « Récup 39h » ne le concerne pas ; Matin / Après-midi déclarés non concernés (horaires non fournis) :
  *    s'ils apparaissent sur sa ligne, ils sont signalés à vérifier ;
@@ -51,7 +51,7 @@
     {id:'REPOS',motif:'^repos$',canon:['repos'],variantes:['repas'],type:'REPOS',libelle:'Repos',horaires:null,applicable:true,note:'Repos prévu.'},
     {id:'SAMU',motif:'^samu$',canon:['samu'],type:'GARDE_SAMU',libelle:'Samu',horaires:{debut:'08:00',fin:'20:00'},applicable:true,
       note:'Garde SAMU de 8h00 à 20h00 (amplitude prévue). Temps de travail effectif non indiqué.'},
-    {id:'CONDOM',motif:'^condo ?m?$',canon:['condo m','condom','condo'],type:'GARDE_COMMERCIALE',libelle:'Condo m',horaires:{debut:'08:00',fin:'20:00'},applicable:true,
+    {id:'CONDOM',motif:'^condo ?m?$',canon:['condo m','condom','condo'],type:'GARDE_COMMERCIALE',libelle:'Condom',horaires:{debut:'08:00',fin:'20:00'},applicable:true,
       note:'Garde commerciale de 8h00 à 20h00 (amplitude prévue). Temps de travail effectif non indiqué.'},
     {id:'CONGES_35',motif:'^conges? ?35 ?h?$',canon:['conges 35'],type:'CONGES_35H',libelle:'Congés 35',horaires:null,applicable:true,
       note:'Congés (contrat 35 h). Jamais converti automatiquement en CP MesHeures.'},
@@ -65,6 +65,15 @@
     {id:'FORMATION',motif:'^formation$',canon:['formation'],type:'FORMATION',libelle:'Formation',horaires:null,applicable:true,
       note:'Formation prévue ; horaires non indiqués.'}
   ]});
+
+  /* V37.9.1-D : libellé affiché d'une valeur interprétée = celui de sa règle (sauf « Jour {h}h », qui dépend de la durée lue).
+     Les fiches validées avant 37.9.1-D gardent « Condo m » (lecture de la case écrite sur deux lignes) : affichées « Condom »,
+     sans modifier les fiches enregistrées. Libellé non interprété ou règle inconnue : libellé enregistré. */
+  function libelleAffiche(i,dict){
+    if(!i)return '';
+    const r=i.regle&&((dict||DICT_V1).regles||[]).find(x=>x.id===i.regle);
+    return r&&!r.dureeDuLibelle?r.libelle:String(i.libelle==null?'':i.libelle);
+  }
 
   /* Interprétation d'un libellé : exacte (motif), approchée (faute d'OCR légère, chiffres identiques), sinon non interprétée. */
   function interpreter(brut,dict){
@@ -298,7 +307,7 @@
       /* Lecture pour la comparaison future (prévu / réalisé / ROMI1 / bulletin). Lecture seule. */
       prevu(date){
         return Object.values(lire().plannings).filter(p=>p.statut==='enregistre').map(p=>{const i=p.interpretation.find(x=>x.date===date);
-          return i?{planning:p.id,type:i.type,libelle:i.libelle,dureeMin:i.dureeMin,horaires:i.horaires,applicable:i.applicable,confiance:i.confiance,origine:i.origine}:null}).filter(Boolean);
+          return i?{planning:p.id,type:i.type,libelle:libelleAffiche(i),dureeMin:i.dureeMin,horaires:i.horaires,applicable:i.applicable,confiance:i.confiance,origine:i.origine}:null}).filter(Boolean);
       },
       /* Sauvegarde JSON : planning sans les photos (décision du 08/10/2026). */
       /* ----- imports (lot B) ----- */
@@ -351,6 +360,6 @@
     };
   }
 
-  root.MHPlanning={version:V,KEY,DICT_V1,REF,FORMATS,creerImport,norm,interpreter,periodeDuTitre,verifierPeriode,datesPeriode,dateEntete,verifierColonnes,
+  root.MHPlanning={version:V,KEY,DICT_V1,REF,FORMATS,creerImport,norm,interpreter,libelleAffiche,periodeDuTitre,verifierPeriode,datesPeriode,dateEntete,verifierColonnes,
     scoreNom,candidats,extraireLigne,creer,corriger,sha256,store,hm};
 })(typeof window!=='undefined'?window:globalThis);

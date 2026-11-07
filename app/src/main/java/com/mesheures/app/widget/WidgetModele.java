@@ -54,6 +54,10 @@ public final class WidgetModele {
         public String releve = "";
         public String brut = "";
         public String net = "";
+        /* V37.9.1-D : net du relevé en cours (4 semaines) sur le widget Service : « Net à payer » estimé (≈ pendant le
+           chronomètre), ou net payé du bulletin quand le bulletin de ce relevé est importé (le bulletin fait foi) */
+        public String releveNetTitre = "";      /* « Relevé 19/10 → 15/11 » ; vide : ligne masquée */
+        public String releveNet = "";           /* « ≈ 1 872 € net » ou « 1 872 € net payé » */
         public String pied = "";
         public boolean perime = false;
         public String semaineTitre = "";    /* « Semaine du 19/10 » */
@@ -324,9 +328,28 @@ public final class WidgetModele {
             boolean rb = rd && brutEstime;
             double brut0 = nombre(r, "brutCents");
             if (r.get("brutCents") instanceof Double) v.brut = (rb ? E : "") + euros(brut0 + (rb ? dBrut : 0));
+            double coef = 0;
             if (r.get("netCents") instanceof Double) {
-                double net0 = nombre(r, "netCents"), coef = brut0 > 0 ? net0 / brut0 : 0;   /* net salaire = brut × coefficient (brutOf) */
+                double net0 = nombre(r, "netCents");
+                coef = brut0 > 0 ? net0 / brut0 : 0;   /* net salaire = brut × coefficient (brutOf) */
                 v.net = (rb ? E : "") + euros(net0 + (rb ? dBrut * coef : 0));
+            }
+            /* V37.9.1-D : net à payer du relevé (= « Total versé estimé » de l'écran Paie : net salaire + IR exonéré + IRU) ;
+               pendant le chronomètre, le brut estimé passe au net par le coefficient, et chaque panier IR estimé ajoute ce
+               qu'il ajoute au total versé dans l'application (irVerse, part exonérée comprise) */
+            v.releveNetTitre = "Relevé " + court(date(texte(r, "debut"))) + " → " + court(date(texte(r, "fin")));
+            if (r.get("bulletinNetCents") instanceof Double) {
+                v.releveNet = euros(nombre(r, "bulletinNetCents")) + " net payé";
+            } else if (r.get("totalCents") instanceof Double) {
+                Map<String, Object> tq = q == null ? null : objet(q, "tauxHeureCents");
+                double dTotal = 0;
+                if (rb) {
+                    dTotal = dBrut * coef;
+                    if (tq != null && tq.get("irVerse") instanceof Double) dTotal += est.paniers * (nombre(tq, "irVerse") - coef * nombre(tq, "ir"));
+                }
+                v.releveNet = (rb ? E : "") + euros(nombre(r, "totalCents") + dTotal) + " net";
+            } else {
+                v.releveNetTitre = "";
             }
         }
 

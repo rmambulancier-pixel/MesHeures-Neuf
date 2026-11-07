@@ -41,14 +41,15 @@ public class MhWidgetProvider extends AppWidgetProvider {
        Valeurs tirées des mises en page par tests/lib/widget-hauteur.js (vérifiées par v378-widget-android.test.js).
        Avant (37.8.1-B) : seuils fixes comparés à la hauteur annoncée au widget ; sur le Pixel (police agrandie), celle-ci
        dépassait la place réelle et la dernière ligne était coupée. Maintenant Android choisit le format qui tient. */
-    static final int[] MOYEN_SANS_Q = {47, 96}, MOYEN_SANS_LIGNE = {50, 114}, MOYEN = {53, 129}, GRAND = {89, 149}, PIED = {6, 16};
+    static final int[] MOYEN_SANS_Q = {47, 96}, MOYEN_SANS_LIGNE = {50, 114}, MOYEN = {53, 129}, MOYEN_NET = {56, 147}, GRAND = {96, 168}, PIED = {6, 16};
+    /* V37.9.1-D : MOYEN_NET = MOYEN + ligne « Relevé … net » ; GRAND comprend cette ligne */
     static int besoin(int[] c, float police, boolean pied) {
         float p = Math.max(1f, police);   /* police réduite : la hauteur du bouton + domine, on garde celle de la police normale */
         return Math.round(c[0] + c[1] * p + (pied ? PIED[0] + PIED[1] * p : 0));
     }
 
     /** Formats du widget Service, du plus petit au plus complet. */
-    enum Format { PETIT, MOYEN_SANS_Q, MOYEN_SANS_LIGNE, MOYEN, GRAND }
+    enum Format { PETIT, MOYEN_SANS_Q, MOYEN_SANS_LIGNE, MOYEN, MOYEN_NET, GRAND }
 
     @Override public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
@@ -85,6 +86,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
         if (largeur > 0 && largeur < PETIT_LARGEUR) return Format.PETIT;
         if (hauteur <= 0) return Format.MOYEN;
         if (hauteur >= besoin(GRAND, police, pied)) return Format.GRAND;
+        if (hauteur >= besoin(MOYEN_NET, police, pied)) return Format.MOYEN_NET;
         if (hauteur >= besoin(MOYEN, police, pied)) return Format.MOYEN;
         if (hauteur >= besoin(MOYEN_SANS_LIGNE, police, pied)) return Format.MOYEN_SANS_LIGNE;
         if (hauteur >= besoin(MOYEN_SANS_Q, police, pied)) return Format.MOYEN_SANS_Q;
@@ -102,7 +104,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
             Map<SizeF, RemoteViews> formats = new LinkedHashMap<>();
             formats.put(new SizeF(1f, 1f), vue(context, widgetId, Format.PETIT, m, maintenant));
             int precedent = 0;
-            for (Format f : new Format[]{Format.MOYEN_SANS_Q, Format.MOYEN_SANS_LIGNE, Format.MOYEN, Format.GRAND}) {
+            for (Format f : new Format[]{Format.MOYEN_SANS_Q, Format.MOYEN_SANS_LIGNE, Format.MOYEN, Format.MOYEN_NET, Format.GRAND}) {
                 int h = besoin(constantes(f), police, pied);
                 if (h <= precedent) continue;
                 formats.put(new SizeF(PETIT_LARGEUR, h), vue(context, widgetId, f, m, maintenant));
@@ -120,6 +122,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
     static int[] constantes(Format f) {
         switch (f) {
             case GRAND: return GRAND;
+            case MOYEN_NET: return MOYEN_NET;
             case MOYEN: return MOYEN;
             case MOYEN_SANS_LIGNE: return MOYEN_SANS_LIGNE;
             default: return MOYEN_SANS_Q;
@@ -168,12 +171,18 @@ public class MhWidgetProvider extends AppWidgetProvider {
                     v.setViewVisibility(R.id.widget_q_paie, m.quatorzaineMontant.isEmpty() ? View.GONE : View.VISIBLE);
                     v.setTextViewText(R.id.widget_q_montant, m.quatorzaineMontant);
                 } else {
-                    boolean ligne = f == Format.MOYEN;
+                    boolean ligne = f == Format.MOYEN || f == Format.MOYEN_NET;
                     v.setViewVisibility(R.id.widget_q_ligne, ligne ? View.VISIBLE : View.GONE);
                     texte(v, R.id.widget_q_detail, ligne ? m.quatorzaineDetailCourt : "");
                     texte(v, R.id.widget_q_brut, ligne ? m.quatorzaineBrut : "");
                 }
             }
+
+            /* V37.9.1-D : net du relevé en cours (4 semaines) : formats MOYEN_NET et GRAND */
+            boolean net = (f == Format.MOYEN_NET || f == Format.GRAND) && !m.releveNetTitre.isEmpty();
+            v.setViewVisibility(R.id.widget_r, net ? View.VISIBLE : View.GONE);
+            v.setTextViewText(R.id.widget_r_titre, net ? m.releveNetTitre : "");
+            v.setTextViewText(R.id.widget_r_net, net ? m.releveNet : "");
 
             Intent add = new Intent(context, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("mh_deeplink", "jour");
             v.setOnClickPendingIntent(R.id.widget_add, PendingIntent.getActivity(context, widgetId + 10000, add, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));

@@ -114,6 +114,17 @@ public class WidgetAndroidTest {
         ok(v.quatorzaineMontant.equals("≈ 1 280 €"), "brut : 1 273,00 € + 21 min de HS 25 % à 21,25 €/h = 1 280,44 € → « " + v.quatorzaineMontant + " »");
         ok(v.releveTitre.endsWith(" · estimé") && v.releve.equals("≈ TTE 74h55 · HS 25 % 4h55 · HS 50 % 0h00") && v.brut.equals("≈ 1 280 €") && v.net.equals("≈ 1 012 €"),
            "relevé « " + v.releve + " », brut « " + v.brut + " », net « " + v.net + " » (coefficient du net conservé)");
+        System.out.println("V37.9.1-D : net du relevé en cours (4 semaines) sur le widget Service");
+        v = WidgetModele.construire(q29, t("2026-10-29T14:19:30"), Z, Collections.emptyList());
+        ok(v.releveNetTitre.equals("Relevé 19/10 → 15/11") && v.releveNet.equals("1\u202F100\u00A0€ net"), "juste après le calcul : « " + v.releveNetTitre + " » « " + v.releveNet + " » (total versé de l'application, sans « ≈ »)");
+        v = WidgetModele.construire(q29, t("2026-10-29T14:40:00"), Z, Collections.emptyList());
+        ok(v.releveNet.equals("≈ 1\u202F106\u00A0€ net"), "14h40 : 1 100,00 € + 21 min de HS 25 % (7,44 € brut × 0,79) = 1 105,88 € → « " + v.releveNet + " »");
+        String bul = q29.replace("\"totalCents\":110000,", "\"totalCents\":110000,\"bulletinNetCents\":262144,");
+        v = WidgetModele.construire(bul, t("2026-10-29T14:40:00"), Z, Collections.emptyList());
+        ok(!bul.equals(q29) && v.releveNet.equals("2\u202F621\u00A0€ net payé"), "bulletin du relevé importé : il fait foi, sans « ≈ » : « " + v.releveNet + " »");
+        String sansNet = q29.replace("\"netCents\":100567,\"totalCents\":110000,", "");
+        v = WidgetModele.construire(sansNet, t("2026-10-29T14:40:00"), Z, Collections.emptyList());
+        ok(!sansNet.equals(q29) && v.releveNetTitre.isEmpty() && v.releveNet.isEmpty(), "coefficient du net non réglé (pas de net) : ligne masquée, rien d'inventé");
         v = WidgetModele.construire(q29, t("2026-10-29T15:10:00"), Z, Collections.emptyList());
         ok(v.estimationMin == 36 && v.detail.equals("Pause 0h45 · TTE ≈ 6h15 · calcul 14h19"), "pause saisie 14h45 → 15h00 déduite : + 36 min (51 − 15), « " + v.detail + " »");
         String q69 = q29.replace("\"tteMin\":4474,\"objectifMin\":4200,\"restantMin\":0,\"hs25Min\":274", "\"tteMin\":4170,\"objectifMin\":4200,\"restantMin\":30,\"hs25Min\":0");

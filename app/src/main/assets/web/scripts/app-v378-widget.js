@@ -108,8 +108,16 @@
       brutCents:B?cents(B.tot):null,
       netCents:B&&coef>0?cents(B.netSal):null,
       totalCents:B&&coef>0?cents(B.netEst):null,
+      /* V37.9.1-D : net payé du bulletin de ce relevé (mois de sa date de fin), s'il est importé : il fait foi */
+      bulletinNetCents:bulletinNet(p.fin),
       provisoire:k<=p.fin
     };
+  }
+
+  function bulletinNet(fin){
+    const mois=String(fin||'').slice(0,7),b=safe(()=>(DB.bulletins||[]).find(x=>x&&x.mois===mois),null);
+    const n=b?Number(b.net):NaN;
+    return Number.isFinite(n)&&n>0?Math.round(n*100):null;
   }
 
   /* V37.8.1-B : quatorzaine en cours, chiffres du bandeau de l'Accueil (MH31.quatorzaine, collectPeriod) :
@@ -131,7 +139,9 @@
       const G=calcPer(debut,1).G,b=Number(brutOf(G).tot),plus=(c,n)=>Math.round((Number(brutOf({...G,[c]:num(G[c])+(n||60)}).tot)-b)*100);
       /* par heure : normales, HS, nuit, férié, IDAJ ; par unité (V37.9.0) : panier IR (part taxable), dimanche, journée d'habillage */
       return Number.isFinite(b)?{nor:plus('nor'),h25:plus('h25'),h50:plus('h50'),nuit:plus('nuit'),fer:plus('fer'),idaj:plus('idaj'),
-        ir:plus('ir',1),dim:plus('dim',1),hab:plus('hab',num(DB.s.hab))}:null;
+        ir:plus('ir',1),dim:plus('dim',1),hab:plus('hab',num(DB.s.hab)),
+        /* V37.9.1-D : ce qu'un panier IR de plus ajoute au total versé (netEst de brutOf : part taxable au net + part exonérée) */
+        irVerse:Math.round((Number(brutOf({...G,ir:num(G.ir)+1}).netEst)-Number(brutOf(G).netEst))*100)}:null;
     },null);
   }
 

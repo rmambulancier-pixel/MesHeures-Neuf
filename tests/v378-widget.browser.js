@@ -46,6 +46,10 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
       ok(w.releve.tteMin===ref.tte&&w.releve.hs25Min===ref.h25&&w.releve.hs50Min===ref.h50,'relevé : TTE, HS 25 %, HS 50 % = calcPer du relevé ('+w.releve.hs25Min+' / '+w.releve.hs50Min+' min)');
       ok(w.releve.brutCents===ref.brut&&w.releve.brutCents!==ref.paieBrut,'W2 : brut = celui du relevé ('+ref.brut/100+' €), pas celui de l’écran Paie ('+ref.paieBrut/100+' €)');
       ok(w.releve.netCents===ref.net&&w.releve.totalCents===ref.total&&w.releve.netCents<w.releve.totalCents,'W3 : net salaire ('+ref.net/100+' €) distinct du total versé ('+ref.total/100+' €)');
+      ok(w.releve.bulletinNetCents===null,'V37.9.1-D : aucun bulletin importé : pas de net payé (le widget montre le total versé estimé)');
+      const bn=await pg.evaluate(()=>{DB.bulletins=[{mois:'2026-08',net:2108.84},{mois:'2026-09',net:2722.62}];return MHWidget.donnees().releve.bulletinNetCents});
+      ok(bn===272262,'V37.9.1-D : bulletin de septembre (mois de fin du relevé 24/08 → 20/09) : net payé 2 722,62 € repris, août ignoré ('+bn+')');
+      await pg.evaluate(()=>{DB.bulletins=[]});
       const sem=await pg.evaluate(()=>{let t=0;for(let i=0;i<7;i++)t+=cd(addD('2026-09-07',i)).tte;return Math.round(t)});
       ok(w.semaine.debut==='2026-09-07'&&w.semaine.fin==='2026-09-13'&&w.semaine.tteMin===sem&&w.semaine.maxMin===2880,'semaine du 07/09 : '+w.semaine.tteMin+' min, plafond 48 h');
       const js=await pg.evaluate(()=>[0,1,2,3,4,5,6].map(i=>{const k=addD('2026-09-07',i);return {date:k,tte:Math.round(cd(k).tte),t:(DB.days[k]||{}).t||''}}));
@@ -116,7 +120,7 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
         return Object.fromEntries((r.stdout||'').trim().split('\n').map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1)]))};
       const est=vue(w1,w2.genereLe),off=vue(w2,w2.genereLe),E='≈ ';
       ok(off.estimationMin==='0'&&est.estimationMin===String(Math.round((w2.jour.tteMin-w1.jour.tteMin))),'estimation : + '+est.estimationMin+' min = TTE recalculé par l’application (+ '+(w2.jour.tteMin-w1.jour.tteMin)+' min, pause déduite)');
-      for(const k of ['semaineTotal','quatorzaineTotal','quatorzaineDetail','quatorzaineMontant','releve','brut','net'])
+      for(const k of ['semaineTotal','quatorzaineTotal','quatorzaineDetail','quatorzaineMontant','releve','brut','net','releveNet'])
         ok(est[k]===E+off[k],k+' : estimé « '+est[k]+' » = calcul de l’application « '+off[k]+' »');
       ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}
     else console.log('  --  javac indisponible : partie 4 ignorée');
@@ -141,7 +145,8 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
         return Object.fromEntries((r.stdout||'').trim().split('\n').map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1)]))};
       const est=vue(w1,w2.genereLe),off=vue(w2,w2.genereLe),E='≈ ';
       ok(est.estimationMin===String(w2.jour.tteMin-w1.jour.tteMin),'estimation : + '+est.estimationMin+' min = TTE recalculé (+ '+(w2.jour.tteMin-w1.jour.tteMin)+' min)');
-      for(const k of ['quatorzaineMontant','brut','net'])ok(est[k]===E+off[k],k+' : estimé « '+est[k]+' » = calcul de l’application « '+off[k]+' » (panier, nuit, IDAJ, férié compris)');
+      for(const k of ['quatorzaineMontant','brut','net','releveNet'])ok(est[k]===E+off[k],k+' : estimé « '+est[k]+' » = calcul de l’application « '+off[k]+' » (panier, nuit, IDAJ, férié compris)');
+      ok(/ net$/.test(off.releveNet||'')&&w2.quatorzaine.tauxHeureCents.irVerse>w2.quatorzaine.tauxHeureCents.ir,'V37.9.1-D : net du relevé « '+off.releveNet+' » ; un panier IR ajoute '+w2.quatorzaine.tauxHeureCents.irVerse/100+' € au total versé (part exonérée comprise)');
       for(const k of ['semaineTotal','quatorzaineTotal','quatorzaineDetail','releve'])ok(est[k]===E+off[k],k+' : « '+est[k]+' »');
       /* contrôle : sans ces éléments, l'estimation du brut serait fausse (le test serait sans objet) */
       const sans=JSON.parse(JSON.stringify(w1));delete sans.regles;sans.jour.ferie=false;sans.jour.repas={choix:'NON',compte:0};

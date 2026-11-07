@@ -77,6 +77,15 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- V37.9.1-D : net du relevé en cours (4 semaines) -->
+        <LinearLayout android:id="@+id/widget_r" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
+            <TextView android:id="@+id/widget_r_titre" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:textSize="12sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif" android:maxLines="1" android:ellipsize="end"/>
+            <TextView android:id="@+id/widget_r_net" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+                android:textSize="15sp" android:textColor="@color/wg_on" android:fontFamily="sans-serif-medium" android:maxLines="1"/>
+        </LinearLayout>
+
         <TextView android:id="@+id/widget_pied" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
             android:textSize="12sp" android:textColor="@color/wg_onv" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>
     </LinearLayout>
