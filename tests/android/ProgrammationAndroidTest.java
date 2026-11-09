@@ -67,6 +67,29 @@ public final class ProgrammationAndroidTest {
         t("à 07:00 : début dû, prochaine = 15:00", ProgrammationPlan.dues(its, ms(J + " 07:00"), vide).size() == 1 && !ProgrammationPlan.dues(its, ms(J + " 07:00"), vide).get(0).fin);
         t("après 15:00, début jamais notifié : une seule action de fin avec début inclus", ProgrammationPlan.dues(its, ms(J + " 16:00"), vide).size() == 1 && ProgrammationPlan.dues(its, ms(J + " 16:00"), vide).get(0).fin && ProgrammationPlan.dues(its, ms(J + " 16:00"), vide).get(0).debutAussi);
 
+        System.out.println("V37.9.1-E : libellé corrigé pendant le service (capture du 07/11 : « Condo m démarré à 08:00 »)");
+        {
+            Map<String, Object> dc = new HashMap<>(); Tel c = new Tel(dc); String K = "2026-11-07";
+            horloge(K + " 07:00"); ProgrammationNative.synchroniser(c, ligne(K, K + " 08:00", K + " 20:00", "programme", "Condo m"));
+            horloge(K + " 08:00"); ProgrammationNative.appliquer(c, "alarme");
+            Notification n0 = c.notifs.affichees.values().iterator().next();
+            t("08:00 : « Condo m démarré à 08:00 » (programmation faite avant la correction)", String.valueOf(n0.texte).startsWith("Condo m démarré à 08:00"));
+            horloge(K + " 10:00"); int j0 = c.notifs.journal.size();
+            ProgrammationNative.synchroniser(c, ligne(K, K + " 08:00", K + " 20:00", "demarre", "Condom"));
+            Notification n1 = c.notifs.affichees.values().iterator().next();
+            t("10:00, l'application transmet « Condom » : notification mise à jour, même identifiant, chronomètre depuis 08:00, sans nouvelle alerte",
+              c.notifs.affichees.size() == 1 && c.notifs.journal.size() == j0 + 1 && String.valueOf(n1.texte).equals("Condom démarré à 08:00 · fin programmée 20:00") && n1.quand == ms(K + " 08:00") && n1.uneFois && n1.ongoing);
+            ProgrammationNative.synchroniser(c, ligne(K, K + " 08:00", K + " 20:00", "demarre", "Condom")); ProgrammationNative.appliquer(c, "alarme");
+            t("même libellé : aucune nouvelle notification", c.notifs.journal.size() == j0 + 1);
+            Map<String, Object> dv = new HashMap<>(); Tel v = new Tel(dv);
+            horloge(K + " 07:00"); ProgrammationNative.synchroniser(v, ligne(K, K + " 08:00", K + " 20:00", "programme", "Condo m"));
+            horloge(K + " 08:00"); ProgrammationNative.appliquer(v, "alarme"); dv.remove("libelles");   /* notification posée par 37.9.1 ou avant */
+            horloge(K + " 18:00"); ProgrammationNative.synchroniser(v, ligne(K, K + " 08:00", K + " 20:00", "demarre", "Condom"));
+            t("notification posée avant 37.9.1-E (libellé affiché inconnu) : mise à jour une fois", String.valueOf(v.notifs.affichees.values().iterator().next().texte).startsWith("Condom démarré"));
+            horloge(K + " 20:00"); ProgrammationNative.appliquer(c, "alarme");
+            t("20:00 : « Service terminé » avec le libellé corrigé", c.notifs.affichees.size() == 1 && String.valueOf(c.notifs.affichees.values().iterator().next().texte).startsWith("Condom : fin programmée à 20:00"));
+        }
+
         System.out.println("Alarme et notification (Android 17, alarme exacte accordée)");
         Tel tel = new Tel(d);
         horloge(J + " 06:00");

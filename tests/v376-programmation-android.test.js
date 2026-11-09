@@ -49,6 +49,16 @@ t('service de nuit : fin le lendemain ; démarré : état « demarre » ; arrêt
   const d=A.DB.days['2026-10-12'];d.fin='23:10';d.running=false;d.startEpoch=0;A.ctx.__x.DB;A.ctx.MH30DataEngine.invalidate('save');
   assert.equal(A.calls[A.calls.length-1],'')});
 t('libellé nettoyé : le séparateur et les retours à la ligne ne peuvent pas casser le format',()=>{const A=charger({statut:'37|1|1|0|0|0'});A.P.programmer('2026-10-13',{deb:'07:00',fin:'15:00',source:{type:'prevu',libelle:'Samu|\n08:00'}});const l=A.calls[A.calls.length-1];assert.equal(l.split('\n').length,1);assert.equal(l.split('|').length,5)});
+t('V37.9.1-E : programmation reprise du Prévu avant 37.9.1-D (« Condo m ») : Android reçoit « Condom » ; donnée enregistrée inchangée',()=>{
+  const A=charger({statut:'37|1|1|0|0|0'});vm.runInContext(fs.readFileSync(path.join(WEB,'app-v372-planning.js'),'utf8'),A.ctx,{filename:'app-v372-planning.js'});
+  assert.ok(A.P.programmer('2026-10-13',{deb:'08:00',fin:'20:00',source:{type:'prevu',libelle:'Condo m',prevuType:'GARDE_COMMERCIALE'}}).ok);
+  assert.ok(A.calls[A.calls.length-1].endsWith('|programme|Condom'),A.calls[A.calls.length-1]);
+  assert.equal(A.DB.days['2026-10-13'].prog.source.libelle,'Condo m','source enregistrée non modifiée');
+  assert.ok(/depuis Prévu : Condom/.test(A.P.carte('2026-10-13')),'carte de la journée');
+  assert.equal(A.P.libelleSource({source:{type:'prevu',libelle:'Jour 7h',prevuType:'JOUR'}}),'Jour 7h','« Jour {h}h » : libellé lu conservé');
+  assert.equal(A.P.libelleSource({source:{type:'saisie',libelle:'Truc'}}),'Truc');
+  const B=charger({statut:'37|1|1|0|0|0'});B.P.programmer('2026-10-13',{deb:'08:00',fin:'20:00',source:{type:'prevu',libelle:'Condo m',prevuType:'GARDE_COMMERCIALE'}});
+  assert.ok(B.calls[B.calls.length-1].endsWith('|Condo m'),'sans module Planning : libellé enregistré, aucune erreur')});
 t('statut Android lu : API, notifications, alarme exacte, échéances',()=>{const A=charger({statut:'37|1|0|111|222|333'});assert.deepEqual(JSON.parse(JSON.stringify(A.P.androidStatut())),{sdk:37,notifications:true,alarmeExacte:false,derniereAlarme:111,dernierDemarrage:222,prochaine:333})});
 t('carte : avertissements quand les notifications ou l\'alarme exacte manquent, rien quand tout est actif',()=>{
   const bon=charger({statut:'37|1|1|0|0|0'});bon.P.programmer('2026-10-13',{deb:'07:00',fin:'15:00'});assert.ok(!/Notifications non autorisées|Alarme exacte/.test(bon.P.carte('2026-10-13')));
