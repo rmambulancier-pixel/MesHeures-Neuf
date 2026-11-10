@@ -96,7 +96,7 @@
       valider:x=>String(x.p).length<8?'❌ 8 caractères au moins.':x.p!==x.p2?'❌ Les mots de passe ne correspondent pas.':null});
     else{const p=prompt('Mot de passe de la sauvegarde automatique (8 caractères au moins) :');if(!p)return false;if(prompt('Confirme le mot de passe :')!==p){alert('❌ Les mots de passe ne correspondent pas.');return false}v={p}}
     if(!v)return false;
-    await definirCle(v.p);rendre();
+    await definirCle(v.p);await rendre();
     if(etatNatif()&&etatNatif().choisi){const r=await sauvegarder(true);informer('Sauvegarde automatique',r.ok?'✅ Mot de passe enregistré, première sauvegarde faite.':'❌ Sauvegarde impossible : '+r.raison)}
     return true;
   }
@@ -109,7 +109,7 @@
     const msg='La sauvegarde automatique s’arrête : l’emplacement et la clé sont oubliés sur ce téléphone. Le fichier déjà écrit reste où il est.';
     const ok=dlg()?await dlg().confirmer({titre:'Arrêter la sauvegarde automatique',message:msg,action:'Arrêter',annuler:'Continuer'}):confirm(msg);
     if(!ok)return false;
-    safe(()=>pont().sauvegardeOublier());await cleEcrire(null);[LS.emp,LS.ok,LS.err].forEach(k=>lsSet(k,''));rendre();return true;
+    safe(()=>pont().sauvegardeOublier());await cleEcrire(null);[LS.emp,LS.ok,LS.err].forEach(k=>lsSet(k,''));await rendre();return true;
   }
 
   /* ---------- carte (Réglages) ---------- */

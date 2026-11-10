@@ -87,7 +87,8 @@ srv.listen(0,async()=>{
       await pg.evaluate(()=>{__S.panne=''});
       /* arrêt */
       await pg.evaluate(()=>tab('reg'));await pg.clock.runFor(300);await pg.locator('#s-reg [data-k="arreter"]').click();await dialogue(pg,{});
-      ok(/Inactive/.test(await carte(pg))&&await pg.evaluate(async()=>!(await MHSauvegardeAuto.etat()).cle),'arrêt : emplacement et clé oubliés');
+      const arret=await pg.waitForFunction(async()=>{const c=document.querySelector('#s-reg [data-k="sauvegarde-auto"]');return !!c&&/Inactive/.test(c.innerText)&&!(await MHSauvegardeAuto.etat()).cle},null,{timeout:5000,polling:100}).then(()=>true,()=>false);
+      ok(arret,'arrêt : emplacement et clé oubliés');
       ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}
   }catch(e){fails++;console.log('FAIL  exception : '+(e&&e.stack||e))}
   finally{await b.close();srv.close()}
