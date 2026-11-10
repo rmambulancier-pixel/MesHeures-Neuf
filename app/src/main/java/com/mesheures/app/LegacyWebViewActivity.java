@@ -474,6 +474,37 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             }
         }
 
+        /* V38.0.0 — actions faites hors de l'application (boutons de la notification et du widget) : journal lu, appliqué
+         * aux journées par le JavaScript, puis acquitté. actionsAjouter : mêmes boutons depuis l'application. */
+        @JavascriptInterface
+        public String actionsLire() {
+            try {
+                return com.mesheures.app.programmation.ProgrammationNative.actionsLire(LegacyWebViewActivity.this);
+            } catch (Exception e) {
+                android.util.Log.e("MesHeuresProgrammation", "actionsLire", e);
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void actionsAcquitter(String lignes) {
+            try {
+                com.mesheures.app.programmation.ProgrammationNative.actionsAcquitter(LegacyWebViewActivity.this, lignes);
+            } catch (Exception e) {
+                android.util.Log.e("MesHeuresProgrammation", "actionsAcquitter", e);
+            }
+        }
+
+        @JavascriptInterface
+        public void actionsAjouter(String k, String type) {
+            try {
+                if (type != null && type.length() == 1 && "PR".indexOf(type.charAt(0)) >= 0)
+                    com.mesheures.app.programmation.ProgrammationNative.action(LegacyWebViewActivity.this, k, type.charAt(0));
+            } catch (Exception e) {
+                android.util.Log.e("MesHeuresProgrammation", "actionsAjouter", e);
+            }
+        }
+
         @JavascriptInterface
         public String programmationStatut() {
             try {

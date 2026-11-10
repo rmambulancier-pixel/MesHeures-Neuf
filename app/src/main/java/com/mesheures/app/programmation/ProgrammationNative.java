@@ -51,6 +51,10 @@ public final class ProgrammationNative {
         List<ProgrammationPlan.Item> items = ProgrammationPlan.parse(p.getString("lignes", ""));
         Set<String> marques = ProgrammationPlan.lireMarques(p.getString("marques", ""));
         java.util.Map<String, String> affiches = ProgrammationPlan.lireLibelles(p.getString("libelles", ""));
+        /* V38.0.0 : actions faites depuis la notification ou le widget (pause, reprise, fin de service) */
+        List<ActionsPlan.Entree> journal = ActionsPlan.purger(ActionsPlan.parse(p.getString("actions", "")), now);
+        String[] demande = demandeFin(p, now);
+        items = ActionsPlan.avecFins(items, journal);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if ("demarrage".equals(origine)) {
             /* Redémarrage ou mise à jour : Android a effacé les notifications. Les services encore en cours (début notifié, fin non notifiée) sont réaffichés. */
@@ -60,12 +64,15 @@ public final class ProgrammationNative {
         try {
             for (String k : ProgrammationPlan.aRetirer(marques, items)) { if (nm != null) nm.cancel(idNotification(k)); marques.remove(ProgrammationPlan.cleDebut(k)); }
             for (ProgrammationPlan.Action a : ProgrammationPlan.dues(items, now, marques)) {
-                notifier(c, nm, a, affiches);
+                notifier(c, nm, a, affiches, journal, demande);
                 if (a.debutAussi || !a.fin) marques.add(ProgrammationPlan.cleDebut(a.item.k));
                 if (a.fin) marques.add(ProgrammationPlan.cleFin(a.item.k));
             }
             /* V37.9.1-E : libellé corrigé par l'application pendant le service : notification mise à jour */
-            for (ProgrammationPlan.Item it : ProgrammationPlan.libellesChanges(items, now, marques, affiches)) notifier(c, nm, new ProgrammationPlan.Action(it, false, false), affiches);
+            /* V38.0.0 : de même quand une pause commence ou finit, ou qu'une fin de service attend sa confirmation */
+            java.util.Map<String, String> voulues = new java.util.HashMap<>();
+            for (ProgrammationPlan.Item it : items) voulues.put(it.k, ActionsPlan.signature(it.libelle, ActionsPlan.etat(journal, it.k), demandePour(demande, it.k)));
+            for (ProgrammationPlan.Item it : ProgrammationPlan.libellesChanges(items, now, marques, affiches, voulues)) notifier(c, nm, new ProgrammationPlan.Action(it, false, false), affiches, journal, demande);
         } catch (RuntimeException e) {
             android.util.Log.e("MesHeuresProgrammation", "notification", e);
         }
@@ -73,7 +80,8 @@ public final class ProgrammationNative {
         java.util.Set<String> cles = new java.util.HashSet<>();
         for (ProgrammationPlan.Item it : items) cles.add(it.k);
         affiches.keySet().retainAll(cles);
-        SharedPreferences.Editor ed = p.edit().putString("marques", ProgrammationPlan.ecrireMarques(marques)).putString("libelles", ProgrammationPlan.ecrireLibelles(affiches));
+        SharedPreferences.Editor ed = p.edit().putString("marques", ProgrammationPlan.ecrireMarques(marques)).putString("libelles", ProgrammationPlan.ecrireLibelles(affiches))
+                .putString("actions", ActionsPlan.ecrire(journal)).putString("demandeFin", demande == null ? "" : demande[0] + "|" + demande[1]);
         if ("alarme".equals(origine)) ed.putLong("derniereAlarme", now);
         if ("demarrage".equals(origine)) ed.putLong("dernierDemarrage", now);
         long prochaine = ProgrammationPlan.prochaine(items, now, marques);
@@ -85,7 +93,8 @@ public final class ProgrammationNative {
 
     static int idNotification(String k) { return 3000 + Math.abs(k.hashCode() % 90000); }
 
-    private static void notifier(Context c, NotificationManager nm, ProgrammationPlan.Action a, java.util.Map<String, String> affiches) {
+    private static void notifier(Context c, NotificationManager nm, ProgrammationPlan.Action a, java.util.Map<String, String> affiches,
+                                 List<ActionsPlan.Entree> journal, String[] demande) {
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CANAL, "Services programmés", NotificationManager.IMPORTANCE_DEFAULT));
         if (Build.VERSION.SDK_INT >= 24 && !nm.areNotificationsEnabled()) return;
@@ -94,15 +103,89 @@ public final class ProgrammationNative {
         Intent ouvrir = new Intent(c, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(c, idNotification(a.item.k), ouvrir, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = new Notification.Builder(c, CANAL).setSmallIcon(R.drawable.ic_programmation).setContentIntent(pi).setCategory(Notification.CATEGORY_STATUS);
+        ActionsPlan.Etat etat = ActionsPlan.etat(journal, a.item.k);
+        long demandee = demandePour(demande, a.item.k);
         if (a.fin) {
-            b.setContentTitle("Service terminé").setContentText(libelle + " : fin programmée à " + f.format(new Date(a.item.finMs)))
+            /* fin demandée par l'utilisateur (bouton) : dite comme telle ; l'application l'écrira dans la journée à son ouverture */
+            b.setContentTitle("Service terminé").setContentText(etat.fin > 0 ? libelle + " : terminé à " + f.format(new Date(etat.fin)) + " · ouvre MesHeures pour confirmer"
+                    : libelle + " : fin programmée à " + f.format(new Date(a.item.finMs)))
              .setWhen(a.item.finMs).setShowWhen(true).setOngoing(false).setAutoCancel(true);
+            affiches.put(a.item.k, a.item.libelle == null ? "" : a.item.libelle);
         } else {
-            b.setContentTitle("Service en cours").setContentText(libelle + " démarré à " + f.format(new Date(a.item.debMs)) + (a.item.finMs > 0 ? " · fin programmée " + f.format(new Date(a.item.finMs)) : " · arrêt manuel"))
-             .setWhen(a.item.debMs).setUsesChronometer(true).setShowWhen(true).setOngoing(true).setOnlyAlertOnce(true);
+            String debut = libelle + " démarré à " + f.format(new Date(a.item.debMs));
+            b.setWhen(a.item.debMs).setUsesChronometer(true).setShowWhen(true).setOngoing(true).setOnlyAlertOnce(true);
+            if (demandee > 0) {
+                /* fin de service : jamais sur un seul appui */
+                b.setContentTitle("Terminer le service ?").setContentText("Fin de service à " + f.format(new Date(demandee)) + " · " + debut);
+                b.addAction(0, "Confirmer la fin", intentAction(c, a.item.k, 'F'));
+                b.addAction(0, "Annuler", intentAction(c, a.item.k, 'A'));
+            } else {
+                b.setContentTitle(etat.enPause ? "En pause" : "Service en cours").setContentText(etat.enPause ? debut + " · en pause depuis " + f.format(new Date(etat.pauseDepuis))
+                        : debut + (a.item.finMs > 0 ? " · fin programmée " + f.format(new Date(a.item.finMs)) : " · arrêt manuel"));
+                b.addAction(0, etat.enPause ? "Fin de pause" : "Pause", intentAction(c, a.item.k, etat.enPause ? ActionsPlan.REPRISE : ActionsPlan.PAUSE));
+                b.addAction(0, "Fin de service", intentAction(c, a.item.k, 'D'));
+            }
+            affiches.put(a.item.k, ActionsPlan.signature(a.item.libelle, etat, demandee));
         }
         nm.notify(idNotification(a.item.k), b.build());
-        affiches.put(a.item.k, a.item.libelle == null ? "" : a.item.libelle);
+    }
+
+    /* ---------- V38.0.0 : boutons de la notification et du widget ---------- */
+    public static final String ACTION_BOUTON = "com.mesheures.app.programmation.BOUTON";
+    static final long DEMANDE_MS = 120_000L;   /* une fin de service non confirmée en deux minutes est abandonnée */
+
+    /** Intention d'un bouton : P pause, R reprise, D demande de fin, F fin confirmée, A demande annulée. */
+    public static PendingIntent intentAction(Context c, String k, char type) {
+        Intent i = new Intent(c, ActionsReceiver.class);
+        i.setAction(ACTION_BOUTON + "." + type);
+        i.putExtra("k", k);
+        i.putExtra("type", String.valueOf(type));
+        return PendingIntent.getBroadcast(c, idNotification(k) * 8 + "PRDFA".indexOf(type), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static String[] demandeFin(SharedPreferences p, long now) {
+        String[] v = p.getString("demandeFin", "").split("\\|");
+        try { if (v.length == 2 && v[0].matches("\\d{4}-\\d{2}-\\d{2}") && now - Long.parseLong(v[1]) < DEMANDE_MS && now >= Long.parseLong(v[1])) return v; }
+        catch (NumberFormatException ignore) { /* demande illisible : abandonnée */ }
+        return null;
+    }
+    private static long demandePour(String[] demande, String k) { return demande != null && demande[0].equals(k) ? Long.parseLong(demande[1]) : 0L; }
+
+    /** Appui sur un bouton. Rien n'est écrit dans les journées : le journal est appliqué par l'application à son ouverture. */
+    public static synchronized void action(Context c, String k, char type) {
+        if (k == null || !k.matches("\\d{4}-\\d{2}-\\d{2}")) return;
+        long now = horloge.getAsLong();
+        SharedPreferences p = prefs(c);
+        List<ActionsPlan.Entree> journal = ActionsPlan.purger(ActionsPlan.parse(p.getString("actions", "")), now);
+        String[] demande = demandeFin(p, now);
+        SharedPreferences.Editor ed = p.edit();
+        if (type == 'D') {
+            if (ActionsPlan.admise(ActionsPlan.etat(journal, k), ActionsPlan.FIN)) ed.putString("demandeFin", k + "|" + now);
+        } else if (type == 'A') {
+            ed.putString("demandeFin", "");
+        } else if (type == ActionsPlan.FIN) {
+            /* l'heure de fin est celle du premier appui (« Fin de service »), pas celle de la confirmation */
+            long quand = demandePour(demande, k) > 0 ? demandePour(demande, k) : now;
+            ed.putString("actions", ActionsPlan.ecrire(ActionsPlan.ajouter(journal, k, ActionsPlan.FIN, quand))).putString("demandeFin", "");
+        } else if (type == ActionsPlan.PAUSE || type == ActionsPlan.REPRISE) {
+            ed.putString("actions", ActionsPlan.ecrire(ActionsPlan.ajouter(journal, k, type, now)));
+        } else {
+            return;
+        }
+        ed.apply();
+        appliquer(c, "action");
+    }
+
+    /** Journal des actions en attente (lu par l'application et par le widget). */
+    public static String actionsLire(Context c) {
+        return ActionsPlan.ecrire(ActionsPlan.purger(ActionsPlan.parse(prefs(c).getString("actions", "")), horloge.getAsLong()));
+    }
+
+    /** L'application a écrit ces actions dans la journée : elles quittent le journal. */
+    public static synchronized void actionsAcquitter(Context c, String lignes) {
+        SharedPreferences p = prefs(c);
+        p.edit().putString("actions", ActionsPlan.ecrire(ActionsPlan.acquitter(ActionsPlan.parse(p.getString("actions", "")), lignes))).apply();
+        appliquer(c, "sync");
     }
 
     private static PendingIntent intentAlarme(Context c) {

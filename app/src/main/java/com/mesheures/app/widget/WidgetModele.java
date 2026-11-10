@@ -75,6 +75,10 @@ public final class WidgetModele {
         public boolean estimation = false;      /* au moins une valeur estimée depuis le dernier calcul de l'application */
         public boolean estimationEnCours = false; /* service en cours : nouvelle estimation chaque minute */
         public int estimationMin = 0;           /* minutes de TTE ajoutées depuis le dernier calcul */
+        /* V38.0.0 : bouton du widget pendant un service (journal des actions, appliqué par l'application à son ouverture) */
+        public String actionLibelle = "";       /* « Pause » ou « Reprise » ; vide : pas de bouton */
+        public char actionType = 0;             /* ActionsPlan.PAUSE ou REPRISE */
+        public String actionCle = "";           /* clé du service (date de son début) */
     }
 
     /** V37.8.1-D : temps de travail écoulé depuis le dernier calcul de l'application, pauses saisies déduites. */
@@ -88,13 +92,19 @@ public final class WidgetModele {
         /* V37.9.0 : éléments de paie gagnés depuis le dernier calcul (règles de cdRaw) */
         double nuit = 0, idaj = 0, ferie = 0;   /* minutes */
         int paniers = 0, dimanches = 0, journees = 0;
+        /* V38.0.0 : service concerné et actions en attente (pause ouverte, fin demandée) */
+        String cle = "";
+        double tteResume = 0;       /* TTE du dernier calcul de l'application (service connu d'elle) */
+        com.mesheures.app.programmation.ActionsPlan.Etat actions = new com.mesheures.app.programmation.ActionsPlan.Etat();
     }
     static final long JOUR_MS = 24L * 3600_000L;
 
     static Estimation estimer(Map<String, Object> jour, boolean frais, long genere, long maintenant, ZoneId zone,
                               List<ProgrammationPlan.Item> programmes) { return estimer(jour, null, frais, genere, maintenant, zone, programmes); }
     static Estimation estimer(Map<String, Object> jour, Map<String, Object> regles, boolean frais, long genere, long maintenant, ZoneId zone,
-                              List<ProgrammationPlan.Item> programmes) {
+                              List<ProgrammationPlan.Item> programmes) { return estimer(jour, regles, frais, genere, maintenant, zone, programmes, null); }
+    static Estimation estimer(Map<String, Object> jour, Map<String, Object> regles, boolean frais, long genere, long maintenant, ZoneId zone,
+                              List<ProgrammationPlan.Item> programmes, List<com.mesheures.app.programmation.ActionsPlan.Entree> journal) {
         Estimation e = new Estimation();
         ProgrammationPlan.Item natif = null;
         if (programmes != null) for (ProgrammationPlan.Item it : programmes) {
@@ -105,24 +115,34 @@ public final class WidgetModele {
         List<long[]> pauses = new ArrayList<>();
         if (frais && jour != null && bool(jour, "enService") && genere > 0) {
             deb = genere; base = nombre(jour, "ampMin") - nombre(jour, "pauseMin"); resume = nombre(jour, "tteMin");
-            e.resume = true; e.jour = date(texte(jour, "date"));
+            e.resume = true; e.jour = date(texte(jour, "date")); e.cle = texte(jour, "date"); e.tteResume = resume;
             Object l = jour.get("pauses");
             if (l instanceof List) for (Object x : (List<?>) l) if (x instanceof List && ((List<?>) x).size() == 2
                     && ((List<?>) x).get(0) instanceof Double && ((List<?>) x).get(1) instanceof Double)
                 pauses.add(new long[]{((Double) ((List<?>) x).get(0)).longValue(), ((Double) ((List<?>) x).get(1)).longValue()});
             if (natif != null && natif.finMs > 0) { e.finProgrammee = natif.finMs; if (natif.finMs <= maintenant) fin = natif.finMs; }
         } else if (natif != null && natif.debMs > genere) {
-            deb = natif.debMs; base = 0; resume = 0; plancher = 0;
+            deb = natif.debMs; base = 0; resume = 0; plancher = 0; e.cle = natif.k;
             e.jour = Instant.ofEpochMilli(natif.debMs).atZone(zone).toLocalDate();
             if (natif.finMs > 0) { e.finProgrammee = natif.finMs; if (natif.finMs <= maintenant) fin = natif.finMs; }
         } else {
             return e;
         }
+        /* V38.0.0 : pauses et fin de service du journal (boutons), pas encore écrites dans la journée par l'application */
+        e.actions = com.mesheures.app.programmation.ActionsPlan.etat(journal, e.cle);
+        long debutService = e.resume ? (long) nombre(jour, "debutEpoch") : deb;
+        List<long[]> boutons = new ArrayList<>(e.actions.pauses);
+        if (e.actions.enPause) boutons.add(new long[]{e.actions.pauseDepuis, maintenant});
+        if (e.actions.fin > 0 && e.actions.fin < fin) fin = Math.max(deb, e.actions.fin);
         fin = Math.min(fin, deb + JOUR_MS);
-        if (fin <= deb) { e.enCours = fin == maintenant; return e; }
+        if (fin <= deb && boutons.isEmpty()) { e.enCours = fin == maintenant; return e; }
+        if (fin < deb) fin = deb;
         /* en minutes d'horloge, comme l'application (heure début et heure courante en HH:MM) */
         long m0 = Math.floorDiv(deb, 60000L), m1 = Math.floorDiv(fin, 60000L), pause = 0;
         for (long[] p : pauses) pause += Math.max(0, Math.min(m1, Math.floorDiv(p[1], 60000L)) - Math.max(m0, Math.floorDiv(p[0], 60000L)));
+        /* une pause du journal compte en entier depuis le début du service : le dernier calcul de l'application ne la connaît pas */
+        long ms0 = Math.floorDiv(Math.min(debutService > 0 ? debutService : deb, deb), 60000L);
+        for (long[] p : boutons) pause += Math.max(0, Math.min(m1, Math.floorDiv(p[1], 60000L)) - Math.max(ms0, Math.floorDiv(p[0], 60000L)));
         double ecoule = m1 - m0 - pause;
         e.pauseEnPlus = pause;
         e.delta = (int) Math.max(0, Math.round(Math.max(plancher, base + ecoule) - resume));
@@ -168,6 +188,11 @@ public final class WidgetModele {
     static final String E = "≈ ";
 
     public static Vue construire(String json, long maintenant, ZoneId zone, List<ProgrammationPlan.Item> programmes) {
+        return construire(json, maintenant, zone, programmes, null);
+    }
+    /** V38.0.0 : journal = actions faites depuis la notification ou le widget, en attente de l'application. */
+    public static Vue construire(String json, long maintenant, ZoneId zone, List<ProgrammationPlan.Item> programmes,
+                                 List<com.mesheures.app.programmation.ActionsPlan.Entree> journal) {
         Vue v = new Vue();
         LocalDate auj = Instant.ofEpochMilli(maintenant).atZone(zone).toLocalDate();
         v.titre = jourLong(auj);
@@ -177,6 +202,7 @@ public final class WidgetModele {
             v.perime = true;
             v.principal = "Ouvre MesHeures pour afficher tes heures";
             serviceNatif(v, null, 0L, maintenant, zone, programmes, auj);
+            actions(v, estimer(null, null, false, 0L, maintenant, zone, programmes, journal), maintenant, zone);
             return v;
         }
         LocalDate date = date(texte(o, "date"));
@@ -211,7 +237,7 @@ public final class WidgetModele {
         serviceNatif(v, jour, frais ? genere : 0L, maintenant, zone, programmes, auj);
 
         /* V37.8.1-D : estimation au fil du chronomètre ; le prochain calcul de l'application la remplace */
-        Estimation est = estimer(jour, objet(o, "regles"), frais, genere, maintenant, zone, programmes);
+        Estimation est = estimer(jour, objet(o, "regles"), frais, genere, maintenant, zone, programmes, journal);
         int dEst = est.delta;
         v.estimation = dEst > 0;
         v.estimationEnCours = est.enCours;
@@ -227,6 +253,8 @@ public final class WidgetModele {
                 v.detail = "TTE " + E + hm(dEst) + (est.finProgrammee > 0 ? " · fin programmée " + heure(Instant.ofEpochMilli(est.finProgrammee).atZone(zone)) : " · arrêt manuel");
             }
         }
+
+        actions(v, est, maintenant, zone);
 
         /* Prochain service : celui du résumé, ou un service programmé plus proche connu d'Android */
         String prochainTxt = "";
@@ -356,6 +384,28 @@ public final class WidgetModele {
         /* V37.8.0 : pied seulement quand il faut agir (résumé d'un autre jour) ; sinon la place sert au relevé. */
         v.pied = frais ? "" : (date == null ? "Ouvre MesHeures" : "Données du " + court(date) + " · ouvre MesHeures");
         return v;
+    }
+
+    /** V38.0.0 : état du service d'après le journal des actions (pause en cours, fin demandée) et bouton à proposer. */
+    private static void actions(Vue v, Estimation est, long maintenant, ZoneId zone) {
+        if (est.cle.isEmpty()) return;
+        com.mesheures.app.programmation.ActionsPlan.Etat a = est.actions;
+        if (a.fin > 0) {
+            if (!"EN SERVICE".equals(v.etat)) return;
+            v.etat = ""; v.chronoDepuis = 0L;
+            v.principal = "Service terminé à " + heure(Instant.ofEpochMilli(a.fin).atZone(zone));
+            v.detail = (est.delta > 0 || est.resume ? "TTE " + E + hm((est.resume ? est.tteResume : 0) + est.delta) + " · " : "") + "ouvre MesHeures pour confirmer";
+            return;
+        }
+        if (!"EN SERVICE".equals(v.etat)) return;
+        v.actionCle = est.cle;
+        if (a.enPause) {
+            v.etat = "EN PAUSE";
+            v.principal = "En pause depuis " + heure(Instant.ofEpochMilli(a.pauseDepuis).atZone(zone));
+            v.actionType = com.mesheures.app.programmation.ActionsPlan.REPRISE; v.actionLibelle = "Reprise";
+        } else {
+            v.actionType = com.mesheures.app.programmation.ActionsPlan.PAUSE; v.actionLibelle = "Pause";
+        }
     }
 
     /** Service programmé démarré (ou terminé) par l'alarme après le dernier résumé : il prime sur le résumé. */

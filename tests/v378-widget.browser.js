@@ -113,7 +113,7 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
       ok(tx&&tx.nor>0&&Math.abs(tx.h25-tx.nor*1.25)<=1&&Math.abs(tx.h50-tx.nor*1.5)<=1&&w1.quatorzaine.hs25MaxMin===R1.s.pl*60,'brut d’une heure (moteur de paie) : normale '+(tx&&tx.nor/100)+' €, HS 25 % '+(tx&&tx.h25/100)+' €, HS 50 % '+(tx&&tx.h50/100)+' € ; plafond HS 25 % '+(w1.quatorzaine&&w1.quatorzaine.hs25MaxMin/60)+' h');
       ok(w1.quatorzaine.tteMin<4200&&w2.quatorzaine.tteMin>4200,'le palier de 70 h est franchi entre les deux calculs ('+w1.quatorzaine.tteMin+' → '+w2.quatorzaine.tteMin+' min)');
       const os=require('os'),cp=require('child_process'),out=fs.mkdtempSync(path.join(os.tmpdir(),'mhe-')),J=path.join(__dirname,'../app/src/main/java/com/mesheures/app');
-      const c=cp.spawnSync('javac',['-encoding','UTF-8','-d',out,path.join(J,'programmation/ProgrammationPlan.java'),path.join(J,'widget/WidgetModele.java'),path.join(__dirname,'android/WidgetEstimation.java')],{encoding:'utf8'});
+      const c=cp.spawnSync('javac',['-encoding','UTF-8','-d',out,path.join(J,'programmation/ProgrammationPlan.java'),path.join(J,'programmation/ActionsPlan.java'),path.join(J,'widget/WidgetModele.java'),path.join(__dirname,'android/WidgetEstimation.java')],{encoding:'utf8'});
       ok(c.status===0,'compilation WidgetModele '+(c.status===0?'':c.stderr));
       const vue=(o,quand)=>{const f=path.join(out,'r'+quand+'.json');fs.writeFileSync(f,JSON.stringify(o));
         const r=cp.spawnSync('java',['-Dfile.encoding=UTF-8','-Dstdout.encoding=UTF-8','-cp',out,'WidgetEstimation',f,String(quand)],{encoding:'utf8'});
@@ -139,7 +139,7 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
       ok(w1.jour.repas&&w1.jour.repas.choix==='AUTO'&&w1.jour.repas.compte===0&&w1.jour.ferie===true&&w1.regles&&w1.regles.nuit[0]===21*60,'11h : panier Auto pas encore compté, férié coché, plage de nuit 21h transmise');
       ok(g.ir===1&&g.nuit>0&&g.idaj>0&&g.fer>0&&g.dim===1,'23h, calcul de l’application : panier '+g.ir+', nuit '+g.nuit+' min, IDAJ '+g.idaj+' min, férié '+g.fer+' min, dimanche');
       const os=require('os'),cp=require('child_process'),out=fs.mkdtempSync(path.join(os.tmpdir(),'mhe5-')),J=path.join(__dirname,'../app/src/main/java/com/mesheures/app');
-      cp.spawnSync('javac',['-encoding','UTF-8','-d',out,path.join(J,'programmation/ProgrammationPlan.java'),path.join(J,'widget/WidgetModele.java'),path.join(__dirname,'android/WidgetEstimation.java')],{encoding:'utf8'});
+      cp.spawnSync('javac',['-encoding','UTF-8','-d',out,path.join(J,'programmation/ProgrammationPlan.java'),path.join(J,'programmation/ActionsPlan.java'),path.join(J,'widget/WidgetModele.java'),path.join(__dirname,'android/WidgetEstimation.java')],{encoding:'utf8'});
       const vue=(o,quand)=>{const f=path.join(out,'r'+quand+'.json');fs.writeFileSync(f,JSON.stringify(o));
         const r=cp.spawnSync('java',['-Dfile.encoding=UTF-8','-Dstdout.encoding=UTF-8','-cp',out,'WidgetEstimation',f,String(quand)],{encoding:'utf8'});
         return Object.fromEntries((r.stdout||'').trim().split('\n').map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1)]))};

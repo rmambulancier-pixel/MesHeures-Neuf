@@ -6,4 +6,4 @@ public class Intent{ public static final String ACTION_OPEN_DOCUMENT="android.in
  public Intent addCategory(String c){return this;} public Intent setType(String t){type=t;return this;}
  public Intent putExtra(String k,String[] v){extras.put(k,v);return this;} public Intent putExtra(String k,boolean v){extras.put(k,v);return this;}
  public Intent putExtra(String k,String v){extras.put(k,v);return this;} public Intent putExtra(String k,android.os.Parcelable v){extras.put(k,v);return this;}
- public Intent addFlags(int f){flags|=f;return this;} public android.net.Uri getData(){return data;} }
+ public Intent addFlags(int f){flags|=f;return this;} public String getStringExtra(String k){Object o=extras.get(k);return o instanceof String?(String)o:null;} public android.net.Uri getData(){return data;} }

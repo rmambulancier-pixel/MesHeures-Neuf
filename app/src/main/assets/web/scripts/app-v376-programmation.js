@@ -172,6 +172,12 @@
       const lib=String(libelleSource(p)||TYPES[p.type]||'Service').replace(/[|\r\n]/g,' ').slice(0,60);
       if(p.etat==='programme'&&libre(d))out.push([k,debMs(k,p),p.fin?finMs(k,p):0,'programme',lib].join('|'));
       else if(p.etat==='demarre'&&d&&d.running&&!d.fin)out.push([k,debMs(k,p),p.fin?finMs(k,p):0,'demarre',lib].join('|'))});
+    /* V38.0.0 : service démarré à la main dans l'application (sans programmation) : transmis aussi, pour que la notification
+       « Service en cours » et ses boutons (Pause, Fin de service) existent pour tout service en cours. Pas de fin programmée. */
+    const actif=(()=>{try{const a=window.MH30Live&&window.MH30Live.activeRecord&&window.MH30Live.activeRecord();return a&&a.k}catch(e){return null}})();
+    Object.keys(D).sort().forEach(k=>{const d=D[k];if(k!==actif||!d||d.prog||!d.running||d.fin||!(d.t==='T'||d.t==='NUIT')||!hm(d.deb))return;
+      const e=Number(d.startEpoch)>0?Number(d.startEpoch):debMs(k,{deb:d.deb});if(!Number.isFinite(e)||e<=0)return;
+      out.push([k,e,0,'demarre',TYPES[d.t]||'Service'].join('|'))});
     return out.join('\n');
   }
   let dernierEnvoi=null;

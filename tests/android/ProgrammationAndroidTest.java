@@ -90,6 +90,78 @@ public final class ProgrammationAndroidTest {
             t("20:00 : « Service terminé » avec le libellé corrigé", c.notifs.affichees.size() == 1 && String.valueOf(c.notifs.affichees.values().iterator().next().texte).startsWith("Condom : fin programmée à 20:00"));
         }
 
+        System.out.println("V38.0.0 : journal des actions (logique pure)");
+        {
+            String K = "2026-11-07";
+            java.util.List<com.mesheures.app.programmation.ActionsPlan.Entree> j = com.mesheures.app.programmation.ActionsPlan.parse(K + "|P|" + ms(K + " 12:03") + "\nn'importe quoi\n2026-13-99|P|5\n" + K + "|X|9\n" + K + "|R|" + ms(K + " 12:33"));
+            com.mesheures.app.programmation.ActionsPlan.Etat e = com.mesheures.app.programmation.ActionsPlan.etat(j, K);
+            t("lignes invalides ignorées ; pause 12:03 → 12:33 terminée", j.size() == 2 && !e.enPause && e.pauses.size() == 1 && e.pauses.get(0)[0] == ms(K + " 12:03") && e.pauses.get(0)[1] == ms(K + " 12:33") && e.fin == 0);
+            j = com.mesheures.app.programmation.ActionsPlan.ajouter(j, K, 'R', ms(K + " 13:00"));
+            t("reprise sans pause en cours : refusée", j.size() == 2);
+            j = com.mesheures.app.programmation.ActionsPlan.ajouter(j, K, 'P', ms(K + " 15:00"));
+            j = com.mesheures.app.programmation.ActionsPlan.ajouter(j, K, 'P', ms(K + " 15:01"));
+            e = com.mesheures.app.programmation.ActionsPlan.etat(j, K);
+            t("pause ouverte à 15:00 ; second appui « Pause » refusé", j.size() == 3 && e.enPause && e.pauseDepuis == ms(K + " 15:00"));
+            j = com.mesheures.app.programmation.ActionsPlan.ajouter(j, K, 'F', ms(K + " 17:42"));
+            e = com.mesheures.app.programmation.ActionsPlan.etat(j, K);
+            t("fin de service pendant une pause : la pause est fermée à la fin (15:00 → 17:42)", e.fin == ms(K + " 17:42") && !e.enPause && e.pauses.size() == 2 && e.pauses.get(1)[1] == ms(K + " 17:42"));
+            t("après la fin : plus aucune action admise", com.mesheures.app.programmation.ActionsPlan.ajouter(j, K, 'P', ms(K + " 18:00")).size() == 4);
+            java.util.List<com.mesheures.app.programmation.ActionsPlan.Entree> c = com.mesheures.app.programmation.ActionsPlan.parse(K + "|P|" + (ms(K + " 12:03") + 5000) + "\n" + K + "|R|" + (ms(K + " 12:03") + 40000));
+            t("pause commencée et finie dans la même minute : ignorée (appui par erreur)", com.mesheures.app.programmation.ActionsPlan.etat(c, K).pauses.isEmpty());
+            t("acquittement : seules les lignes appliquées quittent le journal", com.mesheures.app.programmation.ActionsPlan.acquitter(j, K + "|P|" + ms(K + " 12:03") + "\n" + K + "|R|" + ms(K + " 12:33")).size() == 2);
+            t("ligne de plus de 36 h : abandonnée", com.mesheures.app.programmation.ActionsPlan.purger(j, ms("2026-11-09 08:00")).isEmpty() && com.mesheures.app.programmation.ActionsPlan.purger(j, ms("2026-11-08 08:00")).size() == 4);
+        }
+
+        System.out.println("V38.0.0 : boutons de la notification (pause, fin de pause, fin de service confirmée)");
+        {
+            Map<String, Object> db = new HashMap<>(); Tel b = new Tel(db); String K = "2026-11-07";
+            horloge(K + " 07:00"); ProgrammationNative.synchroniser(b, ligne(K, K + " 08:00", K + " 20:00", "programme", "Condom"));
+            horloge(K + " 08:00"); ProgrammationNative.appliquer(b, "alarme");
+            Notification n = b.notifs.affichees.values().iterator().next();
+            t("08:00 : « Service en cours » avec les boutons « Pause » et « Fin de service »", "Service en cours".equals(String.valueOf(n.titre)) && n.boutons.equals(java.util.Arrays.asList("Pause", "Fin de service")));
+            horloge(K + " 12:03"); new com.mesheures.app.programmation.ActionsReceiver().onReceive(b, n.boutonsIntents.get(0).intent);
+            n = b.notifs.affichees.values().iterator().next();
+            t("12:03, appui « Pause » : « En pause », « en pause depuis 12:03 », bouton « Fin de pause », même notification, chronomètre conservé",
+              b.notifs.affichees.size() == 1 && "En pause".equals(String.valueOf(n.titre)) && String.valueOf(n.texte).equals("Condom démarré à 08:00 · en pause depuis 12:03")
+              && n.boutons.equals(java.util.Arrays.asList("Fin de pause", "Fin de service")) && n.quand == ms(K + " 08:00") && n.ongoing && n.uneFois);
+            int j1 = b.notifs.journal.size(); ProgrammationNative.action(b, K, 'P');
+            t("second appui « Pause » : sans effet, aucune nouvelle notification", b.notifs.journal.size() == j1 && ProgrammationNative.actionsLire(b).split("\n").length == 1);
+            horloge(K + " 12:33"); new com.mesheures.app.programmation.ActionsReceiver().onReceive(b, n.boutonsIntents.get(0).intent);
+            n = b.notifs.affichees.values().iterator().next();
+            t("12:33, « Fin de pause » : « Service en cours », boutons d'origine, journal de deux lignes", "Service en cours".equals(String.valueOf(n.titre)) && n.boutons.get(0).equals("Pause")
+              && ProgrammationNative.actionsLire(b).equals(K + "|P|" + ms(K + " 12:03") + "\n" + K + "|R|" + ms(K + " 12:33")));
+            horloge(K + " 17:42"); new com.mesheures.app.programmation.ActionsReceiver().onReceive(b, n.boutonsIntents.get(1).intent);
+            n = b.notifs.affichees.values().iterator().next();
+            t("17:42, « Fin de service » : confirmation demandée (« Terminer le service ? », « Confirmer la fin », « Annuler »), rien d'enregistré",
+              "Terminer le service ?".equals(String.valueOf(n.titre)) && String.valueOf(n.texte).startsWith("Fin de service à 17:42") && n.boutons.equals(java.util.Arrays.asList("Confirmer la fin", "Annuler"))
+              && n.ongoing && ProgrammationNative.actionsLire(b).split("\n").length == 2);
+            new com.mesheures.app.programmation.ActionsReceiver().onReceive(b, n.boutonsIntents.get(1).intent);
+            n = b.notifs.affichees.values().iterator().next();
+            t("« Annuler » : retour à « Service en cours », service non terminé", "Service en cours".equals(String.valueOf(n.titre)) && n.ongoing && ProgrammationNative.actionsLire(b).split("\n").length == 2);
+            ProgrammationNative.action(b, K, 'D'); horloge(K + " 17:45"); ProgrammationNative.appliquer(b, "alarme");
+            n = b.notifs.affichees.values().iterator().next();
+            t("demande non confirmée en deux minutes : abandonnée, service toujours en cours", "Service en cours".equals(String.valueOf(n.titre)) && n.ongoing);
+            horloge(K + " 17:50"); ProgrammationNative.action(b, K, 'D');
+            n = b.notifs.affichees.values().iterator().next();
+            horloge(K + " 17:51"); new com.mesheures.app.programmation.ActionsReceiver().onReceive(b, n.boutonsIntents.get(0).intent);
+            n = b.notifs.affichees.values().iterator().next();
+            t("« Confirmer la fin » à 17:51 : « Service terminé », heure du premier appui (17:50), notification non persistante",
+              b.notifs.affichees.size() == 1 && "Service terminé".equals(String.valueOf(n.titre)) && String.valueOf(n.texte).equals("Condom : terminé à 17:50 · ouvre MesHeures pour confirmer") && !n.ongoing);
+            t("journal : pause 12:03 → 12:33 et fin 17:50, à appliquer par l'application", ProgrammationNative.actionsLire(b).equals(K + "|P|" + ms(K + " 12:03") + "\n" + K + "|R|" + ms(K + " 12:33") + "\n" + K + "|F|" + ms(K + " 17:50")));
+            int j2 = b.notifs.journal.size(); horloge(K + " 20:00"); ProgrammationNative.appliquer(b, "alarme");
+            t("20:00 (fin programmée) : aucune seconde notification de fin", b.notifs.journal.size() == j2);
+            ProgrammationNative.synchroniser(b, ""); ProgrammationNative.actionsAcquitter(b, ProgrammationNative.actionsLire(b));
+            t("l'application applique le journal et l'acquitte : journal vide", ProgrammationNative.actionsLire(b).isEmpty());
+            Map<String, Object> dm = new HashMap<>(); Tel m = new Tel(dm); horloge(K + " 09:00");
+            ProgrammationNative.action(m, K, 'P'); ProgrammationNative.action(m, "pas une date", 'P'); ProgrammationNative.action(m, K, 'Z');
+            t("service démarré à la main (aucune notification) : la pause du widget est enregistrée, sans notification ni erreur", m.notifs.affichees.isEmpty() && ProgrammationNative.actionsLire(m).equals(K + "|P|" + ms(K + " 09:00")));
+            Map<String, Object> dr = new HashMap<>(); Tel rr = new Tel(dr);
+            horloge(K + " 07:00"); ProgrammationNative.synchroniser(rr, ligne(K, K + " 08:00", K + " 20:00", "programme", "Condom"));
+            horloge(K + " 08:00"); ProgrammationNative.appliquer(rr, "alarme"); horloge(K + " 12:03"); ProgrammationNative.action(rr, K, 'P');
+            Tel rr2 = rr.redemarre(); horloge(K + " 12:10"); ProgrammationNative.appliquer(rr2, "demarrage");
+            t("redémarrage du téléphone pendant une pause : notification « En pause » réaffichée", rr2.notifs.affichees.size() == 1 && "En pause".equals(String.valueOf(rr2.notifs.affichees.values().iterator().next().titre)));
+        }
+
         System.out.println("Alarme et notification (Android 17, alarme exacte accordée)");
         Tel tel = new Tel(d);
         horloge(J + " 06:00");

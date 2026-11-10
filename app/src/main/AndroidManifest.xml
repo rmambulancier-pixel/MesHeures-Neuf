@@ -28,6 +28,8 @@
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/mh_widget_semaine_info"/>
   </receiver>
   <receiver android:name=".programmation.ProgrammationReceiver" android:exported="false"/>
+  <!-- V38.0.0 : boutons de la notification et du widget (pause, reprise, fin de service) -->
+  <receiver android:name=".programmation.ActionsReceiver" android:exported="false"/>
   <receiver android:name=".programmation.ProgrammationSystemReceiver" android:exported="true">
    <intent-filter>
     <action android:name="android.intent.action.BOOT_COMPLETED"/>

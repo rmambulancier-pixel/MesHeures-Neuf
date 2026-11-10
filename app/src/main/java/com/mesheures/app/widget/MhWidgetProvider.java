@@ -184,6 +184,15 @@ public class MhWidgetProvider extends AppWidgetProvider {
             v.setTextViewText(R.id.widget_r_titre, net ? m.releveNetTitre : "");
             v.setTextViewText(R.id.widget_r_net, net ? m.releveNet : "");
 
+            /* V38.0.0 : pendant un service, le bouton « + » laisse la place à « Pause » ou « Reprise » (sans ouvrir l'application) */
+            boolean bouton = !m.actionLibelle.isEmpty() && !m.actionCle.isEmpty();
+            v.setViewVisibility(R.id.widget_action, bouton ? View.VISIBLE : View.GONE);
+            v.setViewVisibility(R.id.widget_add, bouton ? View.GONE : View.VISIBLE);
+            if (bouton) {
+                v.setTextViewText(R.id.widget_action, m.actionLibelle);
+                v.setOnClickPendingIntent(R.id.widget_action, ProgrammationNative.intentAction(context, m.actionCle, m.actionType));
+            }
+
             Intent add = new Intent(context, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("mh_deeplink", "jour");
             v.setOnClickPendingIntent(R.id.widget_add, PendingIntent.getActivity(context, widgetId + 10000, add, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         }
@@ -196,8 +205,10 @@ public class MhWidgetProvider extends AppWidgetProvider {
     static WidgetModele.Vue modele(Context context, long maintenant) {
         String raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PAYLOAD, null);
         String lignes = context.getSharedPreferences(ProgrammationNative.PREFS, Context.MODE_PRIVATE).getString("lignes", "");
-        List<ProgrammationPlan.Item> programmes = ProgrammationPlan.parse(lignes);
-        return WidgetModele.construire(raw, maintenant, ZoneId.systemDefault(), programmes);
+        /* V38.0.0 : actions faites depuis la notification ou le widget, que l'application n'a pas encore appliquées */
+        List<com.mesheures.app.programmation.ActionsPlan.Entree> journal = com.mesheures.app.programmation.ActionsPlan.parse(ProgrammationNative.actionsLire(context));
+        List<ProgrammationPlan.Item> programmes = com.mesheures.app.programmation.ActionsPlan.avecFins(ProgrammationPlan.parse(lignes), journal);
+        return WidgetModele.construire(raw, maintenant, ZoneId.systemDefault(), programmes, journal);
     }
 
     static void texte(RemoteViews v, int id, String s) {
