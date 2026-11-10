@@ -283,8 +283,11 @@ th{font-weight:600;text-transform:none;letter-spacing:0}
 :root:not(#_) body #dType .mh377-types{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:28px;background:var(--m-s3)}
 :root:not(#_) body #dType .mh377-types button{min-height:48px;border-radius:24px!important;background:transparent!important;color:var(--m-on)!important;border:0!important;padding:0 6px!important;font-weight:500;font-size:15px;display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :root:not(#_) body #dType .mh377-types button.on{background:var(--m-p)!important;color:var(--m-onp)!important;font-weight:700}
-:root:not(#_) body #dType .mh377-autres{display:none;flex-wrap:wrap;gap:8px;margin-top:10px}
-:root:not(#_) body #dType.ouvert .mh377-autres{display:flex}
+/* V38.0.0 : deux colonnes égales ; un libellé long (« Repos compensateur », « Mise à niveau diplôme ») passe à la ligne entre
+   les mots au lieu de chevaucher le bouton voisin (capture du 07/11/2026, 15h26) */
+:root:not(#_) body #dType .mh377-autres{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+:root:not(#_) body #dType.ouvert .mh377-autres{display:grid}
+:root:not(#_) body #dType .mh377-autres button{width:100%!important;min-width:0!important;margin:0!important;white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;hyphens:none;line-height:1.2;text-align:center}
 :root:not(#_) body #dType .mh377-autres button{min-height:44px;padding:8px 16px!important;border-radius:22px!important;background:transparent!important;color:var(--m-on)!important;border:1px solid var(--m-outv)!important;font-weight:500;font-size:14px}
 :root:not(#_) body #dType .mh377-autres button.on{background:var(--m-sec)!important;color:var(--m-onsec)!important;border-color:transparent!important}
 :root:not(#_) body .day-state{border:0!important;border-radius:16px!important;background:var(--m-s3)!important;color:var(--m-on)!important;padding:10px 14px!important;margin:10px 0!important;font-weight:600}

@@ -7,6 +7,8 @@
  * - lecture seule (stockage identique), 360 / 412 / 448 px clair et sombre, 0 erreur JavaScript ;
  * - mise à jour V37.0.0 (c426b19, cache mesheures-shell-v37.0.0) → V37.1.1 : un seul cache, données conservées.
  * Usage : node tests/v371-nuit.browser.js · sortie 0 = OK, 1 = échec, 2 = Playwright absent.
+ * V38.0.0 : Pilotage, Intelligence, Smart Control et Compteur heures sont dans « Tout le détail » de l'Accueil : ouvert ici
+ *   (mh38_accueil_detail), comme l'utilisateur l'ouvre ; contenu vérifié inchangé.
  */
 let chromium;
 try{({chromium}=require('playwright'))}catch(e){console.log('SKIP : Playwright indisponible ('+e.message.split('\n')[0]+')');process.exit(2)}
@@ -33,7 +35,7 @@ async function open(b,W,theme,db){
   const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:W,height:915},deviceScaleFactor:2,colorScheme:theme,isMobile:true,hasTouch:true});
   const pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
   await pg.clock.setFixedTime(NOW);
-  await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mesheures_v3',JSON.stringify(d.db));localStorage.setItem('mesheures_theme',d.t);sessionStorage.setItem('s','1')}}catch(e){}},{db,t:theme});
+  await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mh38_accueil_detail','1');localStorage.setItem('mesheures_v3',JSON.stringify(d.db));localStorage.setItem('mesheures_theme',d.t);sessionStorage.setItem('s','1')}}catch(e){}},{db,t:theme});
   await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(2500);
   return {ctx,pg,errs};
 }
@@ -122,7 +124,7 @@ srv.listen(0,async()=>{
     else{
       ROOT=path.join(OLD,'app/src/main/assets/web');
       const ctx=await b.newContext({viewport:{width:412,height:915}}),pg=await ctx.newPage();await pg.clock.setFixedTime(NOW);
-      await pg.addInitScript(d=>{try{if(!localStorage.getItem('mesheures_v3'))localStorage.setItem('mesheures_v3',JSON.stringify(d))}catch(e){}},seed(REAL));
+      await pg.addInitScript(d=>{try{localStorage.setItem('mh38_accueil_detail','1');if(!localStorage.getItem('mesheures_v3'))localStorage.setItem('mesheures_v3',JSON.stringify(d))}catch(e){}},seed(REAL));
       const served=[];pg.on('request',r=>served.push(r.url()));
       const probe=async()=>{await pg.waitForTimeout(2500);return pg.evaluate(async()=>({ver:(document.getElementById('mhVersion')||{}).textContent,caches:await caches.keys(),sw:!!navigator.serviceWorker.controller,
         nuit:typeof window.MHNuit,days:Object.keys(JSON.parse(localStorage.getItem('mesheures_v3')||'{}').days||{}).length}))};

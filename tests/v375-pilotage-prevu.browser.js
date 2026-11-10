@@ -14,6 +14,8 @@
  *  - journée réelle et prévision à la même date : la journée réelle prime, aucun double comptage ;
  *  - aucune écriture : DB.days et le stockage Planning sont identiques avant et après l'affichage.
  * Horloge fixée au vendredi 09/10/2026 10:00. Journées réelles : référence 24/08 → 09/10/2026 (6 journées en octobre, 42h50).
+ * V38.0.0 : Pilotage, Intelligence, Smart Control et Compteur heures sont dans « Tout le détail » de l'Accueil : ouvert ici
+ *   (mh38_accueil_detail), comme l'utilisateur l'ouvre ; contenu vérifié inchangé.
  */
 let chromium;try{({chromium}=require('playwright'))}catch(e){try{({chromium}=require('playwright-core'))}catch(e2){console.log('SKIP : Playwright indisponible (ni playwright ni playwright-core)');process.exit(2)}}
 const LAUNCH=process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{};
@@ -44,7 +46,7 @@ async function scenario(b,{reel,fiches,now,parcours}){
   const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:412,height:915}});const pg=await ctx.newPage(),errs=[];
   pg.on('pageerror',e=>errs.push(e.message));pg.on('dialog',d=>d.accept());
   await pg.clock.setFixedTime(now||NOW);
-  await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mesheures_v3',JSON.stringify(d));sessionStorage.setItem('s','1')}}catch(e){}},seed(reel));
+  await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mh38_accueil_detail','1');localStorage.setItem('mesheures_v3',JSON.stringify(d));sessionStorage.setItem('s','1')}}catch(e){}},seed(reel));
   await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(1500);
   if(fiches&&fiches.length)await pg.evaluate(creerFiches,fiches);
   /* parcours de l'utilisateur avant l'Accueil (ex. onglet « Mois », qui crée des « Repos » vides par gd() pour chaque jour affiché) */

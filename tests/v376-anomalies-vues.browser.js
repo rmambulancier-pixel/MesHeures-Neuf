@@ -8,6 +8,8 @@
  *  - ROMI1 ↔ MesHeures : la colonne ROMI1 affichait des minutes comme des heures (« 9015,00 h » pour 150,25 h) ;
  *  - Feuille de route : le texte citait encore le lieu ENT / DOM / EXT des pauses.
  * Usage : node tests/v376-anomalies-vues.browser.js · 0 = OK, 1 = échec, 2 = Playwright/Chromium indisponible.
+ * V38.0.0 : Pilotage, Intelligence, Smart Control et Compteur heures sont dans « Tout le détail » de l'Accueil : ouvert ici
+ *   (mh38_accueil_detail), comme l'utilisateur l'ouvre ; contenu vérifié inchangé.
  */
 let chromium;try{({chromium}=require('playwright'))}catch(e){try{({chromium}=require('playwright-core'))}catch(e2){console.log('SKIP : Playwright indisponible');process.exit(2)}}
 const LAUNCH=process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{};
@@ -47,7 +49,7 @@ async function voir(pg,groupe,id,motif){
   try{b=await chromium.launch(LAUNCH)}catch(e){console.log('SKIP : Chromium introuvable');srv.close();process.exit(2)}
   try{
     const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:412,height:915}});
-    await ctx.addInitScript(d=>{try{if(!localStorage.getItem('mesheures_v3'))localStorage.setItem('mesheures_v3',JSON.stringify(d))}catch(e){}},
+    await ctx.addInitScript(d=>{try{localStorage.setItem('mh38_accueil_detail','1');if(!localStorage.getItem('mesheures_v3'))localStorage.setItem('mesheures_v3',JSON.stringify(d))}catch(e){}},
       {s:R1.s,days:DAYS,periods:[{start:'2026-10-05',nb:1}],per:{start:'2026-10-05',nb:1},bul:{},bulletins:[],romi:{},cmp:{}});
     let pg=await ouvrir(ctx);
 

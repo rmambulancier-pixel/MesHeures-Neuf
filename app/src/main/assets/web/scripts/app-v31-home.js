@@ -643,11 +643,22 @@
     return '<div class="mh31-home">' +
       /* V37.7.0 : l'essentiel d'abord (aujourd'hui, ce qui est à traiter, la suite), le détail ensuite. Mêmes blocs, mêmes données. */
       block('Aujourd’hui', () => heroBlock(c)) +
-      block('Smart Control', () => dossierBlock(c)) +
-      block('Prochaine action', () => nextBlock(c)) +
-      block('Pilotage', () => pilotBlock(c)) +
-      block('Intelligence', () => intelBlock(c)) +
-      block('Compteur heures', () => (window.MHCompteur ? window.MHCompteur.html() : '')) +   /* V37.0-E : lecture seule */
+      /* V38.0.0 : trois blocs (ma journée, ma quatorzaine, ma paie), la prochaine action, puis « Tout le détail » replié.
+         Mêmes blocs, mêmes données ; sans le module V38, disposition de la V37.7. */
+      (window.MHAccueil38
+        ? block('Ma quatorzaine', () => window.MHAccueil38.quatorzaine()) +
+          block('Ma paie', () => window.MHAccueil38.paie()) +
+          block('Prochaine action', () => nextBlock(c)) +
+          window.MHAccueil38.detail(
+            block('Smart Control', () => dossierBlock(c)) +
+            block('Pilotage', () => pilotBlock(c)) +
+            block('Intelligence', () => intelBlock(c)) +
+            block('Compteur heures', () => (window.MHCompteur ? window.MHCompteur.html() : '')))
+        : block('Smart Control', () => dossierBlock(c)) +
+          block('Prochaine action', () => nextBlock(c)) +
+          block('Pilotage', () => pilotBlock(c)) +
+          block('Intelligence', () => intelBlock(c)) +
+          block('Compteur heures', () => (window.MHCompteur ? window.MHCompteur.html() : ''))) +   /* V37.0-E : lecture seule */
       footerBlock() +
     '</div>';
   }

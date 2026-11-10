@@ -5,6 +5,8 @@
  * Scénario « réel » : relevé ROMI1 avec totaux seulement. Scénario « détail » : détail journalier SYNTHÉTIQUE
  * (deux journées ROMI1 réduites) pour vérifier le rendu du contrôle journalier.
  * Usage : node tests/v37-romi-reconciliation.browser.js · sortie 0 = OK, 1 = échec, 2 = Playwright absent.
+ * V38.0.0 : Pilotage, Intelligence, Smart Control et Compteur heures sont dans « Tout le détail » de l'Accueil : ouvert ici
+ *   (mh38_accueil_detail), comme l'utilisateur l'ouvre ; contenu vérifié inchangé.
  */
 let chromium;
 try{({chromium}=require('playwright'))}catch(e){console.log('SKIP : Playwright indisponible ('+e.message.split('\n')[0]+')');process.exit(2)}
@@ -38,7 +40,7 @@ srv.listen(0,async()=>{
       console.log(`${W} px · ${theme==='dark'?'sombre':'clair'} · ${sc==='reel'?'relevé réel (totaux)':'détail journalier synthétique'}`);
       const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:W,height:915},deviceScaleFactor:2,colorScheme:theme,isMobile:true,hasTouch:true});
       const pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
-      await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mesheures_v3',JSON.stringify(d.db));localStorage.setItem('mh_romi_master_v35',JSON.stringify(d.romi));localStorage.setItem('mesheures_theme',d.t);sessionStorage.setItem('s','1')}}catch(e){}},
+      await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mh38_accueil_detail','1');localStorage.setItem('mesheures_v3',JSON.stringify(d.db));localStorage.setItem('mh_romi_master_v35',JSON.stringify(d.romi));localStorage.setItem('mesheures_theme',d.t);sessionStorage.setItem('s','1')}}catch(e){}},
         {db:{s:fx.s,days:fx.days,periods:[],per:{start:'2026-08-24',nb:2},bul:{},bulletins:[],romi:{}},romi:{'2026-08-24_2026-09-20':{data:SCEN[sc]}},t:theme});
       await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(2500);
       await pg.evaluate(()=>tab('home'));await pg.waitForTimeout(300);
