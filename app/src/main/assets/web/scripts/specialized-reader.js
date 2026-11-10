@@ -496,6 +496,21 @@ function bulletinFirstNumber(lines,patterns){
   return nums.length?nums[0]:null;
 }
 
+/* V38.0.0 : valeur d'une rangée du tableau de paie, lue par colonnes (bulletinRangee : nombres de la ligne du libellé,
+   sinon de la même rangée à droite). Plusieurs libellés possibles, dans l'ordre. index : colonne (0 = Base), 'dernier' =
+   colonne Montant. Rien trouvé : null (aucune valeur supposée). */
+function bulletinColonne(lines,patterns,index){
+  for(const re of patterns){
+    /* libellé présent : sa rangée seule fait foi, même illisible (jamais la valeur d'un autre libellé : « Net payé »
+       illisible ne devient pas « Net à payer avant impôt ») ; libellé suivant seulement si celui-ci est absent */
+    if(!bulletinLineMatch(lines,[re]))continue;
+    const r=bulletinRangee(lines,re);
+    const v=index==='dernier'?r[r.length-1]:r[index];
+    return v==null?null:v;
+  }
+  return null;
+}
+
 function bulletinCP(lines){
   const out={
     n1:{acquis:null,pris:null,solde:null},
@@ -650,10 +665,8 @@ async function readBulletin(file,lib){
      * ============================
      */
 
-    const salaryBase=bulletinFirstNumber(
-      lines,
-      [/^salaire de base\b/]
-    );
+    /* V38.0.0 : toutes les rangées du tableau lues par colonnes (bulletinColonne), comme les HS depuis la V37.9.1-C */
+    const salaryBase=bulletinColonne(lines,[/^salaire de base\b/],0);
 
     /*
      * V37.9.1-C : heures HS 25 % et 50 %. Sur un bulletin réel (libellés à gauche, colonne « Base » à droite),
@@ -711,35 +724,24 @@ async function readBulletin(file,lib){
         candidates.sort((a,b)=>b.x-a.x);
         habillageEur=candidates[0].n;
       }
+      /* V38.0.0 : la rangée lue par colonnes prime (Base, Taux, Montant) : le candidat le plus à droite pouvait être le
+         montant de la rangée voisine (« Indemnité de Repas ») quand les rangées sont serrées */
+      const rh=bulletinRangee(lines,/^indemnite d'habillage et de deshabillage\b/);
+      if(rh.length>=3&&Math.abs(rh[0]*rh[1]-rh[rh.length-1])<=0.06)habillageEur=rh[rh.length-1];
     }
 
-    const amplitude=bulletinFirstNumber(
-      lines,
-      [
-        /^indemnite de depassement d'amplitude journaliere 100 ?%/,
-        /^depassement d'amplitude/
-      ]
-    );
+    const amplitude=bulletinColonne(lines,[/^indemnite de depassement d'amplitude journaliere 100 ?%/,/^depassement d'amplitude/],0);
 
-    const repas=bulletinFirstNumber(
-      lines,
-      [/^indemnite de repas\b(?! unique)/]
-    );
+    const repas=bulletinColonne(lines,[/^indemnite de repas\b(?! unique)/],0);
 
-    const repasUnique=bulletinFirstNumber(
-      lines,
-      [/^indemnite de repas unique\b/]
-    );
+    const repasUnique=bulletinColonne(lines,[/^indemnite de repas unique\b/],0);
 
-    const brut=bulletinFirstNumber(
-      lines,
-      [/^salaire brut\b/]
-    );
+    /* brut et net : premier nombre, comme avant (une ligne OCR « Net payé » peut se prolonger par « Pris 16.00 ») ;
+       sur une rangée sans nombre, la colonne Montant de la même rangée */
+    const brut=bulletinColonne(lines,[/^salaire brut\b/],0);
 
-    const net=bulletinFirstNumber(
-      lines,
-      [/^net paye\b/]
-    );
+    /* « Net à payer avant impôt » n'est pas le net payé (le prélèvement à la source vient ensuite) : jamais retenu */
+    const net=bulletinColonne(lines,[/^net paye\b/,/^net a payer\b(?!.*avant)/],0);
 
     /*
      * Prime d'ancienneté :
@@ -812,6 +814,11 @@ async function readBulletin(file,lib){
       if(m)mois=mm[2]+'-'+m;
     }
 
+    /* V38.0.0 : « Période du 01/10/2026 au 31/10/2026 » : mois de la date de fin */
+    if(!mois){
+      const pd=String(fullText).match(/P[ée]riode\s*:?\s*du\s+\d{2}\/\d{2}\/\d{4}\s+au\s+\d{2}\/(\d{2})\/(20\d{2})/i);
+      if(pd)mois=pd[2]+'-'+pd[1];
+    }
     if(!mois){
 
       const fm=String(file.name||'').match(
@@ -950,5 +957,5 @@ async function readBulletin(file,lib){
   }
 }
 
-root.MHSpecializedReader={version:'1.0.0',readRomi1,readBulletin,_test:{bulletinHsHeures,bulletinRangee,bulletinTaux}};
+root.MHSpecializedReader={version:'1.0.0',readRomi1,readBulletin,_test:{bulletinColonne,bulletinHsHeures,bulletinRangee,bulletinTaux}};
 })(typeof window!=='undefined'?window:globalThis);

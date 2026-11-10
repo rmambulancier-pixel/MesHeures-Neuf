@@ -36,4 +36,16 @@ t('V38 : sans le montant, taux confirmé par le taux des HS 25 % (17.52 ≈ 14.0
 t('V38 : taux non confirmé (ni montant ni HS 25 % cohérents) : null, aucune valeur supposée',()=>{
   const faux=avecTaux.map(l=>l.text==='14.02'?L('41.02',205,120,225):l);assert.equal(X.bulletinTaux(faux),null);assert.equal(X.bulletinTaux(colonnes),null)});
 t('V38 : nombres sur la ligne du libellé (« Salaire de base 151,67 13,8000 2 093,05 ») : 13.8',()=>{assert.equal(X.bulletinTaux([L('Salaire de base 151,67 13,8000 2 093,05',12,120,200)]),13.8)});
+t('V38.0.0 : colonnes de toutes les rangées ; libellé présent mais illisible : jamais la valeur d’un autre libellé',()=>{
+  const C=ctx.MHSpecializedReader._test.bulletinColonne;
+  const r=[L('Salaire de base',12,120,60),L('Indemnité de Repas',12,140,80),L('151.67',175,120,195),L('13.80',205,120,225),L('2 093.05',240,120,270),L('11.00',178,140,195),L('5.30',205,140,225),L('58.30',240,140,270)];
+  assert.equal(C(r,[/^salaire de base\b/],0),151.67);assert.equal(C(r,[/^salaire de base\b/],1),13.8);assert.equal(C(r,[/^salaire de base\b/],'dernier'),2093.05);
+  assert.equal(C(r,[/^indemnite de repas\b(?! unique)/],0),11);
+  const n=[L('Net payé',12,300,50),L('Net à payer avant impôt sur le revenu 2 700.00',12,280,200)];
+  assert.equal(C(n,[/^net paye\b/,/^net a payer\b/],0),null,'« Net payé » illisible : null');
+  const NET=[/^net paye\b/,/^net a payer\b(?!.*avant)/];
+  assert.equal(C(n.slice(1),NET,0),null,'« Net à payer avant impôt » : jamais pris pour le net payé');
+  assert.equal(C([L('Net à payer 2 214.37',12,300,200)],NET,0),2214.37,'« Net payé » absent, « Net à payer » : lu');
+  assert.equal(C(r,[/^salaire brut\b/],0),null,'libellé absent : null')});
+
 console.log(fails?`\n${fails} échec(s)`:'\nTests V37.9.1-C (HS du bulletin) : OK');process.exit(fails?1:0);

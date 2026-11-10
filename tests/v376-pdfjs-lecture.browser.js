@@ -105,7 +105,13 @@ async function mesurer(pg,fichier,genre){
       if(r.planning){const a=m.planning,c=r.planning;
         ok(!a.erreur&&a.l===c.l&&a.h===c.h&&a.largeur===c.largeur&&a.hauteur===c.hauteur&&a.pages===c.pages,'Planning : image analysée de même taille ('+a.l+'×'+a.h+', original '+a.largeur+'×'+a.hauteur+')');
         ok(proche(a.luminance,c.luminance,2)&&proche(a.sombres,c.sombres,1),'Planning : même contenu d’image (luminance '+a.luminance+' / '+c.luminance+', sombres '+a.sombres+' % / '+c.sombres+' %)')}
-      if(OCR&&r.bulletin)ok(JSON.stringify(m.bulletin)===JSON.stringify(r.bulletin),'bulletin (rendu + OCR) : mêmes valeurs lues ('+Object.keys(m.bulletin||{}).length+' champs)');
+      /* V38.0.0 : évolutions voulues du lecteur depuis l'enregistrement de la référence (lecteur de la V37.6.0-C) : champ « taux »
+         ajouté (chantier 1) ; « Net a payer 2 512,77 » maintenant lu (chantier 5, l'ancien lecteur ne connaissait que « Net payé »).
+         Tous les autres champs doivent rester identiques. */
+      if(OCR&&r.bulletin){const v=JSON.parse(JSON.stringify(m.bulletin||{})),evol=[];
+        if('taux' in v&&!('taux' in r.bulletin)){evol.push('taux '+v.taux);delete v.taux}
+        if(r.bulletin.net===null&&v.net===2512.77){evol.push('net 2512.77');v.net=null}
+        ok(JSON.stringify(v)===JSON.stringify(r.bulletin)&&evol.length===2,'bulletin (rendu + OCR) : mêmes valeurs lues ('+Object.keys(m.bulletin||{}).length+' champs), évolutions V38 : '+evol.join(', '))}
     }
     if(!ENREG){
       ok(!requetes.some(u=>/vendor\/pdfjs\/pdf\.worker\.min\.js/.test(u)),'l’ancien worker n’est jamais demandé');
