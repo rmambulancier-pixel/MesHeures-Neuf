@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const V = '37.9.2';
+  const V = '38.0.0';
   const WORK = ['T', 'NUIT'];
   const WINDOW_DAYS = 28;
   const NB = '\u00a0';

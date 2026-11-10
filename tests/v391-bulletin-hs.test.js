@@ -28,4 +28,12 @@ t('nombre court aligné à droite (« 9.75 » commence plus à droite que « 151
   const l=colonnes.map(x=>x.text==='12.92'?L('9.75',186,133.3,195):x);assert.equal(H(l,'50'),9.75)});
 t('pas de ligne HS 50 % : null (aucune valeur inventée)',()=>{assert.equal(H(colonnes.filter(l=>!/50%/.test(l.text)),'50'),null)});
 t('libellé seul sans nombre sur la rangée : null',()=>{assert.equal(H([L('Heures supplémentaires 50%',12,133,90)],'50'),null)});
+/* V38.0.0 : taux horaire du bulletin (rangée « Salaire de base ») */
+const X=ctx.MHSpecializedReader._test;
+const avecTaux=colonnes.concat([L('14.02',205,120,225),L('2 126.41',240,120,270)]);
+t('V38 : taux horaire lu sur la rangée « Salaire de base » (151.67 × 14.02 = 2 126.41) : 14.02',()=>{assert.deepEqual(Array.from(X.bulletinRangee(avecTaux,/^salaire de base\b/)),[151.67,14.02,2126.41]);assert.equal(X.bulletinTaux(avecTaux),14.02)});
+t('V38 : sans le montant, taux confirmé par le taux des HS 25 % (17.52 ≈ 14.02 × 1,25)',()=>{assert.equal(X.bulletinTaux(avecTaux.filter(l=>l.text!=='2 126.41')),14.02)});
+t('V38 : taux non confirmé (ni montant ni HS 25 % cohérents) : null, aucune valeur supposée',()=>{
+  const faux=avecTaux.map(l=>l.text==='14.02'?L('41.02',205,120,225):l);assert.equal(X.bulletinTaux(faux),null);assert.equal(X.bulletinTaux(colonnes),null)});
+t('V38 : nombres sur la ligne du libellé (« Salaire de base 151,67 13,8000 2 093,05 ») : 13.8',()=>{assert.equal(X.bulletinTaux([L('Salaire de base 151,67 13,8000 2 093,05',12,120,200)]),13.8)});
 console.log(fails?`\n${fails} échec(s)`:'\nTests V37.9.1-C (HS du bulletin) : OK');process.exit(fails?1:0);

@@ -455,6 +455,38 @@ function bulletinHsHeures(lines,pct){
   return null;
 }
 
+/* V38.0.0 : nombres d'une rangée du tableau de paie (Base, Taux, Montant…), dans l'ordre des colonnes.
+   Nombres de la ligne du libellé (après le libellé) s'il y en a ; sinon lignes de nombres de la même rangée, à droite. */
+function bulletinRangee(lines,re){
+  const anchor=bulletinLineMatch(lines,[re]);
+  if(!anchor)return [];
+  const n=String(anchor.text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+  const m=n.match(re);
+  const surLigne=bulletinNumbers(m?n.slice(m.index+m[0].length):'');
+  if(surLigne.length)return surLigne;
+  const ac=(Number(anchor.y0||0)+Number(anchor.y1||0))/2;
+  const ah=Math.max(Number(anchor.y1||0)-Number(anchor.y0||0),1);
+  const tol=Math.max(2,ah*0.6);
+  return lines
+    .filter(l=>l!==anchor&&Number(l.page||1)===Number(anchor.page||1)&&Number(l.x0||0)>=Number(anchor.x1||0)
+      &&Math.abs((Number(l.y0||0)+Number(l.y1||0))/2-ac)<=tol&&/^[\d .,]+$/.test(String(l.text||'').trim()))
+    .sort((a,b)=>Number(a.x0||0)-Number(b.x0||0))
+    .reduce((a,l)=>a.concat(bulletinNumbers(String(l.text||''))),[]);
+}
+
+/* V38.0.0 : taux horaire du bulletin (rangée « Salaire de base » : Base, Taux, Montant). Retenu seulement s'il est
+   confirmé par le montant (base × taux) ou par le taux des HS 25 % (taux × 1,25) ; sinon null : aucune valeur supposée. */
+function bulletinTaux(lines){
+  const r=bulletinRangee(lines,/^salaire de base\b/);
+  if(r.length<2)return null;
+  const base=r[0],taux=r[1];
+  if(!(base>0&&base<=400&&taux>=5&&taux<=100))return null;
+  const parMontant=r.length>=3&&Math.abs(base*taux-r[2])<=0.06;
+  const h=bulletinRangee(lines,bulletinHsLibelle('25'));
+  const parHs=h.length>=2&&Math.abs(h[1]-taux*1.25)<=0.015;
+  return parMontant||parHs?taux:null;
+}
+
 function bulletinFirstNumber(lines,patterns){
   const line=bulletinLineMatch(lines,patterns);
   if(!line)return null;
@@ -813,6 +845,7 @@ async function readBulletin(file,lib){
       net,
 
       hNorm:salaryBase,
+      taux:bulletinTaux(lines),
 
       hs25H:hs25H,
       hs50H:hs50H,
@@ -917,5 +950,5 @@ async function readBulletin(file,lib){
   }
 }
 
-root.MHSpecializedReader={version:'1.0.0',readRomi1,readBulletin,_test:{bulletinHsHeures}};
+root.MHSpecializedReader={version:'1.0.0',readRomi1,readBulletin,_test:{bulletinHsHeures,bulletinRangee,bulletinTaux}};
 })(typeof window!=='undefined'?window:globalThis);

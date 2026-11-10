@@ -16,13 +16,15 @@ srv.listen(0,async()=>{
   try{
     const pg=await b.newPage();await pg.goto('http://127.0.0.1:'+srv.address().port+'/');await pg.waitForFunction(()=>window.MHSpecializedReader&&window.mhLoadLib);
     const lire=async f=>pg.evaluate(async b64=>{await mhLoadLib('pdf');const fi=new File([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],'b.pdf',{type:'application/pdf'});
-      const r=await MHSpecializedReader.readBulletin(fi,window.pdfjsLib);return {hs25H:r.fields.hs25H,hs50H:r.fields.hs50H,habH:r.fields.habH}},fs.readFileSync(path.join(__dirname,'fixtures/pdf',f)).toString('base64'));
+      const r=await MHSpecializedReader.readBulletin(fi,window.pdfjsLib);return {hs25H:r.fields.hs25H,hs50H:r.fields.hs50H,habH:r.fields.habH,taux:r.fields.taux}},fs.readFileSync(path.join(__dirname,'fixtures/pdf',f)).toString('base64'));
     const c=await lire('bulletin-colonnes-fictif.pdf');
     ok(c.hs25H===24.5,'maquette réelle (colonnes séparées) : HS 25 % 24.50 h (lu : '+c.hs25H+')');
     ok(c.hs50H===9.75,'maquette réelle (colonnes séparées) : HS 50 % 9.75 h (lu : '+c.hs50H+')');
     ok(c.habH===3,'habillage inchangé : 3.00 h (lu : '+c.habH+')');
+    ok(c.taux===13.8,'V38 : taux horaire 13.80 lu (colonnes séparées) (lu : '+c.taux+')');
     const s=await lire('bulletin-synthetique.pdf');
     ok(s.hs25H===16&&s.hs50H===26.58,'bulletin synthétique (nombres sur la ligne) : 16.00 et 26.58 inchangés (lu : '+s.hs25H+' / '+s.hs50H+')');
+    ok(s.taux===13.8,'V38 : taux horaire 13.80 lu (bulletin synthétique) (lu : '+s.taux+')');
   }catch(e){fails++;console.log('FAIL  '+e.message)}
   await b.close();srv.close();console.log(fails?`\n${fails} échec(s)`:'\nTests V37.9.1-C navigateur (HS du bulletin) : OK');process.exit(fails?1:0);
 });

@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  const V = '37.9.2';
+  const V = '38.0.0';
 
   function getDays() {
     // V37.0-A : DB est une variable globale (let) d'app-core.js, absente de window.
