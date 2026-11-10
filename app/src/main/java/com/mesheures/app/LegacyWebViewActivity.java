@@ -71,6 +71,8 @@ public final class LegacyWebViewActivity extends ComponentActivity {
 
 
     private static final int REQUEST_EXPORT_FILE = 7401;
+    /* V38.0.0 : emplacement de la sauvegarde automatique (sélecteur Android) */
+    private static final int REQUEST_SAUVEGARDE_AUTO = 7410;
 
     private ByteArrayOutputStream exportBuffer;
     private String exportName;
@@ -505,6 +507,38 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             }
         }
 
+        /* V38.0.0 — sauvegarde automatique chiffrée : emplacement choisi une fois, réécrit ensuite (le chiffrement est fait
+         * par le JavaScript ; SauvegardeAuto refuse tout contenu non chiffré). */
+        @JavascriptInterface
+        public void sauvegardeChoisir() {
+            runOnUiThread(() -> {
+                try {
+                    startActivityForResult(com.mesheures.app.sauvegarde.SauvegardeAuto.intentionChoix(), REQUEST_SAUVEGARDE_AUTO);
+                } catch (Exception e) {
+                    android.util.Log.e("MesHeuresSauvegarde", "sélecteur", e);
+                    Toast.makeText(LegacyWebViewActivity.this, "Impossible d'ouvrir le choix de l'emplacement", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String sauvegardeEtat() {
+            try { return com.mesheures.app.sauvegarde.SauvegardeAuto.etat(LegacyWebViewActivity.this); }
+            catch (Exception e) { android.util.Log.e("MesHeuresSauvegarde", "état", e); return "0|||"; }
+        }
+
+        @JavascriptInterface
+        public String sauvegardeEcrire(String contenu) {
+            try { return com.mesheures.app.sauvegarde.SauvegardeAuto.ecrire(LegacyWebViewActivity.this, contenu); }
+            catch (Exception e) { android.util.Log.e("MesHeuresSauvegarde", "écriture", e); return String.valueOf(e.getMessage()); }
+        }
+
+        @JavascriptInterface
+        public void sauvegardeOublier() {
+            try { com.mesheures.app.sauvegarde.SauvegardeAuto.oublier(LegacyWebViewActivity.this); }
+            catch (Exception e) { android.util.Log.e("MesHeuresSauvegarde", "arrêt", e); }
+        }
+
         @JavascriptInterface
         public String programmationStatut() {
             try {
@@ -835,6 +869,12 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             int resultCode,
             Intent data
     ) {
+        if (requestCode == REQUEST_SAUVEGARDE_AUTO) {
+            boolean ok = resultCode == RESULT_OK && data != null && data.getData() != null
+                    && com.mesheures.app.sauvegarde.SauvegardeAuto.enregistrer(this, data.getData(), data.getFlags());
+            if (web != null) web.evaluateJavascript("(function(){try{window.MHSauvegardeAuto&&window.MHSauvegardeAuto.choisi(" + ok + ")}catch(e){}})()", null);
+            return;
+        }
         if (requestCode == REQUEST_IMPORT_JSON) {
             if (mhJsonFileCallback != null) {
                 Uri[] results = null;
