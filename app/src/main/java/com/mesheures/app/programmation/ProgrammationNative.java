@@ -74,7 +74,7 @@ public final class ProgrammationNative {
             for (ProgrammationPlan.Item it : items) voulues.put(it.k, ActionsPlan.signature(it.libelle, ActionsPlan.etat(journal, it.k), demandePour(demande, it.k)));
             for (ProgrammationPlan.Item it : ProgrammationPlan.libellesChanges(items, now, marques, affiches, voulues)) notifier(c, nm, new ProgrammationPlan.Action(it, false, false), affiches, journal, demande);
         } catch (RuntimeException e) {
-            android.util.Log.e("MesHeuresProgrammation", "notification", e);
+            com.mesheures.app.diagnostic.Journal.e("MesHeuresProgrammation", "notification", e);
         }
         marques = ProgrammationPlan.purger(marques, items, now);
         java.util.Set<String> cles = new java.util.HashSet<>();

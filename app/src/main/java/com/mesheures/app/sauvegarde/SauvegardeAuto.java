@@ -41,7 +41,7 @@ public final class SauvegardeAuto {
         try {
             cr.takePersistableUriPermission(uri, flags & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
         } catch (SecurityException e) {
-            android.util.Log.w("MesHeuresSauvegarde", "droit durable refusé : écriture limitée à cette session", e);
+            com.mesheures.app.diagnostic.Journal.w("MesHeuresSauvegarde", "droit durable refusé : écriture limitée à cette session", e);
         }
         String nom = NOM_PROPOSE;
         try (Cursor cur = cr.query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
@@ -83,7 +83,7 @@ public final class SauvegardeAuto {
             return "";
         }
         p.edit().putString("erreur", erreur).apply();
-        android.util.Log.e("MesHeuresSauvegarde", "écriture : " + erreur);
+        com.mesheures.app.diagnostic.Journal.e("MesHeuresSauvegarde", "écriture : " + erreur);
         return erreur;
     }
 

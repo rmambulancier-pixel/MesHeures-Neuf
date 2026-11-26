@@ -97,6 +97,7 @@ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'mh-prog-')),src=path.join(tmp,'s
 fs.cpSync(path.join(__dirname,'android/stubs'),src,{recursive:true});
 fs.mkdirSync(path.join(src,'com/mesheures/app/core'),{recursive:true});
 fs.cpSync(path.join(J,'programmation'),path.join(src,'com/mesheures/app/programmation'),{recursive:true});
+fs.cpSync(path.join(J,'diagnostic'),path.join(src,'com/mesheures/app/diagnostic'),{recursive:true});/* V38.0.0 : les erreurs passent par le journal */
 fs.copyFileSync(path.join(__dirname,'android/ProgrammationAndroidTest.java'),path.join(src,'ProgrammationAndroidTest.java'));
 const list=[];(function walk(d){fs.readdirSync(d,{withFileTypes:true}).forEach(e=>{const p=path.join(d,e.name);e.isDirectory()?walk(p):p.endsWith('.java')&&list.push(p)})})(src);
 fs.mkdirSync(out);const env={...process.env,JAVA_TOOL_OPTIONS:''};

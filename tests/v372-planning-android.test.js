@@ -13,7 +13,8 @@ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'mh-java-')),src=path.join(tmp,'s
 fs.cpSync(path.join(__dirname,'android/stubs'),src,{recursive:true});
 fs.mkdirSync(path.join(src,'com/mesheures/app/core'),{recursive:true});
 fs.cpSync(path.join(J,'programmation'),path.join(src,'com/mesheures/app/programmation'),{recursive:true});
-fs.cpSync(path.join(J,'sauvegarde'),path.join(src,'com/mesheures/app/sauvegarde'),{recursive:true});/* V38.0.0 : sauvegarde automatique *//* V37.6.0 : pont des services programmés */
+fs.cpSync(path.join(J,'sauvegarde'),path.join(src,'com/mesheures/app/sauvegarde'),{recursive:true});/* V38.0.0 : sauvegarde automatique */
+fs.cpSync(path.join(J,'diagnostic'),path.join(src,'com/mesheures/app/diagnostic'),{recursive:true});/* V38.0.0 : journal et rapport de diagnostic *//* V37.6.0 : pont des services programmés */
 fs.copyFileSync(path.join(J,'LegacyWebViewActivity.java'),path.join(src,'com/mesheures/app/LegacyWebViewActivity.java'));
 fs.copyFileSync(path.join(J,'core/HybridCore.java'),path.join(src,'com/mesheures/app/core/HybridCore.java'));
 /* V37.4.1 : classes utilisées par LegacyWebViewActivity (dialogues, bouton Retour) */

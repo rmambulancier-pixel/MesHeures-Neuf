@@ -75,7 +75,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
             for (int id : ids) updateOne(context, manager, id);
             if (ids.length > 0) programmerMinuit(context);
         } catch (RuntimeException e) {
-            android.util.Log.e("MesHeuresWidget", "refreshAll", e);
+            com.mesheures.app.diagnostic.Journal.e("MesHeuresWidget", "refreshAll", e);
         }
     }
 
@@ -232,7 +232,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
             if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExact(AlarmManager.RTC, suivante, pi);
             else am.set(AlarmManager.RTC, suivante, pi);
         } catch (RuntimeException e) {
-            android.util.Log.e("MesHeuresWidget", "minute", e);
+            com.mesheures.app.diagnostic.Journal.e("MesHeuresWidget", "minute", e);
         }
     }
 
@@ -245,7 +245,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
             Intent i = new Intent(context, MhWidgetProvider.class).setAction(ACTION_REFRESH);
             am.set(AlarmManager.RTC, minuit, PendingIntent.getBroadcast(context, 3780, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         } catch (RuntimeException e) {
-            android.util.Log.e("MesHeuresWidget", "minuit", e);
+            com.mesheures.app.diagnostic.Journal.e("MesHeuresWidget", "minuit", e);
         }
     }
 }

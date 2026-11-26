@@ -1,1 +1,1 @@
-package android.os; public class Build{ public static class VERSION{ public static int SDK_INT=34; /* modifiable : V37.6.0 simule Android 17 (API 37), 30, 33… */ } }
+package android.os; public class Build{ public static String MODEL="Pixel 10 Pro XL",MANUFACTURER="Google"; public static class VERSION{ public static int SDK_INT=34; public static String RELEASE="17"; /* modifiable : V37.6.0 simule Android 17 (API 37), 30, 33… */ } }
