@@ -17,12 +17,21 @@ let fails=0;const t=(n,f)=>{try{f();console.log('  ok  '+n)}catch(e){fails++;con
 
 console.log('1. Compilation GitHub');
 const wf=read('.github/workflows/apk-candidate.yml');
-t('série navigateur lancée, avant la compilation Gradle et la publication de l’APK',()=>{
-  const n=wf.indexOf('Tests navigateur (Chromium)'),g=wf.indexOf('assembleDebug'),u=wf.indexOf('upload-artifact');
-  assert.ok(n>0&&n<g&&g<u,'ordre : navigateur '+n+', Gradle '+g+', publication '+u);
-  assert.ok(/for t in tests\/\*\.browser\.js/.test(wf)&&/exit \$echec/.test(wf));
-  assert.ok(/\n  apk:\n    needs: tests\n/.test(wf),'APK compilé seulement si le job des tests réussit');
-  assert.ok(/\n  tests:\n    runs-on: ubuntu-24\.04\n/.test(wf),'tests sur Ubuntu 24.04 (Playwright)')});
+t('V38.0.0 : jobs parallèles ; APK publié seulement si tous les tests (Node, navigateur) et la compilation réussissent',()=>{
+  assert.ok(/\n  node:\n    runs-on: ubuntu-24\.04\n/.test(wf)&&/\n  navigateur:\n    runs-on: ubuntu-24\.04\n/.test(wf),'tests sur Ubuntu 24.04 (Playwright)');
+  assert.ok(/for t in tests\/\*\.test\.js/.test(wf),'suites Node');
+  assert.ok(/part: \[1, 2, 3, 4, 5, 6\]/.test(wf)&&/for t in \$\(node tests\/outils\/repartir\.js \$\{\{ matrix\.part \}\} 6\)/.test(wf)&&/fail-fast: false/.test(wf),'navigateur en 6 parts');
+  assert.ok(/\n  publier:\n(    #.*\n)*    needs: \[node, navigateur, apk\]\n/.test(wf),'publication après tous les jobs');
+  const pub=wf.slice(wf.indexOf('\n  publier:'));assert.ok(/gh release create/.test(pub)&&!/gh release create/.test(wf.slice(0,wf.indexOf('\n  publier:'))),'seul « publier » publie');
+  assert.ok(/exit \$echec/.test(wf)&&!/upload-artifact/.test(wf),'plus d’artefact (quota) : APK passé par le cache d’Actions');
+  assert.ok(/actions\/cache\/save@v5/.test(wf)&&/actions\/cache\/restore@v5/.test(wf)&&/fail-on-cache-miss: true/.test(wf))});
+t('V38.0.0 : répartition des séries navigateur : chacune dans une part et une seule, parts équilibrées',()=>{
+  const R=require('./outils/repartir.js'),{fichiers,durees}=R.tout(),P=R.parts(6,fichiers,durees);
+  const tous=P.flatMap(p=>p.liste).sort();assert.deepEqual(tous,fichiers,'toutes une fois');
+  const tot=P.map(p=>p.total),max=Math.max(...fichiers.map(f=>durees[f]!=null?durees[f]:30));
+  assert.ok(Math.max(...tot)-Math.min(...tot)<=Math.max(60,max/2),'écart entre parts : '+tot.join(' / ')+' s');
+  for(const i of [1,6]){const o=cp.execFileSync('node',[path.join(__dirname,'outils/repartir.js'),String(i),'6'],{encoding:'utf8'}).trim().split('\n');
+    assert.deepEqual(o,P[i-1].liste.map(f=>'tests/'+f),'part '+i)}});
 t('Chromium installé (Playwright), fuseau horaire de Paris',()=>{
   assert.ok(/npm install [^\n]*playwright@\d+\.\d+\.\d+/.test(wf)&&/npx playwright install --with-deps chromium/.test(wf));
   assert.ok(/TZ: Europe\/Paris/.test(wf))});
