@@ -28,7 +28,7 @@ const PLUG=JSON.stringify([{id:'test-perso',name:'Module personnel',version:'1.0
     await pg.clock.setFixedTime(new Date('2026-10-16T10:00:00'));
     await pg.goto(`http://127.0.0.1:${port}/index.html`);await pg.waitForTimeout(1500);
     for(const t of ['home','jour','mois','paie','audit','bul','romi','analyse','prevu','reg']){await pg.evaluate(t=>{try{tab(t)}catch(e){}},t);await pg.waitForTimeout(350)}
-    const reg=await pg.evaluate(()=>{const s=document.getElementById('s-reg');return {txt:s?s.innerText:'',frames:document.querySelectorAll('.mhx-frame,iframe[sandbox]').length,
+    const reg=await pg.evaluate(()=>{const s=document.getElementById('s-reg');return {txt:s?s.textContent:'',/* V39 : sections rangées en groupes fermés, présentes mais non affichées */frames:document.querySelectorAll('.mhx-frame,iframe[sandbox]').length,
       fn:typeof window.mhRenderPlugins,imp:!!document.getElementById('mhPluginFile')}});
     ok(!/Extensions|Installer \.mhplugin|Export plugins/.test(reg.txt)&&!reg.imp,'Réglages : plus de section Extensions ni d’installation');
     ok(['Identité & contrat','Tarifs','Sauvegarde JSON','Archive PDF pré-chargée'].every(x=>reg.txt.includes(x)),'Réglages : les autres sections sont présentes');

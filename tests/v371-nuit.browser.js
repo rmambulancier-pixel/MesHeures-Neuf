@@ -12,6 +12,7 @@
  */
 let chromium;
 try{({chromium}=require('playwright'))}catch(e){console.log('SKIP : Playwright indisponible ('+e.message.split('\n')[0]+')');process.exit(2)}
+const ouvrirGroupes=require('./lib/groupes-ouverts');/* V39.0.0 : groupes Paie / Réglages ouverts */
 const http=require('http'),fs=require('fs'),path=require('path'),os=require('os'),cp=require('child_process');
 const REPO=path.join(__dirname,'..'),NEW=path.join(REPO,'app/src/main/assets/web');
 const R1=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/ref-2026-08-24.json'),'utf8'));
@@ -33,7 +34,7 @@ const SYN=(()=>{const d={};for(let i=0;i<50;i++)d[addDay('2026-01-05',2*i)]=day(
 
 async function open(b,W,theme,db){
   const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:W,height:915},deviceScaleFactor:2,colorScheme:theme,isMobile:true,hasTouch:true});
-  const pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+  const pg=await ouvrirGroupes(await ctx.newPage()),errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
   await pg.clock.setFixedTime(NOW);
   await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mh38_accueil_detail','1');localStorage.setItem('mesheures_v3',JSON.stringify(d.db));localStorage.setItem('mesheures_theme',d.t);sessionStorage.setItem('s','1')}}catch(e){}},{db,t:theme});
   await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(2500);
@@ -123,7 +124,7 @@ srv.listen(0,async()=>{
     if(!haveOld)console.log('  (commit c426b19 absent du dépôt local : scénario de mise à jour ignoré)');
     else{
       ROOT=path.join(OLD,'app/src/main/assets/web');
-      const ctx=await b.newContext({viewport:{width:412,height:915}}),pg=await ctx.newPage();await pg.clock.setFixedTime(NOW);
+      const ctx=await b.newContext({viewport:{width:412,height:915}}),pg=await ouvrirGroupes(await ctx.newPage());await pg.clock.setFixedTime(NOW);
       await pg.addInitScript(d=>{try{localStorage.setItem('mh38_accueil_detail','1');if(!localStorage.getItem('mesheures_v3'))localStorage.setItem('mesheures_v3',JSON.stringify(d))}catch(e){}},seed(REAL));
       const served=[];pg.on('request',r=>served.push(r.url()));
       const probe=async()=>{await pg.waitForTimeout(2500);return pg.evaluate(async()=>({ver:(document.getElementById('mhVersion')||{}).textContent,caches:await caches.keys(),sw:!!navigator.serviceWorker.controller,

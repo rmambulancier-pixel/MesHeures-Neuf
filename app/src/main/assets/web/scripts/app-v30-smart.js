@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  const V = '38.0.0';
+  const V = '39.0.0';
   const PRIMARY = ['home', 'jour', 'mois', 'paie', 'analyse'];
 
   const $ = id => document.getElementById(id);

@@ -61,6 +61,8 @@ import com.mesheures.app.core.HybridCore;
 public final class LegacyWebViewActivity extends ComponentActivity {
 
     private WebView web;
+    /* V39.0.0 : zoom du texte appliqué par Android (taille de police du système), base de l'option « Texte plus grand » */
+    private int zoomBase = 100;
     private HybridCore core;
 
     /* V37.4.1 — fenêtres de dialogue intégrées (MHDialogue) : le bouton Retour les ferme comme « Annuler » (garde-fous
@@ -516,6 +518,21 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             catch (Exception e) { return "{\"erreur\":" + com.mesheures.app.diagnostic.JournalPlan.json(String.valueOf(e)) + "}"; }
         }
 
+        /* V39.0.0 — option « Texte plus grand » : 100, 115 ou 130 %, en plus de la taille de police du système. */
+        @JavascriptInterface
+        public int texteTaille() {
+            try { return com.mesheures.app.affichage.AffichagePlan.choix(getSharedPreferences(com.mesheures.app.affichage.AffichagePlan.PREFS, MODE_PRIVATE).getInt(com.mesheures.app.affichage.AffichagePlan.CLE_TEXTE, 100)); }
+            catch (Exception e) { return 100; }
+        }
+
+        @JavascriptInterface
+        public void texteTailleRegler(int choix) {
+            final int c = com.mesheures.app.affichage.AffichagePlan.choix(choix);
+            try { getSharedPreferences(com.mesheures.app.affichage.AffichagePlan.PREFS, MODE_PRIVATE).edit().putInt(com.mesheures.app.affichage.AffichagePlan.CLE_TEXTE, c).apply(); }
+            catch (Exception e) { com.mesheures.app.diagnostic.Journal.e("MesHeuresAffichage", "texteTailleRegler", e); }
+            runOnUiThread(LegacyWebViewActivity.this::appliquerTexte);
+        }
+
         @JavascriptInterface
         public void journalNatifVider() {
             try { com.mesheures.app.diagnostic.Journal.vider(LegacyWebViewActivity.this); } catch (Exception ignore) { }
@@ -620,6 +637,16 @@ public final class LegacyWebViewActivity extends ComponentActivity {
         }
     }
 
+    /* V39.0.0 : applique le choix « Texte plus grand » enregistré (au démarrage et à chaque changement) */
+    private void appliquerTexte() {
+        try {
+            int c = getSharedPreferences(com.mesheures.app.affichage.AffichagePlan.PREFS, MODE_PRIVATE).getInt(com.mesheures.app.affichage.AffichagePlan.CLE_TEXTE, 100);
+            if (web != null) web.getSettings().setTextZoom(com.mesheures.app.affichage.AffichagePlan.zoom(zoomBase, c));
+        } catch (Exception e) {
+            com.mesheures.app.diagnostic.Journal.e("MesHeuresAffichage", "appliquerTexte", e);
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -629,6 +656,8 @@ public final class LegacyWebViewActivity extends ComponentActivity {
         web = new WebView(this);
         core = new HybridCore(this);
         core.prepare(web);
+        try { zoomBase = web.getSettings().getTextZoom(); } catch (Exception ignore) { }
+        appliquerTexte();
 
         web.addJavascriptInterface(
                 new MesHeuresAndroidBridge(),

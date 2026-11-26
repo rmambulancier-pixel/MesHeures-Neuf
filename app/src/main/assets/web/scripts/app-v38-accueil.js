@@ -52,6 +52,9 @@
     const rouges=al.filter(a=>a.niveau==='b').length;
     h+=ligne(rouges?'bad':al.length?'warn':'ok',al.length?(rouges?'🔴 ':'🟠 ')+al.length+' alerte'+(al.length>1?'s':'')+' sur les 14 prochains jours : '+esc(al[0].texte):'✅ 14 prochains jours : repos, amplitude et 48 h respectés',
       'MHAccueil38.planning()','alertes');
+    /* V39 : une ligne vers la liste unique des Vérifications (onglet Analyse) */
+    const v=safe(()=>root.MHVerifications.resume(),null);
+    if(v)h+=ligne(v.b?'bad':v.w?'warn':'ok',(v.b?'🔴 ':v.w?'🟠 ':'✅ ')+'Vérifications : '+esc(v.total?v.texte:'rien à vérifier'),"tab('analyse')",'verifications');
     return h+'</div>';
   }
 
