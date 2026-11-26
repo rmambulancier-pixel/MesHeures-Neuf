@@ -66,7 +66,10 @@
       const r=safe(()=>cd(k),null);
       if(r){if(!(Number(r.tte)>=0))add(k,'CALCUL','TTE calculé invalide ('+r.tte+')');
         if(Number(r.amp)>1440)add(k,'CALCUL','amplitude calculée de plus de 24 h');
-        if(Number(r.tte)>Number(r.amp)+1)add(k,'CALCUL','TTE supérieur à l’amplitude')}
+        /* réglage « minimum 4h30 » (DB.s.min) : un service court compte 4h30 de TTE, au-delà de son amplitude, normalement
+           (rapport du 26/11/2026 : 5 fausses alertes, services de 1h25 à 4h20) */
+        const minimum=safe(()=>DB.s.min,false)&&Number(r.tte)===270&&Number(r.amp)<270;
+        if(Number(r.tte)>Number(r.amp)+1&&!minimum)add(k,'CALCUL','TTE supérieur à l’amplitude')}
     });
     const s=safe(()=>DB.s,{})||{};
     if(!(Number(s.taux)>0))out.push({date:null,code:'REGLAGE',texte:'taux horaire non réglé'});

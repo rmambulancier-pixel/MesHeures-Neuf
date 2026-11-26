@@ -77,6 +77,10 @@ srv.listen(0,async()=>{
       ok(a('2026-10-23','HEURE',/invalide/),'heure invalide');
       const ref=await pg.evaluate(()=>{const R=Object.keys(DB.days).filter(k=>!['2026-10-20','2026-10-21','2026-10-22','2026-10-02','2026-10-23'].includes(k));return MHDiagnostic.controles().filter(x=>x.date&&R.includes(x.date))});
       ok(ref.length===0,'relevé de référence (journées réelles) : aucune fausse alerte '+JSON.stringify(ref.slice(0,3)));
+      /* rapport réel du 26/11/2026 : réglage « minimum 4h30 », service de 14:45 à 16:10 (1h25) → TTE 4h30 : normal */
+      const mini=await pg.evaluate(()=>{const inv=()=>{try{MH30DataEngine.invalidate('test')}catch(e){}};DB.s.min=true;DB.days['2026-10-26']={t:'T',deb:'14:45',fin:'16:10',p:[]};inv();const r=cd('2026-10-26'),c=MHDiagnostic.controles().filter(x=>x.date==='2026-10-26');
+        DB.s.min=false;inv();const c2=MHDiagnostic.controles().filter(x=>x.date==='2026-10-26');delete DB.days['2026-10-26'];inv();return {tte:r.tte,amp:r.amp,c,c2}});
+      ok(mini.tte===270&&mini.amp===85&&!mini.c.length&&!mini.c2.length,'minimum 4h30 : service de 1h25 compté 4h30, aucune alerte « TTE supérieur à l’amplitude »');
       await ctx.close()}
 
     console.log('3. Rapport anonyme et rapport avec données');
