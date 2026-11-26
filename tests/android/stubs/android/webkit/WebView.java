@@ -5,4 +5,5 @@ public class WebView extends android.view.View{ public static Object bridge; pub
  public WebView(android.content.Context c){derniere=this;} public WebSettings getSettings(){return new WebSettings();} public void addJavascriptInterface(Object o,String n){bridge=o;}
  public void setWebViewClient(WebViewClient c){client=c;} public void setWebChromeClient(WebChromeClient c){chrome=c;} public void loadUrl(String u){} public void destroy(){}
  public void evaluateJavascript(String s,ValueCallback<String> r){scripts.add(s);retours.add(r);}
- public void loadDataWithBaseURL(String a,String b,String c,String d,String e){} public android.print.PrintDocumentAdapter createPrintDocumentAdapter(String n){return null;} }
+ public void loadDataWithBaseURL(String a,String b,String c,String d,String e){} public android.print.PrintDocumentAdapter createPrintDocumentAdapter(String n){return null;}  public static android.content.pm.PackageInfo getCurrentWebViewPackage(){android.content.pm.PackageInfo p=new android.content.pm.PackageInfo();p.packageName="com.google.android.webview";p.versionName="140";return p;}
+}

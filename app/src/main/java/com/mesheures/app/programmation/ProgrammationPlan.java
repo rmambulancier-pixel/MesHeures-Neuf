@@ -71,10 +71,14 @@ public final class ProgrammationPlan {
      *  celui de la notification affichée (ou inconnu : notification posée avant 37.9.1-E). La notification est alors reposée
      *  sous le même identifiant, sans nouvelle alerte. Capture du 07/11 : « Condo m démarré à 08:00 » après la correction. */
     public static List<Item> libellesChanges(List<Item> items, long now, Set<String> notifies, java.util.Map<String, String> affiches) {
+        return libellesChanges(items, now, notifies, affiches, null);
+    }
+    /** V38.0.0 : voulues = ce que la notification de chaque service doit montrer (libellé, pause en cours, fin à confirmer). */
+    public static List<Item> libellesChanges(List<Item> items, long now, Set<String> notifies, java.util.Map<String, String> affiches, java.util.Map<String, String> voulues) {
         List<Item> out = new ArrayList<>();
         for (Item it : items) {
             boolean enCours = notifies.contains(cleDebut(it.k)) && !notifies.contains(cleFin(it.k)) && it.debMs <= now && (it.finMs == 0 || it.finMs > now);
-            String lib = it.libelle == null ? "" : it.libelle;
+            String lib = voulues != null && voulues.containsKey(it.k) ? voulues.get(it.k) : it.libelle == null ? "" : it.libelle;
             if (enCours && !lib.equals(affiches.get(it.k))) out.add(it);
         }
         return out;

@@ -18,6 +18,11 @@
                 android:background="@drawable/widget_pastille" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="3dp" android:paddingBottom="3dp"
                 android:textSize="11sp" android:textColor="@color/wg_onpc" android:fontFamily="sans-serif-medium" android:letterSpacing="0.04"
                 android:text="EN SERVICE" android:visibility="gone"/>
+            <!-- V38.0.0 : pendant un service, « Pause » ou « Reprise » à la place du « + » (MhWidgetProvider) -->
+            <TextView android:id="@+id/widget_action" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="8dp"
+                android:background="@drawable/widget_action_bg" android:gravity="center" android:paddingStart="14dp" android:paddingEnd="14dp"
+                android:textSize="13sp" android:textColor="@color/wg_onpc" android:fontFamily="sans-serif-medium" android:maxLines="1"
+                android:text="Pause" android:visibility="gone"/>
             <TextView android:id="@+id/widget_add" android:layout_width="32dp" android:layout_height="32dp" android:layout_marginStart="8dp"
                 android:background="@drawable/widget_add_bg" android:gravity="center" android:contentDescription="Ouvrir la journée"
                 android:textSize="20sp" android:textColor="@color/wg_onpc" android:fontFamily="sans-serif-medium" android:text="+"/>

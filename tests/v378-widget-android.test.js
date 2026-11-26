@@ -179,7 +179,7 @@ const javac=cp.spawnSync('javac',['-version']);
 if(javac.status!==0){console.log('  --  javac indisponible : partie 5 ignorée')}
 else{
   const out=fs.mkdtempSync(path.join(os.tmpdir(),'mhw-'));
-  const c=cp.spawnSync('javac',['-encoding','UTF-8','-d',out,path.join(J,'programmation/ProgrammationPlan.java'),path.join(J,'widget/WidgetModele.java'),path.join(__dirname,'android/WidgetAndroidTest.java')],{encoding:'utf8'});
+  const c=cp.spawnSync('javac',['-encoding','UTF-8','-d',out,path.join(J,'programmation/ProgrammationPlan.java'),path.join(J,'programmation/ActionsPlan.java'),path.join(J,'widget/WidgetModele.java'),path.join(__dirname,'android/WidgetAndroidTest.java')],{encoding:'utf8'});
   t('compilation de WidgetModele et du test',()=>assert.equal(c.status,0,c.stderr));
   if(c.status===0){const r=cp.spawnSync('java',['-Dfile.encoding=UTF-8','-Dstdout.encoding=UTF-8','-cp',out,'WidgetAndroidTest'].concat(process.env.MH_WIDGET_JSON?[process.env.MH_WIDGET_JSON]:[]),{encoding:'utf8'});
     (r.stdout||'').split('\n').filter(l=>/^(  ok|FAIL)/.test(l)).forEach(l=>console.log('   '+l));

@@ -71,6 +71,8 @@ public final class LegacyWebViewActivity extends ComponentActivity {
 
 
     private static final int REQUEST_EXPORT_FILE = 7401;
+    /* V38.0.0 : emplacement de la sauvegarde automatique (sélecteur Android) */
+    private static final int REQUEST_SAUVEGARDE_AUTO = 7410;
 
     private ByteArrayOutputStream exportBuffer;
     private String exportName;
@@ -155,7 +157,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             Toast.makeText(this, "Accès à l'appareil photo refusé.", Toast.LENGTH_LONG).show();
             deliverChooser(null);
         } catch (Exception e) {
-            android.util.Log.e("MesHeuresPlanning", "camera", e);
+            com.mesheures.app.diagnostic.Journal.e("MesHeuresPlanning", "camera", e);
             planningPickStatus = "erreur";
             Toast.makeText(this, "Appareil photo inaccessible : " + e.getMessage(), Toast.LENGTH_LONG).show();
             deliverChooser(null);
@@ -198,7 +200,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                     )
             );
         } catch (Exception e) {
-            android.util.Log.e(
+            com.mesheures.app.diagnostic.Journal.e(
                     "MesHeuresExport",
                     "append text",
                     e
@@ -217,7 +219,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                     )
             );
         } catch (Exception e) {
-            android.util.Log.e(
+            com.mesheures.app.diagnostic.Journal.e(
                     "MesHeuresExport",
                     "append binary",
                     e
@@ -269,7 +271,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             );
 
         } catch (Exception e) {
-            android.util.Log.e(
+            com.mesheures.app.diagnostic.Journal.e(
                     "MesHeuresExport",
                     "create document",
                     e
@@ -381,7 +383,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                 planningSize = 0;
                 return true;
             } catch (Exception e) {
-                android.util.Log.e("MesHeuresPlanning", "begin", e);
+                com.mesheures.app.diagnostic.Journal.e("MesHeuresPlanning", "begin", e);
                 planningAbort();
                 return false;
             }
@@ -398,7 +400,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                 planningOut.write(part);
                 return true;
             } catch (Exception e) {
-                android.util.Log.e("MesHeuresPlanning", "append", e);
+                com.mesheures.app.diagnostic.Journal.e("MesHeuresPlanning", "append", e);
                 planningAbort();
                 return false;
             }
@@ -421,7 +423,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                 planningAbort();
                 return true;
             } catch (Exception e) {
-                android.util.Log.e("MesHeuresPlanning", "finish", e);
+                com.mesheures.app.diagnostic.Journal.e("MesHeuresPlanning", "finish", e);
                 planningAbort();
                 return false;
             }
@@ -459,7 +461,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                         .apply();
                 com.mesheures.app.widget.MhWidgetProvider.refreshAll(LegacyWebViewActivity.this);
             } catch (Exception e) {
-                android.util.Log.e("MesHeuresWidget", "updateWidgetData", e);
+                com.mesheures.app.diagnostic.Journal.e("MesHeuresWidget", "updateWidgetData", e);
             }
         }
 
@@ -470,8 +472,83 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             try {
                 com.mesheures.app.programmation.ProgrammationNative.synchroniser(LegacyWebViewActivity.this, lignes);
             } catch (Exception e) {
-                android.util.Log.e("MesHeuresProgrammation", "programmationSync", e);
+                com.mesheures.app.diagnostic.Journal.e("MesHeuresProgrammation", "programmationSync", e);
             }
+        }
+
+        /* V38.0.0 — actions faites hors de l'application (boutons de la notification et du widget) : journal lu, appliqué
+         * aux journées par le JavaScript, puis acquitté. actionsAjouter : mêmes boutons depuis l'application. */
+        @JavascriptInterface
+        public String actionsLire() {
+            try {
+                return com.mesheures.app.programmation.ProgrammationNative.actionsLire(LegacyWebViewActivity.this);
+            } catch (Exception e) {
+                com.mesheures.app.diagnostic.Journal.e("MesHeuresProgrammation", "actionsLire", e);
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void actionsAcquitter(String lignes) {
+            try {
+                com.mesheures.app.programmation.ProgrammationNative.actionsAcquitter(LegacyWebViewActivity.this, lignes);
+            } catch (Exception e) {
+                com.mesheures.app.diagnostic.Journal.e("MesHeuresProgrammation", "actionsAcquitter", e);
+            }
+        }
+
+        @JavascriptInterface
+        public void actionsAjouter(String k, String type) {
+            try {
+                if (type != null && type.length() == 1 && "PR".indexOf(type.charAt(0)) >= 0)
+                    com.mesheures.app.programmation.ProgrammationNative.action(LegacyWebViewActivity.this, k, type.charAt(0));
+            } catch (Exception e) {
+                com.mesheures.app.diagnostic.Journal.e("MesHeuresProgrammation", "actionsAjouter", e);
+            }
+        }
+
+        /* V38.0.0 — sauvegarde automatique chiffrée : emplacement choisi une fois, réécrit ensuite (le chiffrement est fait
+         * par le JavaScript ; SauvegardeAuto refuse tout contenu non chiffré). */
+        /* V38.0.0 — rapport de diagnostic : état Android (lecture seule) et journal des incidents Android. */
+        @JavascriptInterface
+        public String diagnosticAndroid() {
+            try { return com.mesheures.app.diagnostic.DiagnosticAndroid.etat(LegacyWebViewActivity.this); }
+            catch (Exception e) { return "{\"erreur\":" + com.mesheures.app.diagnostic.JournalPlan.json(String.valueOf(e)) + "}"; }
+        }
+
+        @JavascriptInterface
+        public void journalNatifVider() {
+            try { com.mesheures.app.diagnostic.Journal.vider(LegacyWebViewActivity.this); } catch (Exception ignore) { }
+        }
+
+        @JavascriptInterface
+        public void sauvegardeChoisir() {
+            runOnUiThread(() -> {
+                try {
+                    startActivityForResult(com.mesheures.app.sauvegarde.SauvegardeAuto.intentionChoix(), REQUEST_SAUVEGARDE_AUTO);
+                } catch (Exception e) {
+                    com.mesheures.app.diagnostic.Journal.e("MesHeuresSauvegarde", "sélecteur", e);
+                    Toast.makeText(LegacyWebViewActivity.this, "Impossible d'ouvrir le choix de l'emplacement", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String sauvegardeEtat() {
+            try { return com.mesheures.app.sauvegarde.SauvegardeAuto.etat(LegacyWebViewActivity.this); }
+            catch (Exception e) { com.mesheures.app.diagnostic.Journal.e("MesHeuresSauvegarde", "état", e); return "0|||"; }
+        }
+
+        @JavascriptInterface
+        public String sauvegardeEcrire(String contenu) {
+            try { return com.mesheures.app.sauvegarde.SauvegardeAuto.ecrire(LegacyWebViewActivity.this, contenu); }
+            catch (Exception e) { com.mesheures.app.diagnostic.Journal.e("MesHeuresSauvegarde", "écriture", e); return String.valueOf(e.getMessage()); }
+        }
+
+        @JavascriptInterface
+        public void sauvegardeOublier() {
+            try { com.mesheures.app.sauvegarde.SauvegardeAuto.oublier(LegacyWebViewActivity.this); }
+            catch (Exception e) { com.mesheures.app.diagnostic.Journal.e("MesHeuresSauvegarde", "arrêt", e); }
         }
 
         @JavascriptInterface
@@ -479,7 +556,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             try {
                 return com.mesheures.app.programmation.ProgrammationNative.statut(LegacyWebViewActivity.this);
             } catch (Exception e) {
-                android.util.Log.e("MesHeuresProgrammation", "programmationStatut", e);
+                com.mesheures.app.diagnostic.Journal.e("MesHeuresProgrammation", "programmationStatut", e);
                 return "";
             }
         }
@@ -490,7 +567,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                 try {
                     com.mesheures.app.programmation.ProgrammationNative.demanderNotifications(LegacyWebViewActivity.this);
                 } catch (Exception e) {
-                    android.util.Log.e("MesHeuresProgrammation", "demanderNotifications", e);
+                    com.mesheures.app.diagnostic.Journal.e("MesHeuresProgrammation", "demanderNotifications", e);
                 }
             });
         }
@@ -534,7 +611,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             });
             pw.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
         } catch (Exception e) {
-            android.util.Log.e("MesHeuresPrint", "printHtml", e);
+            com.mesheures.app.diagnostic.Journal.e("MesHeuresPrint", "printHtml", e);
             Toast.makeText(
                     this,
                     "Impression impossible : " + e.getMessage(),
@@ -626,7 +703,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                         startActivityForResult(pick, REQUEST_IMPORT_JSON);
                         return true;
                     } catch (Exception e) {
-                        android.util.Log.w("MesHeuresPlanning", "photo picker indisponible, sélecteur de documents", e);
+                        com.mesheures.app.diagnostic.Journal.w("MesHeuresPlanning", "photo picker indisponible, sélecteur de documents", e);
                     }
                 }
 
@@ -663,7 +740,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                     return true;
 
                 } catch (Exception e) {
-                    android.util.Log.e("MesHeuresImport", "open file chooser", e);
+                    com.mesheures.app.diagnostic.Journal.e("MesHeuresImport", "open file chooser", e);
                     if (mhJsonFileCallback != null) {
                         mhJsonFileCallback.onReceiveValue(null);
                         mhJsonFileCallback = null;
@@ -791,7 +868,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                 Button non = dlg.getButton(DialogInterface.BUTTON_NEGATIVE);
                 if (non != null) non.setTextColor(th.secondaire);
             } catch (RuntimeException e) {
-                android.util.Log.w("MesHeuresDialogue", "thème de la fenêtre non appliqué", e);
+                com.mesheures.app.diagnostic.Journal.w("MesHeuresDialogue", "thème de la fenêtre non appliqué", e);
             }
         });
         dlg.show();
@@ -804,6 +881,12 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             int resultCode,
             Intent data
     ) {
+        if (requestCode == REQUEST_SAUVEGARDE_AUTO) {
+            boolean ok = resultCode == RESULT_OK && data != null && data.getData() != null
+                    && com.mesheures.app.sauvegarde.SauvegardeAuto.enregistrer(this, data.getData(), data.getFlags());
+            if (web != null) web.evaluateJavascript("(function(){try{window.MHSauvegardeAuto&&window.MHSauvegardeAuto.choisi(" + ok + ")}catch(e){}})()", null);
+            return;
+        }
         if (requestCode == REQUEST_IMPORT_JSON) {
             if (mhJsonFileCallback != null) {
                 Uri[] results = null;
@@ -872,7 +955,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
 
             } catch (Exception e) {
 
-                android.util.Log.e(
+                com.mesheures.app.diagnostic.Journal.e(
                         "MesHeuresExport",
                         "write file",
                         e

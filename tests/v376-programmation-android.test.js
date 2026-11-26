@@ -59,6 +59,14 @@ t('V37.9.1-E : programmation reprise du Prévu avant 37.9.1-D (« Condo m ») : 
   assert.equal(A.P.libelleSource({source:{type:'saisie',libelle:'Truc'}}),'Truc');
   const B=charger({statut:'37|1|1|0|0|0'});B.P.programmer('2026-10-13',{deb:'08:00',fin:'20:00',source:{type:'prevu',libelle:'Condo m',prevuType:'GARDE_COMMERCIALE'}});
   assert.ok(B.calls[B.calls.length-1].endsWith('|Condo m'),'sans module Planning : libellé enregistré, aucune erreur')});
+t('V38.0.0 : service démarré à la main (sans programmation) : transmis à Android (« demarre », sans fin) pour la notification et ses boutons ; autre journée en cours oubliée : non',()=>{
+  const A=charger({statut:'37|1|1|0|0|0'});A.at('2026-10-13 09:00');
+  A.DB.days['2026-10-13']={t:'T',deb:'08:15',fin:null,running:true,startEpoch:A.ms('2026-10-13 08:15'),p:[]};
+  A.DB.days['2026-10-10']={t:'T',deb:'07:00',fin:null,running:true,startEpoch:A.ms('2026-10-10 07:00'),p:[]};
+  A.ctx.MH30Live={activeRecord:()=>({k:'2026-10-13',d:A.DB.days['2026-10-13']})};
+  assert.equal(A.P.lignesAndroid(),'2026-10-13|'+A.ms('2026-10-13 08:15')+'|0|demarre|Travail');
+  A.DB.days['2026-10-13'].fin='12:00';A.DB.days['2026-10-13'].running=false;assert.equal(A.P.lignesAndroid(),'','service arrêté : ligne retirée, notification retirée par Android');
+  A.ctx.MH30Live=undefined;A.DB.days['2026-10-13']={t:'T',deb:'08:15',running:true,startEpoch:A.ms('2026-10-13 08:15')};assert.equal(A.P.lignesAndroid(),'','sans service actif connu : rien')});
 t('statut Android lu : API, notifications, alarme exacte, échéances',()=>{const A=charger({statut:'37|1|0|111|222|333'});assert.deepEqual(JSON.parse(JSON.stringify(A.P.androidStatut())),{sdk:37,notifications:true,alarmeExacte:false,derniereAlarme:111,dernierDemarrage:222,prochaine:333})});
 t('carte : avertissements quand les notifications ou l\'alarme exacte manquent, rien quand tout est actif',()=>{
   const bon=charger({statut:'37|1|1|0|0|0'});bon.P.programmer('2026-10-13',{deb:'07:00',fin:'15:00'});assert.ok(!/Notifications non autorisées|Alarme exacte/.test(bon.P.carte('2026-10-13')));
@@ -89,6 +97,7 @@ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'mh-prog-')),src=path.join(tmp,'s
 fs.cpSync(path.join(__dirname,'android/stubs'),src,{recursive:true});
 fs.mkdirSync(path.join(src,'com/mesheures/app/core'),{recursive:true});
 fs.cpSync(path.join(J,'programmation'),path.join(src,'com/mesheures/app/programmation'),{recursive:true});
+fs.cpSync(path.join(J,'diagnostic'),path.join(src,'com/mesheures/app/diagnostic'),{recursive:true});/* V38.0.0 : les erreurs passent par le journal */
 fs.copyFileSync(path.join(__dirname,'android/ProgrammationAndroidTest.java'),path.join(src,'ProgrammationAndroidTest.java'));
 const list=[];(function walk(d){fs.readdirSync(d,{withFileTypes:true}).forEach(e=>{const p=path.join(d,e.name);e.isDirectory()?walk(p):p.endsWith('.java')&&list.push(p)})})(src);
 fs.mkdirSync(out);const env={...process.env,JAVA_TOOL_OPTIONS:''};

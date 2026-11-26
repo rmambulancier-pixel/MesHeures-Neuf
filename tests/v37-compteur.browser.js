@@ -4,6 +4,8 @@
  * Largeurs : 412 px (Pixel 10 Pro XL), 448 px et 360 px ; thèmes sombre et clair.
  * Usage : node tests/v37-compteur.browser.js   (Playwright + Chromium) · sortie 0 = OK, 1 = échec, 2 = Playwright absent.
  * Captures : <tmp>/mh37e-<largeur>-<thème>.png
+ * V38.0.0 : Pilotage, Intelligence, Smart Control et Compteur heures sont dans « Tout le détail » de l'Accueil : ouvert ici
+ *   (mh38_accueil_detail), comme l'utilisateur l'ouvre ; contenu vérifié inchangé.
  */
 let chromium;
 try{({chromium}=require('playwright'))}catch(e){console.log('SKIP : Playwright indisponible ('+e.message.split('\n')[0]+')');process.exit(2)}
@@ -24,7 +26,7 @@ srv.listen(0,async()=>{
       console.log(`Largeur ${W} px · thème ${theme==='dark'?'sombre':'clair'}${W===412?' (Pixel 10 Pro XL)':''}`);
       const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:W,height:915},deviceScaleFactor:W===412?3.5:2,colorScheme:theme,isMobile:true,hasTouch:true});
       const pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
-      await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mesheures_v3',JSON.stringify(d.db));localStorage.setItem('mh_romi_master_v35',JSON.stringify(d.romi));localStorage.setItem('mesheures_theme',d.t);sessionStorage.setItem('s','1')}}catch(e){}},
+      await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mh38_accueil_detail','1');localStorage.setItem('mesheures_v3',JSON.stringify(d.db));localStorage.setItem('mh_romi_master_v35',JSON.stringify(d.romi));localStorage.setItem('mesheures_theme',d.t);sessionStorage.setItem('s','1')}}catch(e){}},
         {db:{s:fx.s,days:fx.days,periods:[],per:{start:'2026-08-24',nb:2},bul:{},bulletins:[],romi:{}},romi:ROMI,t:theme});
       /* V37.8.0 : date figée au 15/10/2026 : « Relevé actuel » attendu 21/09 → 18/10. Avant, la date réelle était lue :
          le test échouait dès le 19/10 (nouveau relevé), sans aucun changement de l'application. */

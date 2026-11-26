@@ -44,7 +44,7 @@ public class MhWidgetSemaineProvider extends AppWidgetProvider {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             for (int id : manager.getAppWidgetIds(new ComponentName(context, MhWidgetSemaineProvider.class))) updateOne(context, manager, id);
         } catch (RuntimeException e) {
-            android.util.Log.e("MesHeuresWidget", "semaine", e);
+            com.mesheures.app.diagnostic.Journal.e("MesHeuresWidget", "semaine", e);
         }
     }
 

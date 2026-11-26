@@ -125,6 +125,33 @@ public class WidgetAndroidTest {
         String sansNet = q29.replace("\"netCents\":100567,\"totalCents\":110000,", "");
         v = WidgetModele.construire(sansNet, t("2026-10-29T14:40:00"), Z, Collections.emptyList());
         ok(!sansNet.equals(q29) && v.releveNetTitre.isEmpty() && v.releveNet.isEmpty(), "coefficient du net non réglé (pas de net) : ligne masquée, rien d'inventé");
+        System.out.println("V38.0.0 : bouton « Pause » / « Reprise » du widget (journal des actions)");
+        {
+            java.util.function.Function<String, java.util.List<com.mesheures.app.programmation.ActionsPlan.Entree>> J = com.mesheures.app.programmation.ActionsPlan::parse;
+            String K = "2026-10-29";
+            v = WidgetModele.construire(q29, t("2026-10-29T14:40:00"), Z, Collections.emptyList(), J.apply(""));
+            ok(v.actionLibelle.equals("Pause") && v.actionType == 'P' && v.actionCle.equals(K) && v.etat.equals("EN SERVICE") && v.estimationMin == 21, "en service : bouton « Pause » pour le service du " + v.actionCle + ", estimation inchangée (+ 21 min)");
+            v = WidgetModele.construire(q29, t("2026-10-29T14:40:00"), Z, Collections.emptyList(), J.apply(K + "|P|" + t("2026-10-29T14:30:00")));
+            ok(v.etat.equals("EN PAUSE") && v.principal.equals("En pause depuis 14h30") && v.actionLibelle.equals("Reprise") && v.actionType == 'R' && v.chronoDepuis == t("2026-10-29T08:10:00"),
+               "pause ouverte à 14h30 : « " + v.etat + " », « " + v.principal + " », bouton « " + v.actionLibelle + " »");
+            ok(v.estimationMin == 11 && v.estimationEnCours && v.detail.equals("Pause 0h40 · TTE ≈ 5h50 · calcul 14h19"), "la pause en cours est déduite : + 11 min (21 − 10), « " + v.detail + " »");
+            v = WidgetModele.construire(q29, t("2026-10-29T14:50:00"), Z, Collections.emptyList(), J.apply(K + "|P|" + t("2026-10-29T14:30:00") + "\n" + K + "|R|" + t("2026-10-29T14:40:00")));
+            ok(v.etat.equals("EN SERVICE") && v.actionLibelle.equals("Pause") && v.estimationMin == 16, "pause 14h30 → 14h40 terminée, puis pause saisie 14h45 : + 16 min (31 − 10 − 5), bouton « Pause »");
+            v = WidgetModele.construire(q29, t("2026-10-29T16:00:00"), Z, Collections.emptyList(), J.apply(K + "|P|" + t("2026-10-29T14:30:00") + "\n" + K + "|R|" + t("2026-10-29T14:40:00") + "\n" + K + "|F|" + t("2026-10-29T15:10:00")));
+            ok(v.etat.isEmpty() && v.chronoDepuis == 0 && v.principal.equals("Service terminé à 15h10") && v.actionLibelle.isEmpty() && !v.estimationEnCours && v.estimationMin == 26
+               && v.detail.equals("TTE ≈ 6h05 · ouvre MesHeures pour confirmer"), "fin de service à 15h10 (notification) : estimation arrêtée à 15h10 (+ 26 min), « " + v.principal + " » « " + v.detail + " »");
+            v = WidgetModele.construire(q29, t("2026-10-29T14:40:00"), Z, Collections.emptyList(), J.apply(K + "|P|" + t("2026-10-29T14:00:00")));
+            ok(v.etat.equals("EN PAUSE") && v.estimationMin == 0 && !v.estimation, "pause ouverte avant le dernier calcul de l'application : le TTE n'avance pas pendant la pause");
+            String repos38 = q29.replace("\"enService\":true,\"debutEpoch\":" + t("2026-10-29T08:10:00"), "\"enService\":false,\"debutEpoch\":0");
+            v = WidgetModele.construire(repos38, t("2026-10-29T18:00:00"), Z, Collections.emptyList(), J.apply(K + "|P|" + t("2026-10-29T14:30:00")));
+            ok(v.actionLibelle.isEmpty() && v.actionCle.isEmpty() && !v.etat.equals("EN PAUSE"), "pas de service en cours : aucun bouton, journal sans effet");
+            v = WidgetModele.construire(repos38, t("2026-10-29T18:00:00"), Z, prog("2026-10-29|" + t("2026-10-29T17:00:00") + "|0|demarre|Travail"), J.apply("2026-10-29|P|" + t("2026-10-29T17:40:00")));
+            ok(v.etat.equals("EN PAUSE") && v.actionCle.equals(K) && v.actionType == 'R' && v.estimationMin == 40, "service démarré par l'alarme à 17h00, pause à 17h40 : « En pause », + 40 min");
+            v = WidgetModele.construire(q29, t("2026-10-29T14:40:00"), Z, Collections.emptyList(), J.apply("2026-10-28|P|" + t("2026-10-28T14:30:00")));
+            ok(v.etat.equals("EN SERVICE") && v.estimationMin == 21, "journal d'un autre service : ignoré");
+            v = WidgetModele.construire(q29, t("2026-10-29T14:40:00"), Z, Collections.emptyList());
+            ok(v.actionLibelle.equals("Pause") && v.estimationMin == 21, "sans journal (appel de 37.9) : mêmes valeurs qu'avant, bouton « Pause »");
+        }
         v = WidgetModele.construire(q29, t("2026-10-29T15:10:00"), Z, Collections.emptyList());
         ok(v.estimationMin == 36 && v.detail.equals("Pause 0h45 · TTE ≈ 6h15 · calcul 14h19"), "pause saisie 14h45 → 15h00 déduite : + 36 min (51 − 15), « " + v.detail + " »");
         String q69 = q29.replace("\"tteMin\":4474,\"objectifMin\":4200,\"restantMin\":0,\"hs25Min\":274", "\"tteMin\":4170,\"objectifMin\":4200,\"restantMin\":30,\"hs25Min\":0");
