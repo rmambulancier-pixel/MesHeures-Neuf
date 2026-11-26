@@ -79,6 +79,8 @@ jobs:
     needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write   # V38.0.0 : pré-version de la branche (APK téléchargeable sans quota ni expiration à 14 jours)
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v7
@@ -156,8 +158,28 @@ jobs:
 
       - name: Publier l'APK (artefact de la compilation)
         if: steps.cle.outputs.presente == 'oui'
+        # V38.0.0 : le quota de stockage des artefacts du compte (partagé entre tous les dépôts) peut être plein
+        # (26/11/2026 : « Artifact storage quota has been hit ») : l'APK part aussi en pré-version, ci-dessous.
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: MesHeures-apk-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+
+      - name: Publier l'APK (pré-version de la branche, page Releases)
+        # Une pré-version par branche candidate, remplacée à chaque compilation : hors quota des artefacts, sans
+        # expiration. Jamais « latest » ; main n'est jamais concernée (workflow limité aux branches candidate/*).
+        if: steps.cle.outputs.presente == 'oui' && startsWith(github.ref_name, 'candidate/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep '^REVISION=' version.properties | cut -d= -f2)
+          TAG="apk-${GITHUB_REF_NAME//\//-}"
+          NOM="MesHeures-$V.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$NOM"
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" "$NOM" --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "MesHeures $V (candidate, à valider)" \
+            --notes "APK de test de la branche ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}. Signé avec la clé de l'application installée : s'installe par-dessus, données conservées."
+          echo "APK publié : pré-version $TAG, fichier $NOM" >> "$GITHUB_STEP_SUMMARY"
