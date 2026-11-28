@@ -5,6 +5,7 @@
  * Ici, lecture seule des modules existants (aucun calcul ajouté), une ligne par point : ce qui ne va pas, quand, combien
  * quand c'est chiffré, et un bouton qui mène là où on le corrige. Classement : à corriger (rouge), à vérifier (orange),
  * pour information. Carte en tête de l'onglet Analyse ; résumé d'une ligne sur l'Accueil (« Ma paie »).
+ *  - Services non arrêtés (V39.0.1, MH30Live.oublies) ;
  *  - Journées (Smart Control, MHControl.analyze : points actifs, les « vus » exclus comme dans le Smart Control) ;
  *  - Dernier relevé terminé (Contrôle du mois, MHControle.analyser) : écarts avec le bulletin ou le ROMI1, taux horaire ;
  *  - 14 prochains jours (MHPlanningAvenir.alertes) : repos, amplitude, 48 h ;
@@ -28,6 +29,9 @@
     (sc&&sc.alerts||[]).forEach(a=>{const act=(a.actions||[]).find(x=>x.kind==='day'&&ISO.test(x.target)),k=act?act.target:ISO.test(a.key)?a.key:null;
       add({source:'journees',cle:'SC|'+a.id,niveau:a.level==='bad'?'b':'w',titre:a.title,quand:a.dateLabel||'',detail:a.result==null?'':String(a.result),
         action:k?{libelle:act?'Ouvrir la journée':'Ouvrir la semaine',js:"mhOpenDay('"+k+"')"}:null})});
+    /* V39.0.1 : service resté ouvert (arrêt oublié) : à corriger avant tout le reste */
+    safe(()=>root.MH30Live.oublies(),[]).forEach(o=>add({source:'journees',cle:'OUBLI|'+o.k,niveau:'b',titre:'Service non arrêté',quand:dFr(o.k),
+      detail:'Démarré à '+(o.d.deb||'?')+', jamais arrêté : indique l’heure de fin réelle.',action:{libelle:'Indiquer la fin',js:"MH30Live.terminerOublie('"+o.k+"')"}}));
     /* 2. dernier relevé terminé : Contrôle du mois */
     const r=safe(()=>root.MHWidget.donnees().releve,null),prec=r?safe(()=>addD(r.debut,-28),null):null;
     const c=prec?safe(()=>root.MHControle.analyser(prec),null):null;
