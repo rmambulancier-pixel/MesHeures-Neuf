@@ -103,6 +103,14 @@ public final class WidgetModele {
                               List<ProgrammationPlan.Item> programmes) { return estimer(jour, null, frais, genere, maintenant, zone, programmes); }
     static Estimation estimer(Map<String, Object> jour, Map<String, Object> regles, boolean frais, long genere, long maintenant, ZoneId zone,
                               List<ProgrammationPlan.Item> programmes) { return estimer(jour, regles, frais, genere, maintenant, zone, programmes, null); }
+    /* V39.0.2 : texte du TTE pendant le service. Minimum de TTE (réglage « minimum 4h30 ») plus grand que le temps
+       réellement travaillé : « travaillé 2h55 · compté 4h30 (minimum) » ; sinon « TTE 5h10 ». */
+    public static String tteService(double travailleMin, double tteMin, double plancherMin) {
+        if (plancherMin > 0 && travailleMin >= 0 && travailleMin < plancherMin && tteMin >= plancherMin)
+            return "travaillé " + hm(travailleMin) + " · compté " + hm(tteMin) + " (minimum)";
+        return "TTE " + hm(tteMin);
+    }
+
     static Estimation estimer(Map<String, Object> jour, Map<String, Object> regles, boolean frais, long genere, long maintenant, ZoneId zone,
                               List<ProgrammationPlan.Item> programmes, List<com.mesheures.app.programmation.ActionsPlan.Entree> journal) {
         Estimation e = new Estimation();
@@ -220,7 +228,10 @@ public final class WidgetModele {
                 v.principal = deb.isEmpty() ? "En service" : "En service depuis " + h(deb);
                 v.chronoDepuis = (long) nombre(jour, "debutEpoch");
                 /* V37.8.0 : le chronomètre donne le temps écoulé ; le TTE (pauses déduites) est celui du dernier résumé, daté. */
-                v.detail = "Pause " + hm(nombre(jour, "pauseMin")) + " · TTE " + hm(nombre(jour, "tteMin")) + " à " + heure(Instant.ofEpochMilli(genere).atZone(zone));
+                /* V39.0.2 : tant que le minimum (4h30) dépasse le temps travaillé, les deux sont affichés (avant : « TTE 4h30 »
+                   après 2h55 de service) */
+                v.detail = "Pause " + hm(nombre(jour, "pauseMin")) + " · " + tteService(nombre(jour, "ampMin") - nombre(jour, "pauseMin"),
+                        nombre(jour, "tteMin"), nombre(jour, "ttePlancherMin")) + " à " + heure(Instant.ofEpochMilli(genere).atZone(zone));
             } else if ("T".equals(type) || "NUIT".equals(type)) {
                 String deb = texte(jour, "deb"), fin = texte(jour, "fin");
                 v.principal = lib + (deb.isEmpty() ? "" : " · " + h(deb) + (fin.isEmpty() ? "" : " → " + h(fin)));

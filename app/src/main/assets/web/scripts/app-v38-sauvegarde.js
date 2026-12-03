@@ -77,6 +77,8 @@
       const texte=await chiffrer(c),err=String(safe(()=>b.sauvegardeEcrire(texte),'pont indisponible')||'');
       if(err){lsSet(LS.err,err);rendre();return {ok:false,raison:err}}
       lsSet(LS.emp,e);lsSet(LS.ok,String(Date.now()));lsSet(LS.err,'');attente=false;
+      /* V39.0.2 : copie hors de l'application faite : copies internes réduites aux 2 plus récentes (app-backup.js) */
+      safe(()=>root.mhV30BackupPrune&&root.mhV30BackupPrune());
       /* comme un export manuel : « Sauvegarde externe » du Smart Control */
       safe(()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');DB.exp=p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear();save()});
       rendre();return {ok:true,taille:texte.length};

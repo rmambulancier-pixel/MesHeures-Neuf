@@ -41,18 +41,21 @@
     const hB=v=>num(v)?Math.round(Number(v)*60):null;
     const lignes=[];
     /* une ligne : valeur MesHeures, valeur de référence (bulletin ou ROMI1), écart = MesHeures − référence */
-    const ligne=(cle,libelle,unite,mh,refV,source,parUnite,tol)=>{
+    /* V39.0.2 : info = comparaison indicative. Paniers et habillage : le bulletin les compte sur une autre base que les
+       journées du relevé (période de paie, jours retenus) ; règle du projet : notions indépendantes. Écart affiché, ni
+       compté comme écart, ni chiffré en euros. */
+    const ligne=(cle,libelle,unite,mh,refV,source,parUnite,tol,info)=>{
       const ecart=num(mh)&&num(refV)?mh-refV:null;
-      const statut=ecart==null?'nc':Math.abs(ecart)<=tol?'ok':'ecart';
+      const statut=ecart==null?'nc':Math.abs(ecart)<=tol?'ok':info?'info':'ecart';
       const euros=statut==='ecart'&&num(parUnite)?Math.round(ecart*parUnite*100)/100:null;
       lignes.push({cle,libelle,unite,mh:num(mh)?mh:null,ref:num(refV)?refV:null,source:num(refV)?source:null,ecart,statut,euros});
     };
     ligne('tte','TTE','min',G.tte,romi?romi.employeur.tte:null,'ROMI1',null,TOL);
     ligne('hs25','HS 25 %','min',G.h25,bul?hB(bul.hs25H):null,'bulletin',taux*1.25/60,TOL);
     ligne('hs50','HS 50 %','min',G.h50,bul?hB(bul.hs50H):null,'bulletin',taux*1.5/60,TOL);
-    ligne('hab','Habillage','min',G.hab,bul?hB(bul.habH):null,'bulletin',(Number(s.habT)||0)/60,TOL);
-    ligne('ir','Paniers IR','n',G.ir,bul&&num(bul.irN)?Number(bul.irN):null,'bulletin',num(s.ir)?Number(s.ir):null,0);
-    ligne('iru','Paniers IRU','n',G.iru,bul&&num(bul.iruN)?Number(bul.iruN):null,'bulletin',num(s.iru)?Number(s.iru):null,0);
+    ligne('hab','Habillage','min',G.hab,bul?hB(bul.habH):null,'bulletin',(Number(s.habT)||0)/60,TOL,true);
+    ligne('ir','Paniers IR','n',G.ir,bul&&num(bul.irN)?Number(bul.irN):null,'bulletin',num(s.ir)?Number(s.ir):null,0,true);
+    ligne('iru','Paniers IRU','n',G.iru,bul&&num(bul.iruN)?Number(bul.iruN):null,'bulletin',num(s.iru)?Number(s.iru):null,0,true);
     ligne('brut','Brut','eur',Math.round(B.tot*100)/100,bul&&num(bul.brut)?Number(bul.brut):null,'bulletin',null,1);
     ligne('net','Net payé','eur',Number(s.net)>0?Math.round(B.netEst*100)/100:null,bul&&num(bul.net)?Number(bul.net):null,'bulletin',null,1);
     /* HS du décompte ROMI1 quand le bulletin manque : total des deux quatorzaines */
@@ -129,7 +132,7 @@
     '.mh38c .mh38c-v small{display:block;font-weight:400;font-size:12.5px;color:var(--dim)}'+
     '.mh38c table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}.mh38c th,.mh38c td{padding:6px 3px;border-bottom:1px solid var(--line);text-align:right;overflow-wrap:anywhere}'+
     '.mh38c th{font-size:10.5px;color:var(--dim);font-weight:600;text-transform:none;letter-spacing:0}.mh38c th:first-child,.mh38c td:first-child{text-align:left;width:27%}'+
-    '.mh38c tr[data-s="ecart"] td:last-child{color:#d9822b;font-weight:700}.mh38c tr[data-s="ok"] td:last-child{color:var(--acc)}.mh38c tr[data-s="nc"] td{color:var(--dim)}'+
+    '.mh38c tr[data-s="ecart"] td:last-child{color:#d9822b;font-weight:700}.mh38c tr[data-s="ok"] td:last-child{color:var(--acc)}.mh38c tr[data-s="nc"] td{color:var(--dim)}.mh38c tr[data-s="info"] td:last-child{color:var(--dim)}'+
     '.mh38c td small{display:block;font-size:10.5px;color:var(--dim);font-weight:400}'+
     '.mh38c .mh38c-b{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13.5px}'+
     '.mh38c .mh38c-b button{margin-top:8px;width:100%;min-height:44px}'+
@@ -147,7 +150,8 @@
       '<div class="mh38c-v" data-n="'+a.niveau+'" data-k="verdict"><div>'+titre+'<small>'+esc(sous)+'</small></div></div>'+
       '<table data-k="lignes"><tr><th></th><th>MesHeures</th><th>Référence</th><th>Écart</th></tr>'+
       a.lignes.map(l=>'<tr data-cle="'+l.cle+'" data-s="'+l.statut+'"><td>'+esc(l.libelle)+'</td><td>'+val(l,l.mh)+'</td><td>'+val(l,l.ref)+(l.source?'<small>'+l.source+'</small>':'')+'</td><td>'+
-        (l.statut==='nc'?'—':l.statut==='ok'?'✓':sig(l.ecart,v=>val(l,v))+(num(l.euros)?'<small>'+sig(l.euros,eur)+'</small>':''))+'</td></tr>').join('')+'</table>';
+        (l.statut==='nc'?'—':l.statut==='ok'?'✓':sig(l.ecart,v=>val(l,v))+(l.statut==='info'?'<small>indicatif</small>':'')+(num(l.euros)?'<small>'+sig(l.euros,eur)+'</small>':''))+'</td></tr>').join('')+'</table>';
+    if(a.lignes.some(l=>l.statut==='info'))h+='<p class="mut" data-k="info-bases">Paniers et habillage : le bulletin les compte sur sa propre base (période de paie, jours retenus), pas sur les journées de ce relevé. Écart indicatif, non compté.</p>';
     if(a.taux.ecart)h+='<div class="mh38c-b" data-k="taux">💶 <b>Taux horaire</b> : le bulletin applique <b>'+eur(a.taux.bulletin)+'</b>, les Réglages <b>'+eur(a.taux.reglages)+'</b>. '+
       'Les estimations de MesHeures sont calculées avec le taux des Réglages.<button type="button" data-k="taux-appliquer" onclick="MHControle.appliquerTaux()">Utiliser le taux du bulletin</button></div>';
     if(a.jours.length)h+='<div class="mh38c-b" data-k="jours"><b>Journées qui diffèrent du ROMI1</b>'+a.jours.map(j=>{

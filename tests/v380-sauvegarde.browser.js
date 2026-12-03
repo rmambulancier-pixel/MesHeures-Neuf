@@ -24,6 +24,8 @@ async function ouvrir(b,android){
   const pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errs.push(m.text())});
   await pg.clock.install({time:new Date('2026-10-14T15:00:00')});
   await pg.addInitScript(([db,android])=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mesheures_v3',JSON.stringify(db));sessionStorage.setItem('s','1')}}catch(e){}
+    /* V39.0.2 : cinq anciennes copies de sécurité internes, réduites à 2 après la première sauvegarde réussie */
+    if(android&&!sessionStorage.getItem('c5')){for(let i=1;i<=5;i++)localStorage.setItem('mesheures_v3_v30_backup_'+(1790000000000+i),'{}');sessionStorage.setItem('c5','1')}
     if(android){const st=window.__S={choisi:false,nom:'',ok:0,erreur:'',ecrits:[],panne:''};
       window.MesHeuresAndroid={sauvegardeEtat:()=>(st.choisi?'1':'0')+'|'+st.nom+'|'+st.ok+'|'+st.erreur,
         sauvegardeChoisir:()=>{setTimeout(()=>{st.choisi=true;st.nom='MesHeures-sauvegarde-auto.json';window.MHSauvegardeAuto.choisi(true)},50)},
@@ -60,6 +62,8 @@ srv.listen(0,async()=>{
       ok(!s.ls.includes(MDP),'mot de passe absent du stockage de l’application');
       ok(s.exp==='14/10/2026','date de dernier export mise à jour (Smart Control « Sauvegarde externe ») : '+s.exp);
       ok(/✅ Active/.test(await carte(pg))&&/MesHeures-sauvegarde-auto\.json/.test(await carte(pg))&&/14\/10\/2026 à 15:0/.test(await carte(pg)),'carte : active, fichier, dernière sauvegarde');
+      const cp=await pg.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('mesheures_v3_v30_backup_')).sort());
+      ok(cp.length===2&&cp[1]==='mesheures_v3_v30_backup_1790000000005','V39.0.2 : sauvegarde réussie, copies internes réduites aux 2 plus récentes ('+cp.length+')');
       /* déchiffrement indépendant (WebCrypto, mot de passe) : mêmes journées */
       const dec=await pg.evaluate(async([t,mdp])=>{const o=JSON.parse(t),b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
         const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(mdp),'PBKDF2',false,['deriveKey']);
