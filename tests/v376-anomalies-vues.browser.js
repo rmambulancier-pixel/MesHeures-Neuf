@@ -13,6 +13,7 @@
  */
 let chromium;try{({chromium}=require('playwright'))}catch(e){try{({chromium}=require('playwright-core'))}catch(e2){console.log('SKIP : Playwright indisponible');process.exit(2)}}
 const LAUNCH=process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{};
+const ouvrirGroupes=require('./lib/groupes-ouverts');/* V39.0.0 : groupes Paie / Réglages ouverts */
 const http=require('http'),fs=require('fs'),path=require('path');
 const WEB=path.join(__dirname,'..','app/src/main/assets/web');
 const R1=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/ref-2026-08-24.json'),'utf8'));
@@ -28,7 +29,7 @@ DAYS['2026-10-13']=day('12:00','19:00');                            /* 7h sans p
 DAYS['2026-10-14']=day('04:45','06:00');                            /* repos de 9h45 */
 let b,port;
 async function ouvrir(ctx){
-  const pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));
+  const pg=await ouvrirGroupes(await ctx.newPage()),errs=[];pg.on('pageerror',e=>errs.push(e.message));
   await pg.clock.setFixedTime(new Date('2026-10-16T10:00:00'));
   await pg.goto(`http://127.0.0.1:${port}/index.html`);await pg.waitForTimeout(1500);pg.errs=errs;return pg;
 }

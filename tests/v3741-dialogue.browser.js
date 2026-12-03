@@ -14,6 +14,7 @@
  */
 let chromium;
 try{({chromium}=require('playwright'))}catch(e){console.log('SKIP : Playwright indisponible ('+e.message.split('\n')[0]+')');process.exit(2)}
+const ouvrirGroupes=require('./lib/groupes-ouverts');/* V39.0.0 : groupes Paie / Réglages ouverts */
 const http=require('http'),fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto');
 const ROOT=path.join(__dirname,'..','app/src/main/assets/web');
 const fx=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/ref-2026-08-24.json'),'utf8'));
@@ -26,7 +27,7 @@ const srv=http.createServer((q,r)=>{const p=decodeURIComponent(q.url.split('?')[
 
 async function ouvrir(b,o){o=o||{};
   const ctx=await b.newContext({viewport:{width:o.W||412,height:o.H||915},deviceScaleFactor:2,isMobile:true,hasTouch:true,colorScheme:o.theme||'dark',serviceWorkers:'block'});
-  const pg=await ctx.newPage(),errs=[],natifs=[];
+  const pg=await ouvrirGroupes(await ctx.newPage()),errs=[],natifs=[];
   pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!/planning-source|Failed to load resource/.test(m.text()))errs.push(m.text())});
   pg.on('dialog',d=>{natifs.push(d.type()+' : '+d.message().slice(0,60));d.dismiss().catch(()=>{})});
   await pg.addInitScript(([db,romi,theme])=>{

@@ -16,7 +16,7 @@
  */
 (function(root){
   'use strict';
-  const V='38.0.0';
+  const V='39.0.2';
   const SCHEMA='mesheures.widget.v378';
   const TYPES={T:'Travail',REPOS:'Repos',NUIT:'Nuit',RC:'Repos compensateur',CP:'Congés payés',MAL:'Maladie',FORMATION:'Formation',
     MISE_A_NIVEAU:'Mise à niveau diplôme',VISITE_MEDICALE:'Visite médicale',REUNION:'Réunion',AUTRE_ACTIVITE:'Autre activité'};
@@ -30,7 +30,8 @@
 
   /* Service en cours : même règle que MH30Live.activeRecord (app-v30.js), lue sans créer de journée. */
   function serviceEnCours(k){
-    const D=jours(),ouvert=d=>travail(d)&&!!d.running&&num(d.startEpoch)>0;
+    /* V39.0.1 : un service ouvert au-delà de l'amplitude maximale + 2 h est un service oublié, pas « en service » */
+    const D=jours(),ouvert=d=>travail(d)&&!!d.running&&num(d.startEpoch)>0&&!safe(()=>root.mhServiceTropLong(d),false);
     if(ouvert(D[k]))return k;
     const veille=safe(()=>addD(k,-1),null);
     if(veille&&ouvert(D[veille])&&!D[veille].fin)return veille;

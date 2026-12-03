@@ -145,10 +145,17 @@
       .sort()
       .reverse();
   }
-  function prune(){
-    const keys=Object.keys(localStorage).filter(k=>k.indexOf(PREFIX)===0).sort();
-    while(keys.length>5)localStorage.removeItem(keys.shift());
+  /* V39.0.2 : copies de sécurité internes (environ 230 ko chacune). 5 par défaut ; 2 quand la sauvegarde automatique vers
+     un fichier (V38, app-v38-sauvegarde.js) a réussi depuis moins de 7 jours : les données ont alors une copie hors de
+     l'application. Les plus anciennes sont retirées en premier ; la plus récente n'est jamais retirée. */
+  function backupsGardees(){
+    try{const ok=Number(localStorage.getItem('mh38s_ok')||0);return ok>0&&Date.now()-ok>=0&&Date.now()-ok<7*86400000?2:5}catch(e){return 5}
   }
+  function prune(){
+    const keys=Object.keys(localStorage).filter(k=>k.indexOf(PREFIX)===0).sort(),n=backupsGardees();
+    while(keys.length>n)localStorage.removeItem(keys.shift());
+  }
+  window.mhV30BackupPrune=prune;
   function stamp(){
     const now=new Date().toISOString();
     localStorage.setItem(LS+'_v30_last',now);

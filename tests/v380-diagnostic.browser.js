@@ -9,6 +9,7 @@
  */
 let chromium;try{({chromium}=require('playwright'))}catch(e){console.log('SKIP : Playwright indisponible');process.exit(2)}
 const http=require('http'),fs=require('fs'),path=require('path');
+const VERSION=fs.readFileSync(path.join(__dirname,'..','version.properties'),'utf8').match(/^VERSION=(.+)$/m)[1].trim();/* V39 : version lue, plus en dur */
 const WEB=path.join(__dirname,'..','app/src/main/assets/web');
 const R2=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/ref-2026-09-21.json'),'utf8'));
 const types={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.wasm':'application/wasm','.gz':'application/gzip','.woff':'font/woff'};
@@ -91,7 +92,7 @@ srv.listen(0,async()=>{
       const f=await pg.evaluate(()=>window.__F[0]);
       ok(f&&/^MesHeures-diagnostic-2026-10-24-1000\.json$/.test(f.n)&&f.m==='application/json','export par le pont Android : '+(f&&f.n));
       const r=JSON.parse(f.t);
-      ok(r.format==='MesHeures Diagnostic'&&r.donneesPersonnelles===false&&r.application.version==='38.0.0'&&r.application.cache,'en-tête : format, version '+r.application.version+', cache '+r.application.cache);
+      ok(r.format==='MesHeures Diagnostic'&&r.donneesPersonnelles===false&&r.application.version===VERSION&&r.application.cache,'en-tête : format, version '+r.application.version+', cache '+r.application.cache);
       ok(r.android&&r.android.etat.sdk===37&&/NullPointerException/.test(r.android.etat.journal)&&r.android.pont.includes('beginFileExport'),'état Android et journal Android inclus');
       ok(r.journal.some(e=>e.message==='incident avant export'&&e.quand)&&r.controles.length>=5&&r.resume.controles===r.controles.length,'journal et contrôles inclus ('+r.resume.incidents+' erreur(s), '+r.resume.controles+' contrôle(s))');
       ok(r.modules.MHWidget&&r.modules.MHDiagnostic&&Object.keys(r.stockage).includes('mesheures_v3')&&typeof r.stockage.mesheures_v3==='number','versions des modules ; stockage : tailles seulement');

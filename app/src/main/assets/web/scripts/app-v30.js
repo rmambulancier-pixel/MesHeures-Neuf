@@ -5,7 +5,7 @@
 (function(){
   'use strict';
 
-  const V='38.0.0';
+  const V='39.0.2';
   const SECTIONS=['home','jour','mois','paie','analyse','audit','bul','romi','reg','prevu'];   // V37.2 : « prevu » = planning prévisionnel
   const q=s=>document.querySelector(s);
   const el=id=>document.getElementById(id);
@@ -29,16 +29,54 @@
     return isNaN(d.getTime())?Date.now():d.getTime();
   }
 
+  /* V39.0.1 : service resté ouvert. Un service ne peut pas durer plus que l'amplitude maximale (14 h, MH_LEGAL.ampMax) :
+     au-delà de cette amplitude + 2 h de marge, ce n'est plus un service « en cours » (le chronomètre affichait 25h40 pour
+     un service oublié la veille) et l'heure de fin est demandée au lieu d'être prise à l'heure de l'arrêt.
+     Le moteur (app-core.js, gelé) n'est pas modifié. */
+  function mhServiceLimiteMs(){
+    let h=14;try{const v=Number(window.MH_LEGAL.rules.ampMax.value);if(v>0)h=v}catch(e){}
+    return (h+2)*3600000;
+  }
+  function mhServiceOuvert(d){return !!d&&(d.t==='T'||d.t==='NUIT')&&!!d.running&&Number(d.startEpoch)>0}
+  function mhServiceTropLong(d,now){return mhServiceOuvert(d)&&((now==null?Date.now():now)-Number(d.startEpoch))>mhServiceLimiteMs()}
+  window.mhServiceLimiteMs=mhServiceLimiteMs;window.mhServiceOuvert=mhServiceOuvert;window.mhServiceTropLong=mhServiceTropLong;
+
   /* ---------- Live service: DB-backed, restart-safe ---------- */
   const Live={
     tick:null,
     /* V37.6.0 : un service (T ou NUIT) appartient à la date de son début. Après minuit, le service de la veille encore ouvert reste « en cours ». */
+    /* V39.0.1 : un service ouvert depuis plus que l'amplitude maximale + 2 h n'est plus « en cours » : c'est un service
+       oublié (voir oublies()), dont l'heure de fin est demandée (terminerOublie). */
     activeRecord(){
       const k=day(),d=dayData(k);
-      if(['T','NUIT'].includes(d.t)&&!!d.running&&Number(d.startEpoch)>0)return {k,d};
+      if(mhServiceOuvert(d)&&!mhServiceTropLong(d))return {k,d};
       const pk=addLocalDays(k,-1),p=dayData(pk);
-      if(['T','NUIT'].includes(p.t)&&!!p.running&&Number(p.startEpoch)>0&&!p.fin)return {k:pk,d:p};
+      if(mhServiceOuvert(p)&&!p.fin&&!mhServiceTropLong(p))return {k:pk,d:p};
       return null;
+    },
+    /* V39.0.1 : services restés ouverts autres que le service en cours (arrêt oublié, ou nouveau service démarré pendant
+       qu'un ancien tournait encore). Ils ne comptent dans aucun chronomètre ; rien n'est écrit sans l'utilisateur. */
+    oublies(){
+      const a=this.activeRecord(),D=DB.days||{};
+      return Object.keys(D).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&mhServiceOuvert(D[k])&&!D[k].fin&&!(a&&a.k===k)).sort()
+        .map(k=>({k,d:D[k],ms:Math.max(0,Date.now()-Number(D[k].startEpoch))}));
+    },
+    async terminerOublie(k){
+      const D=DB.days||{},d=D[k];if(!mhServiceOuvert(d)||(this.activeRecord()||{}).k===k)return false;
+      const jour=new Date(k+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'2-digit',month:'2-digit'});
+      const ms=Math.max(0,Date.now()-Number(d.startEpoch)),h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);
+      const prevue=d.prog&&/^\d{1,2}:\d{2}$/.test(String(d.prog.fin||''))?d.prog.fin:'';
+      const o={titre:'Service non arrêté',message:'Le service du '+jour+' démarré à '+(d.deb||'?')+' n’a pas été arrêté (ouvert depuis '+h+'h'+String(m).padStart(2,'0')+').\n\nÀ quelle heure s’est-il réellement terminé ? Une heure plus petite que le début compte pour le lendemain (nuit).',
+        libelle:'Heure de fin',type:'time',valeur:prevue,action:'Enregistrer la fin',annuler:'Plus tard'};
+      const v=window.MHDialogue?await window.MHDialogue.saisir(o):window.prompt(o.message,prevue);
+      const f=String(v||'').trim();if(!/^\d{1,2}:\d{2}$/.test(f))return false;
+      d.fin=f.padStart(5,'0');d.running=false;d.startEpoch=0;
+      if(d.prog&&d.prog.etat==='demarre'){d.prog.etat='cloture';d.prog.cloture='manuelle';d.prog.clotureLe=new Date().toISOString()}
+      if(typeof save==='function')save();
+      this.render();
+      if(typeof mhRefresh==='function')mhRefresh('live-mutation');
+      try{window.MHServiceOublie&&window.MHServiceOublie.rendre()}catch(e){}
+      return true;
     },
     active(){return !!this.activeRecord();},
     activeKey(){return this.activeRecord()?.k||day();},
@@ -377,8 +415,8 @@
   function boot(){
     if(booted)return; booted=true;
     document.documentElement.dataset.mhVersion=V;
-    if($('mhVersion'))$('mhVersion').textContent='V38.0.0';
-    document.title='MesHeures V38.0.0';
+    if($('mhVersion'))$('mhVersion').textContent='V39.0.2';
+    document.title='MesHeures V39.0.2';
     patchSave();
     if(window.__mh30PendingRefresh){ const pending=window.__mh30PendingRefresh; delete window.__mh30PendingRefresh; schedule(pending); }
     /* V30 est l’unique propriétaire du runtime. */
@@ -435,7 +473,7 @@
    (3) l'enregistrement passait par <a download>, ignoré par le WebView Android : aucun fichier.
    Désormais : données et mise en page par MHDossier (app-v37-dossier.js, lecture seule, moteur existant),
    enregistrement par le pont natif binaire (mhDownloadBinary). window.DB n'est pas réactivé. */
-const PDF_V='38.0.0';
+const PDF_V='39.0.2';
 async function sha(bytes){const h=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function keypair(){const k='mh30-signing-key';return new Promise((resolve,reject)=>{const r=indexedDB.open('mesheures-v30-keys',1);r.onupgradeneeded=()=>{try{r.result.createObjectStore('keys')}catch(e){}};r.onerror=()=>reject(r.error);r.onsuccess=async()=>{try{const db=r.result,tx=db.transaction('keys','readonly'),st=tx.objectStore('keys'),g=st.get(k);g.onsuccess=async()=>{if(g.result){resolve(g.result);return}const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);const pub=await crypto.subtle.exportKey('jwk',kp.publicKey),priv=await crypto.subtle.exportKey('jwk',kp.privateKey);const w=db.transaction('keys','readwrite');w.objectStore('keys').put({pub,priv},k);resolve({pub,priv})}}catch(e){reject(e)}}})}
 async function sign(hash){const kp=await keypair();const priv=await crypto.subtle.importKey('jwk',kp.priv,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},priv,new TextEncoder().encode(hash));return {algorithm:'ECDSA-P256-SHA256',hashAlgorithm:'SHA-256',hash,signature:btoa(String.fromCharCode(...new Uint8Array(sig))),publicKeyJwk:kp.pub,signedAt:new Date().toISOString(),note:'Signature detachee du PDF; verifier avec la cle publique et l empreinte SHA-256.'}}

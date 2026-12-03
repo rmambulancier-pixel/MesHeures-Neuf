@@ -280,7 +280,7 @@ html:root:not([data-theme="light"]){--dim:#9ba5b0;--bad:#ff7b72}
 .mh37p-kv{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5px 0;font-size:12.5px}
 .mh37p-kv>span{min-width:0;color:var(--dim)}
 .mh37p-kv>span small{display:block;font-size:10.5px}
-.mh37p-kv>b{text-align:right;font-variant-numeric:tabular-nums;color:var(--tone,var(--txt))}
+.mh37p-kv>b{text-align:right;overflow-wrap:normal;word-break:normal;/* V39 : coupure aux espaces seulement, un montant ne se coupe plus (« 1 524,5 / 3 € » à 360 px) */font-variant-numeric:tabular-nums;color:var(--tone,var(--txt))}
 .mh37p-tot{border-top:1px solid var(--line);font-weight:800}
 .mh37p-tot>span{color:var(--txt)}
 .mh37p-sub{margin-top:8px;color:var(--dim);font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase}

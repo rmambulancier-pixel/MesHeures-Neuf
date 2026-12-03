@@ -7,6 +7,7 @@
  */
 let chromium;
 try{({chromium}=require('playwright'))}catch(e){console.log('SKIP : Playwright indisponible ('+e.message.split('\n')[0]+')');process.exit(2)}
+const ouvrirGroupes=require('./lib/groupes-ouverts');/* V39.0.0 : groupes Paie / Réglages ouverts */
 const http=require('http'),fs=require('fs'),path=require('path'),os=require('os'),cp=require('child_process');
 const REPO=path.join(__dirname,'..'),NEW=path.join(REPO,'app/src/main/assets/web');
 const R1=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/ref-2026-08-24.json'),'utf8'));
@@ -26,7 +27,7 @@ const ROMI={'2026-08-24_2026-09-20':{data:{periodStart:'2026-08-24',periodEnd:'2
 
 async function open(b,W,theme,db,sw){
   const ctx=await b.newContext({serviceWorkers:sw?'allow':'block',viewport:{width:W,height:915},deviceScaleFactor:2,colorScheme:theme,isMobile:true,hasTouch:true});
-  const pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+  const pg=await ouvrirGroupes(await ctx.newPage()),errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
   await pg.clock.setFixedTime(NOW);
   await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mesheures_v3',JSON.stringify(d.db));localStorage.setItem('mh_romi_master_v35',JSON.stringify(d.romi));localStorage.setItem('mesheures_theme',d.t);sessionStorage.setItem('s','1')}}catch(e){}},{db,romi:ROMI,t:theme});
   await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(2500);
@@ -115,7 +116,7 @@ srv.listen(0,async()=>{
     const CUR=(fs.readFileSync(path.join(NEW,'sw.js'),'utf8').match(/const CACHE='([^']+)'/)||[])[1];
     require('./lib/ancienne-version.js')('37.0-G',OLD,NEW);   /* V37.9.0 : figée dans tests/fixtures (avant : git archive 7ada3ed, historique Termux seulement) */
     ROOT=path.join(OLD,'app/src/main/assets/web');
-    const ctx=await b.newContext({viewport:{width:412,height:915}}),pg=await ctx.newPage();await pg.clock.setFixedTime(NOW);
+    const ctx=await b.newContext({viewport:{width:412,height:915}}),pg=await ouvrirGroupes(await ctx.newPage());await pg.clock.setFixedTime(NOW);
     await pg.addInitScript(d=>{try{if(!localStorage.getItem('mesheures_v3'))localStorage.setItem('mesheures_v3',JSON.stringify(d))}catch(e){}},seed('2026-09-21'));
     const served=[];pg.on('request',r=>served.push(r.url()));
     const probe=async()=>{await pg.waitForTimeout(2500);await pg.evaluate(()=>{try{tab('paie')}catch(e){}});await pg.waitForTimeout(400);

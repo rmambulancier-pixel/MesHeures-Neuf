@@ -60,9 +60,11 @@ srv.listen(0,async()=>{
       ok(L.hs25.statut==='ecart'&&L.hs25.ecart===50&&L.hs25.mh===ref.h25,'HS 25 % : MesHeures − bulletin = + 50 min (écart semé)');
       ok(Math.abs(L.hs25.euros-Math.round(50/60*14.02*1.25*100)/100)<0.005,'HS 25 % : écart chiffré au taux du bulletin (14,02 × 1,25) : '+L.hs25.euros+' €');
       ok(L.hs50.statut==='ok'&&L.hab.statut==='ok'&&L.iru.statut==='ok'&&L.brut.statut==='ok'&&L.net.statut==='ok','HS 50 %, habillage, IRU, brut, net : concordants');
-      ok(L.ir.statut==='ecart'&&L.ir.ecart===1&&L.ir.euros===R2.s.ir,'paniers IR : + 1, chiffré au tarif des Réglages ('+L.ir.euros+' €)');
+      /* V39.0.2 : paniers et habillage comptés par le bulletin sur sa propre base : écart indicatif, ni compté ni chiffré */
+      ok(L.ir.statut==='info'&&L.ir.ecart===1&&L.ir.euros===null,'paniers IR : + 1, indicatif (ni écart, ni euros)');
+      ok(a.ecarts===2&&/indicatif/.test(c.texte)&&/sa propre base/.test(c.texte),'écarts comptés : HS 25 % et TTE seulement ; mention « indicatif » et explication des bases ('+a.ecarts+')');
       ok(L.tte.statut==='ecart'&&L.tte.ecart===90&&L.tte.source==='ROMI1','TTE : MesHeures − ROMI1 = + 90 min');
-      ok(Math.abs(a.totalEuros-(L.hs25.euros+L.ir.euros))<0.005&&/MesHeures compte .* de plus que le bulletin/.test(c.texte),'total des écarts chiffrés = somme des lignes ('+a.totalEuros+' €), formulé sans désigner de responsable');
+      ok(Math.abs(a.totalEuros-L.hs25.euros)<0.005&&/MesHeures compte .* de plus que le bulletin/.test(c.texte),'total des écarts chiffrés = somme des lignes ('+a.totalEuros+' €), formulé sans désigner de responsable');
       ok(!/doit|dû|erreur de l.employeur|te vole/i.test(c.texte)&&/ne dit pas qui a raison/.test(c.texte),'aucune attribution de cause');
       ok(a.taux.ecart&&a.taux.bulletin===14.02&&a.taux.reglages===ref.taux&&c.taux,'taux horaire : bulletin 14,02 ≠ Réglages '+ref.taux+' : proposition affichée');
       ok(c.jours.length===1&&c.jours[0].date===JOUR&&c.jours[0].reprendre,'une journée diffère du ROMI1 (03/10) : « Reprendre le ROMI1 » proposé');

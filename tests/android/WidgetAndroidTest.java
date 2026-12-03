@@ -102,6 +102,17 @@ public class WidgetAndroidTest {
         v = WidgetModele.construire(sansQ, t("2026-10-22T09:00:00"), Z, Collections.emptyList());
         ok(!sansQ.contains("quatorzaine") && v.quatorzainePourcent == -1 && v.quatorzaineTitre.isEmpty(), "résumé sans quatorzaine (application 37.8.1-A) : bandeau masqué, rien d'autre ne change");
 
+        System.out.println("V39.0.2 : minimum de 4h30 pendant le service (diagnostic du 03/12 : service depuis 9h45, calcul à 12h40)");
+        ok(WidgetModele.tteService(175, 270, 270).equals("travaillé 2h55 · compté 4h30 (minimum)"), "2h55 travaillées, minimum 4h30 : les deux affichés");
+        ok(WidgetModele.tteService(300, 300, 270).equals("TTE 5h00"), "minimum dépassé : TTE seul");
+        ok(WidgetModele.tteService(175, 175, 0).equals("TTE 2h55"), "sans minimum : TTE seul");
+        {
+            String s3 = "{\"date\":\"2026-12-03\",\"type\":\"T\",\"libelle\":\"Travail\",\"deb\":\"09:45\",\"fin\":null,\"enService\":true,\"debutEpoch\":" + t("2026-12-03T09:45:00") + ",\"tteMin\":270,\"ampMin\":175,\"pauseMin\":0,\"ttePlancherMin\":270,\"pauses\":[]}";
+            String d3 = "{\"schema\":\"mesheures.widget.v378\",\"version\":\"39.0.2\",\"date\":\"2026-12-03\",\"genereLe\":" + t("2026-12-03T12:40:00") + ",\"jour\":" + s3 + ",\"prochain\":null}";
+            WidgetModele.Vue v3 = WidgetModele.construire(d3, t("2026-12-03T12:40:20"), Z, Collections.emptyList());
+            ok("EN SERVICE".equals(v3.etat) && v3.detail.equals("Pause 0h00 · travaillé 2h55 · compté 4h30 (minimum) à 12h40"), "widget Service : « " + v3.detail + " » (avant : « TTE 4h30 à 12h40 »)");
+        }
+
         System.out.println("V37.8.1-D : estimation au fil du chronomètre (capture du 29/10 : calcul à 14h19, en service depuis 8h10)");
         String srv = "{\"date\":\"2026-10-29\",\"type\":\"T\",\"libelle\":\"Travail\",\"deb\":\"08:10\",\"fin\":null,\"enService\":true,\"debutEpoch\":" + t("2026-10-29T08:10:00") + ",\"tteMin\":339,\"ampMin\":369,\"pauseMin\":30,\"ttePlancherMin\":0,\"pauses\":[[" + t("2026-10-29T12:00:00") + "," + t("2026-10-29T12:30:00") + "],[" + t("2026-10-29T14:45:00") + "," + t("2026-10-29T15:00:00") + "]]}";
         String q29 = "{\"schema\":\"mesheures.widget.v378\",\"version\":\"37.8.1\",\"date\":\"2026-10-29\",\"genereLe\":" + t("2026-10-29T14:19:00") + ",\"jour\":" + srv + ",\"prochain\":null,\"semaine\":{\"debut\":\"2026-10-26\",\"fin\":\"2026-11-01\",\"tteMin\":1794,\"maxMin\":2880,\"jourMaxMin\":600,\"jours\":[{\"date\":\"2026-10-29\",\"type\":\"T\",\"tteMin\":339,\"texte\":\"\",\"enService\":true}]},\"quatorzaine\":{\"debut\":\"2026-10-19\",\"fin\":\"2026-11-01\",\"tteMin\":4474,\"objectifMin\":4200,\"restantMin\":0,\"hs25Min\":274,\"hs50Min\":0,\"brutCents\":127300,\"hs25MaxMin\":960,\"tauxHeureCents\":{\"nor\":1700,\"h25\":2125,\"h50\":2550}},\"releve\":{\"debut\":\"2026-10-19\",\"fin\":\"2026-11-15\",\"tteMin\":4474,\"hs25Min\":274,\"hs50Min\":0,\"brutCents\":127300,\"netCents\":100567,\"totalCents\":110000,\"provisoire\":true}}";
