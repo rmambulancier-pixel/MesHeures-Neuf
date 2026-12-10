@@ -44,6 +44,10 @@
       (c.jours||[]).filter(j=>!j.repris).forEach(j=>add({source:'releve',cle:'CM|j|'+j.date,niveau:'w',titre:'Journée différente du ROMI1',quand:dFr(j.date),
         detail:'Écart de TTE avec le décompte ROMI1.',action:{libelle:'Ouvrir la journée',js:"mhOpenDay('"+j.date+"')"}}));
     }
+    /* V39.1.0 : RC crédité différent des HS converties (majorations comprises), relevés ROMI1 */
+    safe(()=>root.MHConversionsRC.releves(),[]).filter(x=>x.statut==='ecart').forEach(x=>add({source:'releve',cle:'RC|'+x.debut,niveau:'w',titre:'Repos compensateur crédité incomplet',
+      quand:'ROMI1 '+dFr(x.debut).slice(0,5)+' → '+dFr(x.fin).slice(0,5),detail:'HS converties : '+x.converties+' h ; RC crédité '+x.rc.acquis+' h pour '+x.rc.attendu+' h attendues (majorations comprises).',
+      action:{libelle:'Voir dans Paie',js:"tab('paie');setTimeout(()=>{const e=document.getElementById('mhRcSuivi');if(e)e.scrollIntoView({block:'start'})},300)"}}));
     /* 3. 14 prochains jours */
     safe(()=>root.MHPlanningAvenir.alertes(),[]).forEach((a,i)=>add({source:'planning',cle:'PL|'+i,niveau:a.niveau==='b'?'b':'w',
       titre:a.code==='REPOS'?'Repos de 11 h non respecté':a.code==='AMPLITUDE'?'Amplitude prévue trop longue':'Semaine de plus de 48 h',quand:dFr(a.k),detail:a.texte,
