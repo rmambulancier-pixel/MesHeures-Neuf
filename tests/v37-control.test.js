@@ -43,20 +43,23 @@ t('1 journée OK : 🟢, 7 contrôles conformes, score 100 %',()=>{
   assert.equal(s.status,'ok');assert.equal(s.label,'Dossier maîtrisé');assert.equal(s.alerts.length,0);
   assert.deepEqual(s.counts,{bad:0,warn:0,ok:8,total:8}); // 7 contrôles jour + 1 semaine
   assert.equal(s.score,100);assert.equal(s.next,null)});
-t('1 alerte « à vérifier » (amplitude 12h30, TTE 10h00) : 🟠, explication complète',()=>{
-  const {C}=load({'2026-09-14':day('06:00','18:30',[{d:'12:00',f:'13:30'},{d:'15:00',f:'16:00'}])});const s=C.analyze({end:'2026-09-20'});
-  assert.equal(s.status,'warn');assert.deepEqual(codes(s),['AMPLITUDE:warn']);
-  const a=s.alerts[0],data=Object.fromEntries(a.data);
-  assert.equal(a.dateLabel,'14/09/2026');assert.ok(/12 h en principe/.test(a.rule));assert.ok(/art\. 3/.test(a.source));
-  assert.equal(data.Amplitude,'12h30');assert.equal(data.TTE,'10h00');assert.equal(data['Pauses déduites'],'2h30 (2 saisies)');assert.equal(data.Seuil,'12h00 (principe)');
+/* V39.2.0 : pauses déduites plafonnées à 1h30 un jour de semaine (accord du 16/06/2016, art. 5) ; une amplitude de 12h30
+   un dimanche avec 2h30 de pauses donne 10h30 de TTE (plafond 2h00) : le cas « amplitude seule » se teste un dimanche. */
+t('1 alerte « à vérifier » (amplitude 12h30, dimanche, 2h00 de pauses : TTE 10h30) : 🟠, explication complète',()=>{
+  const {C}=load({'2026-09-13':day('06:00','18:30',[{d:'12:00',f:'13:00'},{d:'15:00',f:'16:00'}])});const s=C.analyze({end:'2026-09-20'});
+  assert.equal(s.status,'warn');assert.deepEqual(codes(s),['AMPLITUDE:warn','TTE:warn']);
+  const a=s.alerts.find(x=>x.code==='AMPLITUDE'),data=Object.fromEntries(a.data);
+  assert.equal(a.dateLabel,'13/09/2026');assert.ok(/12 h en principe/.test(a.rule));assert.ok(/art\. 3/.test(a.source));
+  assert.equal(data.Amplitude,'12h30');assert.equal(data.TTE,'10h30');assert.equal(data['Pauses déduites'],'2h00 (2 saisies)');assert.equal(data.Seuil,'12h00 (principe)');
   assert.ok(/12h30/.test(a.result));assert.ok(/^À vérifier/.test(a.reason));
-  assert.deepEqual(a.actions,[{label:'Ouvrir la journée du 14/09',kind:'day',target:'2026-09-14'}])});
-t('1 critique (amplitude 14h30, TTE 10h00) : 🔴',()=>{
-  const {C}=load({'2026-09-14':day('05:30','20:00',[{d:'12:00',f:'14:00'},{d:'16:00',f:'18:00'},{d:'18:30',f:'19:00'}])});const s=C.analyze({end:'2026-09-20'});
-  assert.equal(s.status,'bad');assert.deepEqual(codes(s),['AMPLITUDE:bad']);assert.equal(Object.fromEntries(s.alerts[0].data).Seuil,'14h00 (maximum)');
-  assert.ok(/^Critique/.test(s.alerts[0].reason))});
+  assert.deepEqual(a.actions,[{label:'Ouvrir la journée du 13/09',kind:'day',target:'2026-09-13'}])});
+t('1 critique (amplitude 14h30, 1h30 de pauses : TTE 13h00) : 🔴',()=>{
+  const {C}=load({'2026-09-14':day('05:30','20:00',[{d:'12:00',f:'13:00'},{d:'16:00',f:'16:30'}])});const s=C.analyze({end:'2026-09-20'});
+  assert.equal(s.status,'bad');assert.deepEqual(codes(s),['AMPLITUDE:bad','TTE:bad']);const a=s.alerts.find(x=>x.code==='AMPLITUDE');assert.equal(Object.fromEntries(a.data).Seuil,'14h00 (maximum)');
+  assert.ok(/^Critique/.test(a.reason))});
 t('seuils exacts : amplitude 12h00 et 14h00, TTE 10h00 et 12h00 (seuils non dépassés = pas de niveau supérieur)',()=>{
-  const lv=(deb,fin,p)=>codes(load({'2026-09-14':day(deb,fin,p)}).C.analyze({end:'2026-09-20'}));
+  /* V39.2.0 : un dimanche (plafond des pauses 2h00) pour garder TTE 10h00 et 12h00 avec 2h00 de pause */
+  const lv=(deb,fin,p)=>codes(load({'2026-09-13':day(deb,fin,p)}).C.analyze({end:'2026-09-20'}));
   assert.deepEqual(lv('06:00','18:00',[{d:'12:00',f:'14:00'}]),[]);                       // amp 12h00, TTE 10h00
   assert.deepEqual(lv('06:00','20:00',[{d:'12:00',f:'14:00'}]),['AMPLITUDE:warn','TTE:warn']); // amp 14h00 (pas critique), TTE 12h00 (pas critique)
 });

@@ -16,7 +16,7 @@
  */
 (function(root){
   'use strict';
-  const V='39.1.0';
+  const V='39.2.0';
   const SCHEMA='mesheures.widget.v378';
   const TYPES={T:'Travail',REPOS:'Repos',NUIT:'Nuit',RC:'Repos compensateur',CP:'Congés payés',MAL:'Maladie',FORMATION:'Formation',
     MISE_A_NIVEAU:'Mise à niveau diplôme',VISITE_MEDICALE:'Visite médicale',REUNION:'Réunion',AUTRE_ACTIVITE:'Autre activité'};
@@ -67,7 +67,7 @@
     return safe(()=>{
       const a=P(d.deb);if(a==null||typeof mhEffectivePauses!=='function')return [];
       const minuit=new Date(k+'T00:00:00').getTime();
-      return (mhEffectivePauses(d,a,a+1440).iv||[]).map(([x,y])=>[minuit+x*60000,minuit+y*60000]);
+      return (mhEffectivePauses(d,a,a+1440,k).iv||[]).map(([x,y])=>[minuit+x*60000,minuit+y*60000]);
     },[]);
   }
 
@@ -137,12 +137,14 @@
   function tauxHeure(debut){
     return safe(()=>{
       if(typeof calcPer!=='function'||typeof brutOf!=='function')return null;
-      const G=calcPer(debut,1).G,b=Number(brutOf(G).tot),plus=(c,n)=>Math.round((Number(brutOf({...G,[c]:num(G[c])+(n||60)}).tot)-b)*100);
+      /* V39.2.0 : centimes au centième (et non arrondis au centime) : arrondir chaque taux horaire faisait dériver
+         l'estimation de quelques centimes sur une longue journée, assez pour changer l'euro affiché du net du relevé */
+      const G=calcPer(debut,1).G,b=Number(brutOf(G).tot),plus=(c,n)=>Math.round((Number(brutOf({...G,[c]:num(G[c])+(n||60)}).tot)-b)*10000)/100;
       /* par heure : normales, HS, nuit, férié, IDAJ ; par unité (V37.9.0) : panier IR (part taxable), dimanche, journée d'habillage */
       return Number.isFinite(b)?{nor:plus('nor'),h25:plus('h25'),h50:plus('h50'),nuit:plus('nuit'),fer:plus('fer'),idaj:plus('idaj'),
         ir:plus('ir',1),dim:plus('dim',1),hab:plus('hab',num(DB.s.hab)),
         /* V37.9.1-D : ce qu'un panier IR de plus ajoute au total versé (netEst de brutOf : part taxable au net + part exonérée) */
-        irVerse:Math.round((Number(brutOf({...G,ir:num(G.ir)+1}).netEst)-Number(brutOf(G).netEst))*100)}:null;
+        irVerse:Math.round((Number(brutOf({...G,ir:num(G.ir)+1}).netEst)-Number(brutOf(G).netEst))*10000)/100}:null;
     },null);
   }
 
