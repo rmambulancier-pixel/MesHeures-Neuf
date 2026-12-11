@@ -52,12 +52,15 @@ t('iv = intervalles fusionnés ; Σ iv = pz (pauses chevauchantes, hors service,
   cases.forEach(([d])=>{const A=load({'2026-09-22':d},{modules:[]}),r=A.X.cd('2026-09-22'),ep=A.X.mhEffectivePauses(d,r.deb,r.fin);
     assert.ok(Array.isArray(ep.iv));assert.equal(ep.iv.reduce((s,p)=>s+p[1]-p[0],0),ep.pz);assert.equal(ep.pz,r.pz);
     ep.iv.forEach((p,i)=>{assert.ok(p[0]<p[1]);if(i)assert.ok(p[0]>=ep.iv[i-1][1],'fusionnés')})})});
-t('moteur V37.0.0 (c426b19) et V37.1 : cd() identique sur toutes les journées de référence (TTE, amplitude, pauses, nuit, IDAJ, repas, alertes)',()=>{
+t('moteur V37.0.0 (c426b19) et actuel : cd() identique sur toutes les journées de référence (TTE, amplitude, pauses, nuit, IDAJ, repas, alertes), sauf la pause courte voulue par V39.2.0',()=>{
   let old;try{old=cp.execSync('git show c426b19:app/src/main/assets/web/scripts/app-core.js',{cwd:REPO,encoding:'utf8',stdio:['ignore','pipe','ignore'],maxBuffer:1<<26})}catch(e){old=null}
   if(!old){console.log('      (commit c426b19 absent du dépôt local : comparaison ignorée)');return}
   const extra={'2026-11-02':day('20:00','04:00',[{d:'00:00',f:'00:30'}]),'2026-11-04':day('21:00','05:00',[{d:'01:00',f:'01:15'}]),'2026-11-06':day('22:00','07:00',[{d:'02:00',f:'02:30'},{d:'02:20',f:'02:40'}])};
   const days={...ALL,...extra},A=load(days,{core:old,modules:[]}),B=load(days,{modules:[]});
-  Object.keys(days).forEach(k=>{const a=A.X.cd(k),b=B.X.cd(k);['amp','tte','pz','deb','fin','nuit','idaj','ir','iru'].forEach(f=>assert.deepEqual(b[f],a[f],k+' '+f));
+  /* V39.2.0 : seule différence voulue, la pause de 15 min du 04/11 n'est plus déduite (accord du 16/06/2016, art. 5) */
+  Object.keys(days).forEach(k=>{const a=A.X.cd(k),b=B.X.cd(k);
+    if(k==='2026-11-04'){assert.equal(b.pz,0);assert.equal(b.tte,a.tte+15);assert.ok(b.al.some(x=>/moins de 20 min en continu/.test(x.m)));['amp','deb','fin','nuit','idaj','ir','iru'].forEach(f=>assert.deepEqual(b[f],a[f],k+' '+f));return}
+    ['amp','tte','pz','deb','fin','nuit','idaj','ir','iru'].forEach(f=>assert.deepEqual(b[f],a[f],k+' '+f));
     assert.deepEqual(JSON.parse(JSON.stringify(b.al)),JSON.parse(JSON.stringify(a.al)),k+' al')});
   ['2026-08-24','2026-09-21'].forEach(s=>assert.deepEqual(JSON.parse(JSON.stringify(B.X.calcPer(s,2).G)),JSON.parse(JSON.stringify(A.X.calcPer(s,2).G)),s))});
 t('valeurs de référence inchangées : TTE 167h55, amplitude 173h25, Q1 112h35 / 16h00 / 26h35, Q2 55h20 / 90h20 / 16h00 / 4h20, nuit réglage paie 1h00',()=>{
@@ -73,8 +76,9 @@ t('04:00 → 14:20 (journée réelle du 01/10) : 1h00 ; 06:30 → 14:20 : 0h00 ;
   assert.equal(F(J(day('04:00','14:20',[{d:'11:40',f:'12:10'}])).j.amplitude),'1h00');assert.equal(J(day('06:30','14:20')).j.amplitude,0);assert.equal(F(J(day('21:30','23:00')).j.amplitude),'1h00')});
 t('pause partiellement de nuit : seule la part 22 h → 5 h est déduite (20:00 → 03:00, pause 21:30-22:30 → travail 4h30)',()=>{
   const {j}=J(day('20:00','03:00',[{d:'21:30',f:'22:30'}]));assert.deepEqual([F(j.amplitude),F(j.travail)],['5h00','4h30'])});
-t('continuité : une pause de moins de 20 min n’interrompt pas le bloc (6h45 de nuit) ; 20 min l’interrompt (3h40)',()=>{
-  assert.equal(F(J(day('21:00','05:00',[{d:'01:00',f:'01:15'}])).j.continuNuit),'6h45');assert.equal(F(J(day('21:00','05:00',[{d:'01:00',f:'01:20'}])).j.continuNuit),'3h40')});
+/* V39.2.0 : accord du 16/06/2016, art. 5 — une pause de moins de 20 min n'est pas déduite : elle reste du travail effectif */
+t('continuité : une pause de moins de 20 min n’interrompt pas le bloc et reste du travail (7h00 de nuit) ; 20 min l’interrompt (3h40)',()=>{
+  assert.equal(F(J(day('21:00','05:00',[{d:'01:00',f:'01:15'}])).j.continuNuit),'7h00');assert.equal(F(J(day('21:00','05:00',[{d:'01:00',f:'01:20'}])).j.continuNuit),'3h40')});
 t('pauses chevauchantes fusionnées par le moteur : 22:00 → 07:00, 02:00-02:30 + 02:20-02:40 → une pause de 40 min',()=>{
   const {j}=J(day('22:00','07:00',[{d:'02:00',f:'02:30'},{d:'02:20',f:'02:40'}]));assert.deepEqual(j.pauses,[[1560,1600]]);
   assert.equal(F(j.amplitude),'7h00');assert.equal(F(j.travail),'6h20');assert.equal(F(j.continuNuit),'4h00');assert.equal(F(j.continuService),'4h20')});
@@ -128,10 +132,10 @@ const CAS=[
   ['22:00 → 04:00 sans pause : 6h00 atteintes',day('22:00','04:00'),'6h00',true],
   ['22:00 → 03:59 sans pause : 5h59, sous le seuil',day('22:00','03:59'),'5h59',false],
   ['23:00 → 06:00 sans pause (après minuit) : 6h00 entre 23 h et 5 h',day('23:00','06:00'),'6h00',true],
-  ['22:00 → 05:00, pause 01:00-01:15 (< 20 min) : n’interrompt pas le bloc, déduite (6h45)',day('22:00','05:00',[{d:'01:00',f:'01:15'}]),'6h45',true],
-  ['22:00 → 05:00, plusieurs pauses 00:00-00:10 et 02:00-02:30 : 3h50 au plus',day('22:00','05:00',[{d:'00:00',f:'00:10'},{d:'02:00',f:'02:30'}]),'3h50',false],
+  ['22:00 → 05:00, pause 01:00-01:15 (< 20 min) : n’interrompt pas le bloc, comptée en travail (7h00, art. 5)',day('22:00','05:00',[{d:'01:00',f:'01:15'}]),'7h00',true],
+  ['22:00 → 05:00, plusieurs pauses 00:00-00:10 (travail) et 02:00-02:30 : 4h00 au plus',day('22:00','05:00',[{d:'00:00',f:'00:10'},{d:'02:00',f:'02:30'}]),'4h00',false],
   ['22:00 → 05:00, pauses chevauchantes 01:00-01:15 et 01:10-01:25 : une pause de 25 min, bloc interrompu (3h35)',day('22:00','05:00',[{d:'01:00',f:'01:15'},{d:'01:10',f:'01:25'}]),'3h35',false],
-  ['22:00 → 05:00, pause interrompue 01:00-01:10 puis 01:15-01:30 : deux pauses courtes, bloc non interrompu (6h35)',day('22:00','05:00',[{d:'01:00',f:'01:10'},{d:'01:15',f:'01:30'}]),'6h35',true],
+  ['22:00 → 05:00, pause interrompue 01:00-01:10 puis 01:15-01:30 : deux pauses courtes comptées en travail, bloc non interrompu (7h00)',day('22:00','05:00',[{d:'01:00',f:'01:10'},{d:'01:15',f:'01:30'}]),'7h00',true],
   ['04:00 → 12:00 sans pause : 1h00 de nuit seulement',day('04:00','12:00'),'1h00',false]
 ];
 CAS.forEach(([lbl,d,att])=>t('jour : '+lbl,()=>{const j=J(d).j;assert.equal(F(j.continuNuit),att)}));

@@ -11,7 +11,8 @@ const DEF={
   panDeb:'11:00',panFin:'14:30',panSoirDeb:'18:30',panSoirFin:'22:00',
   dimPrime:0,
   nuitDeb:'21:00',nuitFin:'06:00',nuitMaj:0,
-  rcAlerte:400
+  rcAlerte:400,
+  pauseMax:90 /* V39.2.0 : plafond des pauses déduites lun.–sam. de jour (accord du 16/06/2016, art. 5 : 1h30, jusqu'à 2h00 par accord d'entreprise) */
 };
 let DB={s:{...DEF},days:{},cmp:{},periods:[],bul:{},bulletins:[],romi:{},per:{start:'2025-05-19',nb:1},exp:null};
 let curDate,curMonth,curTab='home';
@@ -210,7 +211,7 @@ function calcAnc(emb,refDate){
    - pause « fin avant début » sur un service qui ne franchit pas minuit : saisie invalide, non déduite ;
    - seule la partie de la pause comprise dans le service est déduite ;
    - deux pauses qui se chevauchent ne sont déduites qu'une fois. */
-function mhEffectivePauses(d,a,b){
+function mhEffectivePauses(d,a,b,k){
   /* V37.1 : out.iv = intervalles de pause effectifs, fusionnés, en minutes du service (ajout en lecture seule ; pz et al inchangés). */
   const out={pz:0,al:[],iv:[]},iv=[];
   const crosses=b>1440;
@@ -231,12 +232,25 @@ function mhEffectivePauses(d,a,b){
   iv.sort((u,v)=>u[0]-v[0]);
   let cs=null,ce=null,overlap=false;
   iv.forEach(([s,e])=>{
-    if(ce!=null&&s<ce){overlap=true;if(e>ce)ce=e;return}
+    if(ce!=null&&s<=ce){if(s<ce)overlap=true;if(e>ce)ce=e;return} /* V39.2.0 : pauses accolées = une pause continue (art. 5) */
     if(ce!=null){out.pz+=ce-cs;out.iv.push([cs,ce])}
     cs=s;ce=e;
   });
   if(ce!=null){out.pz+=ce-cs;out.iv.push([cs,ce])}
   if(overlap)out.al.push({lvl:'w',m:'Pauses qui se chevauchent — le temps commun n\'est déduit qu\'une fois'});
+  /* V39.2.0 — accord du 16/06/2016, art. 5 B et C : une pause ou coupure n'est déduite du TTE que si elle dure au moins
+     20 min en continu (sinon elle reste du travail effectif) ; le total déduit est plafonné à 1h30 par jour du lundi au
+     samedi de jour (2h00 par accord d'entreprise, réglage pauseMax) et à 2h00 les dimanches, nuits et jours fériés. */
+  const fmt=m=>Math.floor(m/60)+'h'+String(m%60).padStart(2,'0');
+  const courtes=out.iv.filter(([s,e])=>e-s<20);
+  courtes.forEach(([s,e])=>out.al.push({lvl:'w',m:'Pause de '+(e-s)+' min (moins de 20 min en continu) : non déduite, comptée en travail effectif (accord du 16/06/2016, art. 5)'}));
+  out.iv=out.iv.filter(([s,e])=>e-s>=20);
+  const brut=out.iv.reduce((t,[s,e])=>t+e-s,0);
+  const dim=k&&typeof dowN==='function'&&dowN(k)===0,fer=!!(d&&d.fer)||(k&&typeof isFerie==='function'&&isFerie(k));
+  const nuit=b>1440||a>=18*60||!!(d&&d.t==='NUIT');
+  const reg=Number(DB&&DB.s&&DB.s.pauseMax),cap=(dim||fer||nuit)?120:(reg>=90&&reg<=120?reg:90);
+  out.pz=Math.min(brut,cap);
+  if(brut>cap)out.al.push({lvl:'w',m:'Pauses '+fmt(brut)+' : seules '+fmt(cap)+' sont déduites ce jour (plafond de l’accord du 16/06/2016, art. 5)'});
   return out;
 }
 
@@ -253,16 +267,20 @@ function cdRaw(k){
     const b=(live&&b0===a)?b0:(b0<=a?b0+1440:b0), br=b-a; /* V37.6.0 : service en cours dans sa minute de début = 0, jamais +24 h */
     const mealCovered=mhCoveredMealWindow(a,b,S);
     const mealChoice=mhMealChoice(d);
-    const ep=mhEffectivePauses(d,a,b);
+    const ep=mhEffectivePauses(d,a,b,k);
     r.pz=ep.pz; ep.al.forEach(x=>r.al.push(x));
     // Panier repas : le sélecteur JOUR est la référence.
     // EXT = repas pris hors du bureau (IR 15,70 €).
     // ENT = repas pris au bureau (IRU 9,69 €).
     // Auto = extérieur si le service couvre une fenêtre 11:00-14:30 ou 18:30-22:00.
+    /* V39.3.1 — protocole du 30/04/1974 (indemnités de repas) : une indemnité par repas, donc deux quand le service couvre
+       entièrement la plage du midi ET celle du soir. Le choix JOUR (Extérieur / Intérieur) s'applique à chaque repas ;
+       un repas déclaré hors plage reste compté une fois (avec l'alerte ci-dessous). */
+    const mealN=mhMealWindows(S).filter(w=>a<=w.deb&&b>=w.fin).length;
     if(mealChoice==='NON'){/* aucun panier */}
-    else if(mealChoice==='ENT')r.iru=1;
-    else if(mealChoice==='EXT')r.ir=1;
-    else if(mealCovered)r.ir=1;
+    else if(mealChoice==='ENT')r.iru=Math.max(1,mealN);
+    else if(mealChoice==='EXT')r.ir=Math.max(1,mealN);
+    else if(mealCovered)r.ir=mealN;
     if(mealChoice&&mealChoice!=='NON'&&!mealCovered)r.al.push({lvl:'w',m:'Repas déclaré, mais le service ne couvre pas une plage repas complète (11h00–14h30 ou 18h30–22h00).'});
     r.amp=br; r.tte=br-r.pz;
     if(S.min&&r.tte<270)r.tte=270;
@@ -270,7 +288,11 @@ function cdRaw(k){
     r.deb=a; r.fin=b;
     r.idaj=Math.max(0,r.amp-S.idaj*60);
     if(d.fer)r.fer=r.tte;
-    if(isDim)r.dim=1;
+    /* V39.2.0 — CCN annexe I, art. 7 quater : dimanche travaillé de 0 h à 24 h, sauf 0 h → 1 h 30 imputable au service de
+       la veille ; un service du samedi qui dépasse 1 h 30 le dimanche ouvre l'indemnité ; non cumulable avec l'indemnité
+       de jour férié (journée cochée « férié »), sauf le 1er mai. r.dimJour = dimanche concerné (un seul par date). */
+    if(isDim&&!(d.fer&&k.slice(5)!=='05-01')){r.dim=1;r.dimJour=k}
+    else if(!isDim&&dowN(addD(k,1))===0&&b>1440+90){const kd=addD(k,1),dd=DB.days[kd];if(!(dd&&dd.fer&&kd.slice(5)!=='05-01')){r.dim=1;r.dimJour=kd}}
     r.nuit=minutesNuit(a,b,S);
     if(r.amp>S.maxAmp*60)r.al.push({lvl:'b',m:'Amplitude '+F(r.amp)+' > '+S.maxAmp+'h réglementaires'});
     if(r.pz===0&&r.tte>=360)r.al.push({lvl:'w',m:'≥ 6h travaillées sans pause — 20 min dues (art. L3121-16)'});
@@ -285,7 +307,7 @@ function cdRaw(k){
     let live=false; if(b0==null && d.running && d.startEpoch){ const now=new Date(); b0=now.getHours()*60+now.getMinutes(); live=true; }
     if(a!=null&&b0!=null){
       const b=(live&&b0===a)?b0:(b0<=a?b0+1440:b0),br=b-a;
-      const ep=mhEffectivePauses(d,a,b);
+      const ep=mhEffectivePauses(d,a,b,k);
       r.pz=ep.pz; ep.al.forEach(x=>r.al.push(x));
       r.amp=br; r.tte=br-r.pz;
       r.seuil=r.tte; r.trav=1; r.deb=a; r.fin=b;
@@ -452,7 +474,7 @@ function calcPerRaw(start,nb){
         G.idaj+=r.idaj; G.ir+=r.ir; G.iru+=r.iru;
         G.rc+=r.rc; G.fer+=r.fer; G.nuit+=r.nuit;
         if(r.fer)G.ferJ.push(k);
-        if(r.dim&&DB.days[k]&&DB.days[k].t==='T'){G.dim++;G.dimJ.push(k)}
+        if(r.dim&&DB.days[k]&&DB.days[k].t==='T'){const j=r.dimJour||k;if(!G.dimJ.includes(j)){G.dim++;G.dimJ.push(j)}} /* V39.2.0 : un dimanche compté une fois */
         r.al.forEach(a=>AL.push({k,...a}));
         if(r.deb!=null){
           if(pe!=null&&pk){

@@ -59,4 +59,11 @@ dependencies {
     implementation 'androidx.compose.foundation:foundation'
     implementation 'androidx.compose.material3:material3'
     debugImplementation 'androidx.compose.ui:ui-tooling'
+    // V39.3.0 — Muse : autorisation Google Drive (services Play, portée drive.file, aucun identifiant dans le code) et file
+    // d'attente des envois (WorkManager). Pas de bibliothèque cliente Drive : HttpURLConnection et org.json, comme Coffre.
+    implementation 'com.google.android.gms:play-services-auth:21.6.0'
+    implementation 'androidx.work:work-runtime:2.12.0'
+    // Tests JVM des parties sans Android (HTTP, règles, client Drive contre un faux Drive local).
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250517'
 }

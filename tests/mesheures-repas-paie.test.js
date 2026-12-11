@@ -105,8 +105,12 @@ t('pause hors service : non déduite',()=>{
   const r=dayWith({t:'T',deb:'08:00',fin:'12:00',p:[{d:'13:00',f:'13:30'}],mealV:3}).cd('2026-08-31');
   assert.equal(r.pz,0);assert.equal(r.tte,240)});
 t('pause à cheval sur la fin de service : seule la partie dans le service est déduite',()=>{
+  /* V39.2.0 : partie dans le service de 30 min (une partie de moins de 20 min ne serait plus déduite, art. 5) */
+  const r=dayWith({t:'T',deb:'08:00',fin:'12:00',p:[{d:'11:30',f:'12:15'}],mealV:3}).cd('2026-08-31');
+  assert.equal(r.pz,30);assert.equal(r.tte,210)});
+t('V39.2.0 : partie dans le service de 15 min seulement : non déduite (moins de 20 min en continu, art. 5)',()=>{
   const r=dayWith({t:'T',deb:'08:00',fin:'12:00',p:[{d:'11:45',f:'12:15'}],mealV:3}).cd('2026-08-31');
-  assert.equal(r.pz,15);assert.equal(r.tte,225)});
+  assert.equal(r.pz,0);assert.equal(r.tte,240)});
 t('service de nuit : pauses de part et d\'autre de minuit déduites',()=>{
   const r=dayWith({t:'T',deb:'22:00',fin:'06:00',p:[{d:'23:50',f:'00:10'},{d:'02:00',f:'02:30'}],mealV:3}).cd('2026-08-31');
   assert.equal(r.amp,480);assert.equal(r.pz,50);assert.equal(r.tte,430)});

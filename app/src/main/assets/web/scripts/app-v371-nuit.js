@@ -39,7 +39,7 @@
     if(!d||!WORK.includes(d.t))return null;
     const r=cd(k);
     if(r.deb==null||r.fin==null)return {date:k,incomplet:true,amplitude:0,travail:0,continuNuit:0,continuService:0,pauses:[]};
-    const ep=mhEffectivePauses(d,r.deb,r.fin),iv=Array.isArray(ep.iv)?ep.iv:[];
+    const ep=mhEffectivePauses(d,r.deb,r.fin,k),iv=Array.isArray(ep.iv)?ep.iv:[];
     const nuit=(a,b)=>b>a?minutesNuit(a,b,ART9):0;
     const amplitude=nuit(r.deb,r.fin);
     const pausesNuit=iv.reduce((s,p)=>s+nuit(p[0],p[1]),0);

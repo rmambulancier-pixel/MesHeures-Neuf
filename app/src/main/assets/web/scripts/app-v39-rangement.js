@@ -23,12 +23,12 @@
     'paie':{groupes:[
       {id:'points',titre:'Points à traiter',sous:'assistant paie, anomalies de la période'},
       {id:'calcul',titre:'Détail du calcul',sous:'KPI, quatorzaines, brut ligne à ligne, repos compensateur'},
-      {id:'bulletin',titre:'Bulletin et ROMI1',sous:'comparaison du TTE, rapprochement, référence ROMI1'},
+      {id:'bulletin',titre:'Bulletin et ROMI1',sous:'comparaison du TTE, rapprochement, référence ROMI1, repos compensateur'},
       {id:'documents',titre:'Documents et période',sous:'feuille de route, synthèse, choix de la période, audit'}],
       regles:[
         [e=>e.id==='mh33PayCard','points'],[e=>/^Anomalies/.test(titre(e)),'points'],
         [e=>/^KPIs$/.test(titre(e)),'calcul'],[e=>/^Détail quatorzaines/.test(titre(e)),'calcul'],[e=>/^Brut estimé/.test(titre(e)),'calcul'],[e=>/^Repos compensateur/.test(titre(e)),'calcul'],
-        [e=>/^Comparaison TTE bulletin/.test(titre(e)),'bulletin'],[e=>e.id==='mhRomiReconciliation','bulletin'],[e=>e.id==='mhV35PaieRomSource','bulletin'],
+        [e=>/^Comparaison TTE bulletin/.test(titre(e)),'bulletin'],[e=>e.id==='mhRomiReconciliation','bulletin'],[e=>e.id==='mhV35PaieRomSource','bulletin'],[e=>e.id==='mhRcSuivi','bulletin'],
         [e=>e.id==='mhRoadmapCard','documents'],[e=>e.id==='pProSummary','documents'],[e=>!!e.querySelector('#pS'),'documents']]},
     'reg':{groupes:[
       {id:'avances',titre:'Réglages avancés',sous:'quatorzaines, durées, paniers, habillage, nuit, seuils'},

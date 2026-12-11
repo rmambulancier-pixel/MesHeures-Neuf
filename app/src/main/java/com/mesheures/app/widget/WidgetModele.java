@@ -177,13 +177,18 @@ public final class WidgetModele {
         if (e.resume && bool(jour, "ferie")) e.ferie = e.delta;
         Map<String, Object> repas = e.resume ? objet(jour, "repas") : null;
         boolean auto = repas == null ? !e.resume : "AUTO".equals(texte(repas, "choix"));
-        if (auto && (repas == null || nombre(repas, "compte") <= 0)) {
+        if (auto) {
+            /* V39.3.1 : un panier par plage repas couverte (midi et soir = 2), comme cdRaw ; on retire ceux que l'application
+               comptait déjà au dernier instantané (repas.compte). */
             double b = debMin + amp1;   /* fin du service en minutes du jour (au-delà de 1440 après minuit) */
+            int couvertes = 0;
             Object f = regles.get("fenetresRepas");
             if (f instanceof List) for (Object w : (List<?>) f) if (w instanceof List && ((List<?>) w).size() == 2) {
                 double wd = ((Double) ((List<?>) w).get(0)), wf = ((Double) ((List<?>) w).get(1));
-                if (debMin <= wd && b >= wf) { e.paniers = 1; break; }
+                if (debMin <= wd && b >= wf) couvertes++;
             }
+            int deja = repas == null ? 0 : (int) Math.max(0, nombre(repas, "compte"));
+            e.paniers = Math.max(0, couvertes - deja);
         }
         if (!e.resume) { e.journees = 1; if (e.jour.getDayOfWeek() == java.time.DayOfWeek.SUNDAY) e.dimanches = 1; }
     }

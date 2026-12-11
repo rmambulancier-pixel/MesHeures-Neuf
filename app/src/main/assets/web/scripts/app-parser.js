@@ -618,7 +618,7 @@ function afficherRomi(e){
   let al='';
   if(rcNonPaye>0.05){
     al+=`<div class="al b">🚩 <b>${rcNonPaye.toFixed(2)} h</b> d'heures supplémentaires converties en repos compensateur au lieu d'être payées.
-<br><span class="mut">Article 3.2 de l'accord-cadre du 4 mai 2000 (CCN IDCC 16) : cette conversion nécessite une demande écrite du salarié. Sans cette demande, tu peux exiger le paiement en espèces du stock de RC correspondant.</span></div>`;
+<br><span class="mut">${(window.MHConversionsRC&&window.MHConversionsRC.CADRE_TXT)||'Cadre à vérifier (accord d’entreprise, accord du 16 juin 2016).'}</span></div>`;/* V39.1.0 : texte de cadre corrigé (l’art. 3.2 de 2000 n’est plus seul applicable) */
   } else {
     al+='<div class="al k">✅ Aucune conversion HS → RC détectée sur ce relevé.</div>';
   }

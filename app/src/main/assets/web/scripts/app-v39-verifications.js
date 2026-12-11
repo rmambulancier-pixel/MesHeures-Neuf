@@ -44,6 +44,14 @@
       (c.jours||[]).filter(j=>!j.repris).forEach(j=>add({source:'releve',cle:'CM|j|'+j.date,niveau:'w',titre:'Journée différente du ROMI1',quand:dFr(j.date),
         detail:'Écart de TTE avec le décompte ROMI1.',action:{libelle:'Ouvrir la journée',js:"mhOpenDay('"+j.date+"')"}}));
     }
+    /* V39.1.0 : RC crédité différent des HS converties (majorations comprises), relevés ROMI1 */
+    safe(()=>root.MHConversionsRC.releves(),[]).filter(x=>x.statut==='ecart').forEach(x=>add({source:'releve',cle:'RC|'+x.debut,niveau:'w',titre:'Repos compensateur crédité incomplet',
+      quand:'ROMI1 '+dFr(x.debut).slice(0,5)+' → '+dFr(x.fin).slice(0,5),detail:'HS converties : '+x.converties+' h ; RC crédité '+x.rc.acquis+' h pour '+x.rc.attendu+' h attendues (majorations comprises).',
+      action:{libelle:'Voir dans Paie',js:"tab('paie');setTimeout(()=>{const e=document.getElementById('mhRcSuivi');if(e)e.scrollIntoView({block:'start'})},300)"}}));
+    /* V39.2.0 : règles du transport sanitaire non couvertes par le Smart Control (MHConformite, lecture seule) */
+    safe(()=>root.MHConformite.controles(),[]).forEach(c=>add({source:'regles',cle:'CF|'+c.cle,niveau:c.niveau,titre:c.titre,quand:c.quand,
+      detail:c.detail+(c.source?' ('+c.source+')':''),euros:c.euros==null?null:c.euros,
+      action:c.action||(c.jour?{libelle:'Ouvrir la journée',js:"mhOpenDay('"+c.jour+"')"}:c.data&&c.data.debut?{libelle:'Ouvrir la quatorzaine',js:"mhOpenDay('"+c.data.debut+"')"}:null)}));
     /* 3. 14 prochains jours */
     safe(()=>root.MHPlanningAvenir.alertes(),[]).forEach((a,i)=>add({source:'planning',cle:'PL|'+i,niveau:a.niveau==='b'?'b':'w',
       titre:a.code==='REPOS'?'Repos de 11 h non respecté':a.code==='AMPLITUDE'?'Amplitude prévue trop longue':'Semaine de plus de 48 h',quand:dFr(a.k),detail:a.texte,
@@ -61,7 +69,7 @@
   function resume(l){l=l||collecter();const b=l.filter(x=>x.niveau==='b').length,w=l.filter(x=>x.niveau==='w').length;
     return {total:l.length,b,w,i:l.length-b-w,texte:!l.length?'Rien à vérifier':(b?b+' à corriger':'')+(b&&w?', ':'')+(w?w+' à vérifier':'')+(!b&&!w?l.length+' pour information':'')}}
 
-  const SOURCES={journees:'Journées',releve:'Dernier relevé',planning:'14 prochains jours',donnees:'Données'};
+  const SOURCES={journees:'Journées',releve:'Dernier relevé',planning:'14 prochains jours',donnees:'Données',regles:'Règles du transport sanitaire'};
   function html(){
     const l=collecter(),r=resume(l);
     let h='<div class="card mh39v" data-k="verifications"><h2>🔎 Vérifications</h2><p class="mh39v-r" data-k="resume" data-n="'+(r.b?'b':r.w?'w':'ok')+'">'+(r.total?esc(r.texte):'✅ Rien à vérifier : journées, dernier relevé, planning et données en ordre.')+'</p>';
@@ -75,7 +83,7 @@
           (x.length>30?'<p class="mut">… et '+(x.length-30)+' autre(s).</p>':'');
       });
     }
-    return h+'<p class="mut">Rassemble le Smart Control, le Contrôle du mois, les alertes du planning et la cohérence des données. Le détail de chacun reste disponible plus bas et dans Paie.</p></div>';
+    return h+'<p class="mut">Rassemble le Smart Control, les règles du transport sanitaire, le Contrôle du mois, les alertes du planning et la cohérence des données. Le détail de chacun reste disponible plus bas et dans Paie.</p></div>';
   }
   function css(){if(document.getElementById('mh39vCss'))return;const s=document.createElement('style');s.id='mh39vCss';s.textContent=
     '.mh39v .mh39v-r{font-weight:700;font-size:15px;margin:4px 0 8px}.mh39v .mh39v-r[data-n="b"]{color:var(--bad,#c62828)}.mh39v .mh39v-r[data-n="w"]{color:var(--warn,#b26a00)}'+

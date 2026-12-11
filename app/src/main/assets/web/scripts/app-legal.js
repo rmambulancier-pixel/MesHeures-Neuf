@@ -1,7 +1,9 @@
-/* MesHeures — référentiel légal transport sanitaire, vérifié le 11/09/2026 */
+/* MesHeures — référentiel légal transport sanitaire, vérifié le 11/09/2026, mis à jour le 10/12/2026 (V39.2.0) :
+   SMIC au 01/12/2026, protocole frais de déplacement (avenant n° 82), pauses (art. 5), décompte sur deux semaines
+   (C. transports D3312-7), contingent (art. 8), repos (art. 7 B), classifications (accord de méthode du 04/11/2025). */
 (function(){
   window.MH_LEGAL={
-    version:'2026-09-11',
+    version:'2026-12-10',verifie:'2026-12-10',
     ccn:'CCN transports routiers et activités auxiliaires du transport — IDCC 0016',
     transportSanitaire:'Accord du 16 juin 2016 relatif à la durée et à l’organisation du travail dans les activités du transport sanitaire',
     rules:{
@@ -13,7 +15,26 @@
       weeklyAvg12:{value:46,label:'Maximum moyen : 46 h sur 12 semaines consécutives',source:'Accord transport sanitaire du 16/06/2016, art. 4',url:'https://www.legifrance.gouv.fr/conv_coll/article/KALIARTI000033415266'},
       dailyRest:{value:11,label:'Repos quotidien immédiatement suivant une amplitude > 12 h : au moins 11 h',source:'Accord transport sanitaire du 16/06/2016, art. 7',url:'https://www.legifrance.gouv.fr/conv_coll/article/KALIARTI000033415274'},
       sundayHoliday:{value:23.90,label:'Indemnité dimanche/jour férié ambulanciers',source:'Avenant n°8 du 06/05/2025, applicable au 01/06/2025',url:'https://www.legifrance.gouv.fr/conv_coll/article/KALIARTI000052051828'},
-      smic:{value:12.31,label:'SMIC horaire brut au 01/06/2026',source:'Service-Public, arrêté du 22 mai 2026',url:'https://www.service-public.fr/particuliers/vosdroits/F2300'},
+      smic:{value:12.51,depuis:'2026-12-01',label:'SMIC horaire brut au 01/12/2026',source:'Décret n° 2026-1082 du 25 novembre 2026',url:'https://code.travail.gouv.fr/actualite/smic-une-augmentation-au-1er-decembre-2026-quelles-consequences-sur-les-salaires',
+        historique:[{depuis:'2026-01-01',value:12.02},{depuis:'2026-06-01',value:12.31},{depuis:'2026-12-01',value:12.51}]},
+      /* V39.2.0 */
+      pauseMin:{value:20,label:'Pause ou coupure déduite du TTE seulement si elle dure au moins 20 min en continu (30 min pour le repas)',source:'Accord transport sanitaire du 16/06/2016, art. 5 B',url:'https://bretagne.dreets.gouv.fr/sites/bretagne.dreets.gouv.fr/IMG/pdf/temps_de_travail_effectif_definition_et_calcul_-5.pdf'},
+      pauseCap:{value:90,dimNuitFerie:120,label:'Pauses déduites : 1h30 par jour du lundi au samedi de jour (2h00 par accord d’entreprise), 2h00 les dimanches, nuits et jours fériés',source:'Accord transport sanitaire du 16/06/2016, art. 5 C',url:'https://bretagne.dreets.gouv.fr/sites/bretagne.dreets.gouv.fr/IMG/pdf/temps_de_travail_effectif_definition_et_calcul_-5.pdf'},
+      tteMin:{value:270,label:'TTE quotidien : 4h30 au minimum (temps plein, journée sans absence)',source:'Accord transport sanitaire du 16/06/2016, art. 4 D'},
+      idaj:{value:12,taux:1,label:'IDAJ : durée du dépassement au-delà de 12 h × taux horaire (ou repos équivalent)',source:'Accord transport sanitaire du 16/06/2016, art. 3 C',url:'https://bourgogne-franche-comte.dreets.gouv.fr/sites/dreets-bourg-fc/files/files-spip/pdf/aambulances.pdf'},
+      quatorzaine:{reposMin:3,label:'HS calculées sur deux semaines seulement si la période compte au moins 3 jours de repos et si chaque semaine respecte 48 h',source:'Code des transports, art. D3312-7',url:'https://bretagne.dreets.gouv.fr/sites/bretagne.dreets.gouv.fr/IMG/pdf/les_heures_supplementaires-3.pdf'},
+      hs:{bande25:8,label:'8 premières HS de la semaine à 25 %, au-delà 50 %',source:'Accord transport sanitaire du 16/06/2016, art. 8'},
+      contingent:{value:480,label:'Contingent annuel d’heures supplémentaires : 480 h',source:'Accord transport sanitaire du 16/06/2016, art. 8 b'},
+      weeklyRest:{value:35,weekEnds48:2,label:'Repos hebdomadaire de 35 h consécutives ; au moins deux repos de 48 h (samedi-dimanche) par mois sauf autre règle au contrat',source:'Code du travail, art. L3132-1 et L3132-2 ; accord du 16/06/2016, art. 7 B'},
+      tteFreq:{parSemaine:1,secondeMaxSur12Semaines:6,label:'TTE au-delà de 10 h (jusqu’à 12 h) une fois par semaine, une seconde fois si la semaine compte 5 jours travaillés et au plus 6 fois sur 12 semaines',source:'Code des transports, art. D3312-6'},
+      nuit:{debut:'22:00',fin:'05:00',label:'Travail de nuit : 22 h → 5 h ; repos de 10 % (15 % si affectation exclusive de nuit)',source:'Accord transport sanitaire du 16/06/2016, art. 9'},
+      habillage:{value:10,label:'Habillage et déshabillage : 5 + 5 min par jour, au taux horaire conventionnel moyen',source:'Accord transport sanitaire du 16/06/2016, art. 6'},
+      dimanche:{debutDecale:90,label:'Dimanche travaillé de 0 h à 24 h, sauf 0 h → 1 h 30 imputable au service de la veille ; non cumulable avec l’indemnité de jour férié (sauf 1er mai)',source:'CCN annexe I, art. 7 quater'},
+      repas:{ir:15.70,iru:9.69,speciale:4.38,casseCroute:7.76,chambrePetitDej:33.36,reposJournalier:36.74,depuis:'2026-03-01',
+        historique:[{depuis:'2025-06-04',ir:15.54,iru:9.59,source:'Avenant n° 80'},{depuis:'2026-03-01',ir:15.70,iru:9.69,source:'Avenant n° 82 du 11/02/2026, étendu le 16/05/2026'}],
+        label:'Indemnités de repas des entreprises de transport sanitaire',source:'Protocole du 30/04/1974, avenant n° 82 du 11 février 2026 (au 01/03/2026)',url:'https://www.otre.org/wp-content/uploads/2023/04/Av_n82_FDD_TRP_du_11_fevrier_2026.pdf'},
+      classifications:{ambulanciers:'Accord du 28 mars 2022 (3 niveaux, étendu le 14/11/2022)',methode:'Accord de méthode du 4 novembre 2025, étendu par arrêté du 12 février 2026 (JO du 10 mars 2026) : refonte des classifications en négociation, aucune nouvelle grille',source:'CCN IDCC 16',url:'https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000053642426'},
+      anciennete:{paliers:[[2,2],[5,4],[10,6],[15,8]],label:'Prime d’ancienneté des ouvriers : 2 % après 2 ans, 4 % après 5, 6 % après 10, 8 % après 15',source:'CCN annexe I'},
       ccnMin:{n1:11.89,n2:11.90,n3:12.79,source:'Avenant n°8 du 06/05/2025, étendu par arrêté du 22/07/2025'}
     }
   };
