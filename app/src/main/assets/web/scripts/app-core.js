@@ -273,10 +273,14 @@ function cdRaw(k){
     // EXT = repas pris hors du bureau (IR 15,70 €).
     // ENT = repas pris au bureau (IRU 9,69 €).
     // Auto = extérieur si le service couvre une fenêtre 11:00-14:30 ou 18:30-22:00.
+    /* V39.3.1 — protocole du 30/04/1974 (indemnités de repas) : une indemnité par repas, donc deux quand le service couvre
+       entièrement la plage du midi ET celle du soir. Le choix JOUR (Extérieur / Intérieur) s'applique à chaque repas ;
+       un repas déclaré hors plage reste compté une fois (avec l'alerte ci-dessous). */
+    const mealN=mhMealWindows(S).filter(w=>a<=w.deb&&b>=w.fin).length;
     if(mealChoice==='NON'){/* aucun panier */}
-    else if(mealChoice==='ENT')r.iru=1;
-    else if(mealChoice==='EXT')r.ir=1;
-    else if(mealCovered)r.ir=1;
+    else if(mealChoice==='ENT')r.iru=Math.max(1,mealN);
+    else if(mealChoice==='EXT')r.ir=Math.max(1,mealN);
+    else if(mealCovered)r.ir=mealN;
     if(mealChoice&&mealChoice!=='NON'&&!mealCovered)r.al.push({lvl:'w',m:'Repas déclaré, mais le service ne couvre pas une plage repas complète (11h00–14h30 ou 18h30–22h00).'});
     r.amp=br; r.tte=br-r.pz;
     if(S.min&&r.tte<270)r.tte=270;

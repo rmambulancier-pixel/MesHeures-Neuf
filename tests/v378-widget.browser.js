@@ -138,7 +138,8 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
       const g=await pg.evaluate(()=>{const r=cd('2026-11-01');return {ir:r.ir,nuit:r.nuit,idaj:r.idaj,fer:r.fer,dim:r.dim}});
       ok(w1.jour.repas&&w1.jour.repas.choix==='AUTO'&&w1.jour.repas.compte===0&&w1.jour.ferie===true&&w1.regles&&w1.regles.nuit[0]===21*60,'11h : panier Auto pas encore compté, férié coché, plage de nuit 21h transmise');
       /* V39.2.0 : dimanche férié coché (hors 1er mai) : l'indemnité de dimanche ne se cumule pas avec le férié (CCN annexe I, art. 7 quater) */
-      ok(g.ir===1&&g.nuit>0&&g.idaj>0&&g.fer>0&&g.dim===0,'23h, calcul de l’application : panier '+g.ir+', nuit '+g.nuit+' min, IDAJ '+g.idaj+' min, férié '+g.fer+' min, pas d’indemnité dimanche en plus (non-cumul)');
+      /* V39.3.1 : service de 10h à 23h = plages du midi et du soir couvertes : 2 paniers (un par repas) */
+      ok(g.ir===2&&g.nuit>0&&g.idaj>0&&g.fer>0&&g.dim===0,'23h, calcul de l’application : panier '+g.ir+', nuit '+g.nuit+' min, IDAJ '+g.idaj+' min, férié '+g.fer+' min, pas d’indemnité dimanche en plus (non-cumul)');
       const os=require('os'),cp=require('child_process'),out=fs.mkdtempSync(path.join(os.tmpdir(),'mhe5-')),J=path.join(__dirname,'../app/src/main/java/com/mesheures/app');
       cp.spawnSync('javac',['-encoding','UTF-8','-d',out,path.join(J,'programmation/ProgrammationPlan.java'),path.join(J,'programmation/ActionsPlan.java'),path.join(J,'widget/WidgetModele.java'),path.join(__dirname,'android/WidgetEstimation.java')],{encoding:'utf8'});
       const vue=(o,quand)=>{const f=path.join(out,'r'+quand+'.json');fs.writeFileSync(f,JSON.stringify(o));

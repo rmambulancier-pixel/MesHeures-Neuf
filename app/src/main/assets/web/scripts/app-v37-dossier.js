@@ -13,7 +13,7 @@
  */
 (function(){
   'use strict';
-  const V='39.3.0';   // version de l'application inscrite dans le dossier
+  const V='39.3.1';   // version de l'application inscrite dans le dossier
   const NR='non renseigné';
   const NC='non comparable';
   const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
@@ -122,7 +122,7 @@
       return {date:k,type:d.t||'REPOS',libelle:TYPES[d.t]||txt(d.t),work,deb:d.deb||null,fin:d.fin||null,
         pauses:(Array.isArray(d.p)?d.p:[]).filter(p=>p&&(p.d||p.f)).map(p=>(p.d||'?')+'-'+(p.f||'?')),
         amp:work?r.amp:0,tte:work?r.tte:0,pz:work?r.pz:0,nuit:r.nuit||0,idaj:r.idaj||0,ir:r.ir||0,iru:r.iru||0,
-        repas:r.ir?'Extérieur (IR)':r.iru?'Intérieur (IRU)':(choice==='NON'?'Aucun (choisi)':'Aucun panier'),
+        repas:r.ir?(r.ir>1?r.ir+' × ':'')+'Extérieur (IR)':r.iru?(r.iru>1?r.iru+' × ':'')+'Intérieur (IRU)':(choice==='NON'?'Aucun (choisi)':'Aucun panier'),
         ferie:!!d.fer,note:d.note||'',alertes:(Array.isArray(r.al)?r.al:[]).map(a=>String(a&&a.m||'')).filter(Boolean)};
     });
 

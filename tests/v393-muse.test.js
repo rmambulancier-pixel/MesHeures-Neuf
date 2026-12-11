@@ -14,9 +14,9 @@ let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;console.log('  ok  '+m)};
 const lire=p=>fs.readFileSync(p,'utf8');
 const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 
-/* calcul inchangé depuis la V39.2.0 (3b1cb0f) */
+/* calcul inchangé depuis la V39.2.0 (3b1cb0f), sauf la règle des deux repas de la V39.3.1 */
 const FIGES={
-  'app-core.js':'27d5c7dcc64c769cdb132da7ee8016baeebf1365fa85dae979e10b4cfd2469d0',
+  'app-core.js':'fb3be5481bd95aeac3fe6ec48c8cee4d96400449e69e336adb88bbbcd96cfa33', // V39.3.1 : deux repas par jour (seule modification, déclarée dans tests/lib/core-v376.js)
   'romi-master.js':'afc80abdf84f869281cbfbccaf9e81fd12f93ae56cbec5c5c608cf2ac77b6ea9',
   'app-v37-romi-reconciliation.js':'dda71edec508c01155a59c04c1ff106bf0951d57a4aebaf23b244d213d415c83',
   'app-v35-7-romi-reconciliation.js':'eccd4956034be2b7333d8853591b1e058f0d91776bea59166d27d6a035a64c57',
