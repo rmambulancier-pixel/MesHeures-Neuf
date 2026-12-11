@@ -498,7 +498,11 @@
     const boot=()=>{if(actif()&&!lsJSON(LS.sig,null))detecter();rendre();reprise()};
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(boot,1200),{once:true});else setTimeout(boot,1200);
     document.addEventListener('mh30:data-invalidated',surChangement);
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&minuterie){clearTimeout(minuterie);minuterie=0;traiterChangement()}});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&minuterie){clearTimeout(minuterie);minuterie=0;traiterChangement()}
+      if(document.visibilityState==='visible')rendre()});
+    /* V39.3.0-C : l'envoi vers Drive se termine en arrière-plan ; la carte se relit toutes les 5 s tant que Réglages est
+       à l'écran (en A et B, elle restait sur « en attente » jusqu'au changement d'onglet). */
+    setInterval(()=>{if(document.visibilityState!=='visible')return;const s=document.getElementById('s-reg');if(s&&s.classList.contains('on'))rendre()},5000);
   }
   root.MHMuse={version:V,AVERT,CHAMPS,construire,publier,empreinte,figee,analyser,appliquer,annulerEntree,annuler,examiner,journal,detecter,evenementsDepuis,
     traiterChangement,reprise,propositionsAttente,natif,exporter,synchro,direct,voirJeton,nouveauJeton,importerDrive,choisirFichier,historiqueJour,historiqueHtml,rendre,html};
