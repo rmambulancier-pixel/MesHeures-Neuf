@@ -193,6 +193,8 @@ function renderDay(){
 <span class="mut">${o.seuil<N?'reste '+F(N-o.seuil)+' avant HS':'🔥 HS : '+F(o.h25)+' à 25% · '+F(o.h50)+' à 50%'}</span>
 </div>`;
   renderProj(k,qs);
+  /* V39.3.0 : modifications de Muse sur cette journée (journal, annulables) */
+  try{if(window.MHMuse&&typeof window.MHMuse.historiqueJour==='function')window.MHMuse.historiqueJour(k)}catch(e){console.warn('MesHeures Muse',e)}
   if(_undo){
     $('undoDesc').textContent=_undo.desc;
   }

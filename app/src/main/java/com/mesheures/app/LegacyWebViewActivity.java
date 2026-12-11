@@ -591,6 +591,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
     }
 
     private WebView printWebView;
+    private com.mesheures.app.muse.MusePont musePont;
 
     private void startPrintJob(String html) {
         try {
@@ -663,6 +664,11 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                 new MesHeuresAndroidBridge(),
                 "MesHeuresAndroid"
         );
+        /* V39.3.0 — Muse : export vers Drive, mises à jour proposées, accès direct par Tailscale (app-v393-muse.js). */
+        musePont = new com.mesheures.app.muse.MusePont(this, web);
+        web.addJavascriptInterface(musePont, "MesHeuresMuse");
+        try { com.mesheures.app.muse.MuseServeur.get(this).appliquer(); }
+        catch (Exception e) { com.mesheures.app.diagnostic.Journal.e("MesHeuresMuse", "serveur", e); }
 
 
         web.setWebViewClient(new WebViewClient() {
@@ -910,6 +916,7 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             int resultCode,
             Intent data
     ) {
+        if (musePont != null && musePont.resultat(requestCode, resultCode, data)) return;
         if (requestCode == REQUEST_SAUVEGARDE_AUTO) {
             boolean ok = resultCode == RESULT_OK && data != null && data.getData() != null
                     && com.mesheures.app.sauvegarde.SauvegardeAuto.enregistrer(this, data.getData(), data.getFlags());
@@ -1012,9 +1019,13 @@ public final class LegacyWebViewActivity extends ComponentActivity {
     protected void onResume() {
         super.onResume();
         if (web != null) {
-            web.evaluateJavascript(PROGRAMMATION_REPRISE, null);
+            web.evaluateJavascript(PROGRAMMATION_REPRISE + MUSE_REPRISE, null);   // V39.3.0 : un seul script par reprise
         }
+        try { com.mesheures.app.muse.MuseServeur.get(this).appliquer(); } catch (Exception ignore) { }
     }
+
+    /* V39.3.0 : au retour dans l'application, propositions de Muse en attente (accès direct) et export quotidien. */
+    static final String MUSE_REPRISE = "(function(){try{window.MHMuse&&window.MHMuse.reprise()}catch(e){}})()";
 
     /** Marge basse de la page : barre de navigation, ou clavier virtuel s'il est plus haut (V37.6.0-F). */
     static int margeBasse(int barres, int clavier) { return Math.max(barres, clavier); }
