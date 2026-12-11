@@ -5,6 +5,7 @@ import android.content.Intent
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
 import com.mesheures.app.diagnostic.Journal
 import org.json.JSONObject
 import java.io.File
@@ -112,11 +113,17 @@ class MusePont(private val activite: Activity, private val web: WebView) {
                             .onFailure { suiteDrive = null; rendre("drive-erreur", "Impossible d'ouvrir la demande d'accès Google.") }
                     } else { etat.driveAutorise = true; suite() }
                 }
-                .addOnFailureListener { e ->
-                    etat.driveAutorise = false
-                    rendre("drive-erreur", "Google Drive indisponible (${e.message ?: e.javaClass.simpleName}). L'identifiant OAuth Android de MesHeures est-il créé dans Google Cloud ?")
-                }
+                .addOnFailureListener { e -> refusDrive((e as? ApiException)?.statusCode, e.message ?: e.javaClass.simpleName) }
         }
+    }
+
+    /** Refus de Google : motif lisible, noté dans le journal Android (visible dans le rapport de diagnostic). */
+    private fun refusDrive(code: Int?, detail: String?) {
+        etat.driveAutorise = false
+        val texte = MuseRegles.motifRefus(code, detail)
+        etat.noter("synchro", false, texte)
+        Journal.e("MesHeuresMuse", "Drive : code ${code ?: "?"} ${detail ?: ""}")
+        rendre("drive-erreur", texte)
     }
 
     /** Résultats d'activité transmis par LegacyWebViewActivity. Vrai si la demande était pour Muse. */
@@ -124,9 +131,16 @@ class MusePont(private val activite: Activity, private val web: WebView) {
         when (requestCode) {
             REQ_DRIVE -> {
                 val suite = suiteDrive; suiteDrive = null
-                val r = runCatching { Identity.getAuthorizationClient(activite).getAuthorizationResultFromIntent(data) }.getOrNull()
-                if (resultCode == Activity.RESULT_OK && r != null && r.accessToken != null) { etat.driveAutorise = true; suite?.invoke() }
-                else { etat.driveAutorise = false; rendre("drive-erreur", "Accès à Google Drive non accordé.") }
+                // Le résultat porte le motif du refus même quand resultCode n'est pas RESULT_OK (code Google).
+                try {
+                    val r = Identity.getAuthorizationClient(activite).getAuthorizationResultFromIntent(data)
+                    if (r.accessToken != null) { etat.driveAutorise = true; suite?.invoke() }
+                    else refusDrive(null, "aucun jeton rendu (resultCode $resultCode)")
+                } catch (e: ApiException) {
+                    refusDrive(e.statusCode, e.message)
+                } catch (e: Exception) {
+                    refusDrive(null, if (resultCode == Activity.RESULT_CANCELED) "fenêtre Google fermée (resultCode 0)" else e.javaClass.simpleName)
+                }
                 return true
             }
             REQ_FICHIER -> {

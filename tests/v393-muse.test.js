@@ -48,4 +48,13 @@ ok(/ServerSocket\(MuseRegles\.PORT, 8, adresse\)/.test(kt)&&/estTailnet\(client\
 ok(!/delete D\[|delete DB\.days|\.splice\(/.test(js),'le module Muse ne supprime ni journée ni pause');
 ok(/mhV30Backup\('muse-'/.test(js)&&js.indexOf("mhV30Backup('muse-'")<js.indexOf('j.push(e);faits.push(e)'),'sauvegarde de sécurité avant toute application');
 ok(/function annulerEntree/.test(js)&&/historiqueJour/.test(lire(path.join(WEB,'scripts/app-ui.js'))),'annulation depuis l’historique de la journée');
+/* V39.3.0-B : script de reprise. En A, PROGRAMMATION_REPRISE + MUSE_REPRISE donnait « (f)()(g)() » : le résultat de la
+   première fonction était appelé comme une fonction (TypeError, « Script error. » ×4 dans le diagnostic du 11/12/2026). */
+{const act=lire(path.join(R,'app/src/main/java/com/mesheures/app/LegacyWebViewActivity.java'));
+  const cst=nom=>{const m=act.match(new RegExp('static final String '+nom+' =\\s*"((?:[^"\\\\]|\\\\.)*)";'));return m?JSON.parse('"'+m[1]+'"'):null};
+  const pr=cst('PROGRAMMATION_REPRISE'),mu=cst('MUSE_REPRISE');
+  ok(pr&&mu&&/evaluateJavascript\(PROGRAMMATION_REPRISE \+ MUSE_REPRISE, null\)/.test(act),'reprise : un seul script, programmation puis Muse');
+  const vm=require('vm'),appels=[],w={MHProgrammation:{rapprocher:()=>appels.push('rapprocher'),planifier:()=>appels.push('planifier')},MHMuse:{reprise:()=>appels.push('muse')}};
+  let erreur=null;try{vm.runInNewContext(pr+mu,{window:w})}catch(e){erreur=e}
+  ok(!erreur&&appels.join()==='rapprocher,planifier,muse','reprise : le script s’exécute sans erreur et appelle les trois ('+(erreur?erreur.message:appels.join())+')');}
 console.log('v393-muse : '+n+' contrôles');

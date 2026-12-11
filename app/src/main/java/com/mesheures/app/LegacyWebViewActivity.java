@@ -1024,8 +1024,10 @@ public final class LegacyWebViewActivity extends ComponentActivity {
         try { com.mesheures.app.muse.MuseServeur.get(this).appliquer(); } catch (Exception ignore) { }
     }
 
-    /* V39.3.0 : au retour dans l'application, propositions de Muse en attente (accès direct) et export quotidien. */
-    static final String MUSE_REPRISE = "(function(){try{window.MHMuse&&window.MHMuse.reprise()}catch(e){}})()";
+    /* V39.3.0 : au retour dans l'application, propositions de Muse en attente (accès direct) et export quotidien.
+     * Point-virgule en tête : ajouté à PROGRAMMATION_REPRISE, deux fonctions immédiates sans « ; » s'appellent l'une l'autre
+     * (TypeError, « Script error. » à chaque reprise en V39.3.0-A). */
+    static final String MUSE_REPRISE = ";(function(){try{window.MHMuse&&window.MHMuse.reprise()}catch(e){}})()";
 
     /** Marge basse de la page : barre de navigation, ou clavier virtuel s'il est plus haut (V37.6.0-F). */
     static int margeBasse(int barres, int clavier) { return Math.max(barres, clavier); }

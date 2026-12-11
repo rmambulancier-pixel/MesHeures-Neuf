@@ -148,4 +148,15 @@ object MuseRegles {
         for (i in 0 until rap.length()) rap.optJSONObject(i)?.let { if (it.optString("fin") < (courant?.optString("debut") ?: "9999")) dernier = it }
         return JSONObject().put("releve", courant ?: JSONObject.NULL).put("rapprochementDernierReleve", dernier ?: JSONObject.NULL)
     }
+
+    /** Motif affiché selon le code Google (CommonStatusCodes). Pur : testé sur la JVM. */
+    fun motifRefus(code: Int?, detail: String?): String = when (code) {
+        10 -> "Google refuse MesHeures (code 10, DEVELOPER_ERROR) : aucun ID client OAuth Android ne correspond au paquet " +
+            "com.mesheures.app et à l'empreinte SHA-1 59:D9:C4:08:FA:72:1A:53:43:69:E4:14:28:0A:64:84:A0:C6:9E:F3. À créer dans Google Cloud (voir docs/MUSE-ACCES.md)."
+        16, 12501 -> "Demande d'accès Google annulée (code $code). Recommence et accepte l'accès à Google Drive."
+        7 -> "Pas de réseau (code 7) : réessaie une fois connecté."
+        null -> "Accès à Google Drive non accordé : ${detail ?: "motif inconnu"}."
+        else -> "Accès à Google Drive refusé (code $code${if (detail.isNullOrBlank()) "" else " : $detail"})."
+    }
+
 }

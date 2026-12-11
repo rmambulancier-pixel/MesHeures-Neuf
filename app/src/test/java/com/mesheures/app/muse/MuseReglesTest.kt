@@ -76,6 +76,16 @@ class MuseReglesTest {
         assertEquals("{\"evenements\":[]}", MuseRegles.lire("/evenements", emptyMap(), null, null, JSONArray(), "")!!.body)
     }
 
+    /** V39.3.0-B : le refus de Google est expliqué (V39.3.0-A affichait seulement « non accordé »). */
+    @Test fun motifDuRefusGoogle() {
+        val m10 = MuseRegles.motifRefus(10, "10: ")
+        assertTrue(m10.contains("code 10") && m10.contains("com.mesheures.app") && m10.contains("59:D9:C4:08:FA:72:1A:53:43:69:E4:14:28:0A:64:84:A0:C6:9E:F3"))
+        assertTrue(MuseRegles.motifRefus(16, null).contains("annulée"))
+        assertTrue(MuseRegles.motifRefus(7, null).contains("réseau"))
+        assertTrue(MuseRegles.motifRefus(8, "interne").contains("code 8 : interne"))
+        assertTrue(MuseRegles.motifRefus(null, "fenêtre Google fermée").contains("fenêtre Google fermée"))
+    }
+
     @Test fun gabaritSansSecret() {
         val g = MuseRegles.gabaritMisesAJour()
         assertEquals("mesheures-mises-a-jour", JSONObject(g).getString("format"))
