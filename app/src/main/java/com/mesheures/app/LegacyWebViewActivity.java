@@ -578,6 +578,20 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             }
         }
 
+        /* V39.3.2 : feuille de route enregistrée directement dans Téléchargements › amplitude semaine (sans impression).
+         * Réponse : window.MHRoadmap.retour(id, ok, texte). */
+        @JavascriptInterface
+        public void pdfEnregistrer(String id, String html, String nom) {
+            runOnUiThread(() -> {
+                try {
+                    com.mesheures.app.pdf.PdfSemaine.enregistrer(LegacyWebViewActivity.this, html, nom, (ok, texte) -> rendrePdf(id, ok, texte));
+                } catch (Exception e) {
+                    com.mesheures.app.diagnostic.Journal.e("MesHeuresPdf", "pdfEnregistrer", e);
+                    rendrePdf(id, false, String.valueOf(e.getMessage()));
+                }
+            });
+        }
+
         @JavascriptInterface
         public void programmationDemanderNotifications() {
             runOnUiThread(() -> {
@@ -588,6 +602,30 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                 }
             });
         }
+    }
+
+    /** Chaîne JavaScript entre guillemets (échappement des guillemets, barres, fins de ligne et séparateurs Unicode). */
+    static String texteJs(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (char c : String.valueOf(s).toCharArray()) {
+            switch (c) {
+                case '"': b.append("\\\""); break;
+                case '\\': b.append("\\\\"); break;
+                case '\n': b.append("\\n"); break;
+                case '\r': b.append("\\r"); break;
+                case '\u2028': b.append("\\u2028"); break;
+                case '\u2029': b.append("\\u2029"); break;
+                default: if (c < 0x20) b.append(String.format("\\u%04x", (int) c)); else b.append(c);
+            }
+        }
+        return b.append('"').toString();
+    }
+
+    private void rendrePdf(String id, boolean ok, String texte) {
+        if (web == null) return;
+        String js = "(function(){try{window.MHRoadmap&&window.MHRoadmap.retour(" + texteJs(id) + "," + ok + ","
+                + texteJs(texte) + ")}catch(e){}})()";
+        runOnUiThread(() -> web.evaluateJavascript(js, null));
     }
 
     private WebView printWebView;
