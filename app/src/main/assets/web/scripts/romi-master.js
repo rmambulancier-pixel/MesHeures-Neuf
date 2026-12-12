@@ -395,9 +395,14 @@ function render(){
     const t={missing:'non trouvé',ambiguous:'ambigu',implausible:'invalide',empty:'vide dans le document'}[f.status];return '<span class="sub" style="color:var(--danger,#ff6b6b)">'+t+'</span>'};
   const cell=k=>{const f=st(k),bad=f&&f.status!=='ok'&&f.status!=='empty';return '<div><label>'+esc(LABELS[k])+' '+badge(k)+'</label><input readonly value="'+esc(f?fmt(f.value):'')+'"'+(bad?' style="border-color:var(--danger,#ff6b6b)"':'')+' title="'+esc(f&&f.reason||'')+'"></div>'};
   const blocking=r?r.check.blocking:[];
+  /* V39.3.5 : après « Enregistrer », confirmation visible (avant : le formulaire restait identique, on croyait que rien
+     ne s'était passé) ; à la lecture, signale qu'un ROMI1 de la même période est déjà enregistré */
+  const dFr=k=>String(k||'').split('-').reverse().join('/');
+  const fait=S.saved?'<div class="al ok" data-k="romi-enregistre">✅ ROMI1 du '+esc(dFr(S.saved.debut))+' au '+esc(dFr(S.saved.fin))+' enregistré'+(S.saved.remplace?' (il remplace celui de la même période)':'')+'. Il est en tête de l’historique ci-dessous.</div>':'';
+  const deja=r&&r.ok&&r.canonical&&store.all()[r.canonical.periodStart+'_'+r.canonical.periodEnd]?'<div class="al i" data-k="romi-deja">Un ROMI1 de cette période est déjà enregistré : « Enregistrer » le remplace.</div>':'';
   const banner=S.busy?'<div class="al i">Lecture en cours…</div>':S.err?'<div class="al w">'+esc(S.err)+'</div>'
-    :!r?'<div class="al i">Choisis le PDF du ROMI1. Rien n\'est enregistré tant que tous les champs ne sont pas lus sans ambiguïté.</div>'
-    :r.ok?'<div class="al ok">🟢 ROMI1 lu et cohérent. Enregistrement autorisé.</div>'
+    :!r?fait+'<div class="al i">Choisis le PDF du ROMI1. Rien n\'est enregistré tant que tous les champs ne sont pas lus sans ambiguïté.</div>'
+    :r.ok?'<div class="al ok">🟢 ROMI1 lu et cohérent. Enregistrement autorisé.</div>'+deja
     :'<div class="al w">🔴 Enregistrement bloqué.<br>'+blocking.map(b=>esc((LABELS[b.key]||b.key)+' : '+b.why)).join('<br>')+'</div>';
   const warn=r&&r.check.warnings.length?'<div class="al i">⚠️ '+r.check.warnings.map(w=>esc(w.why)).join('<br>⚠️ ')+'</div>':'';
   const note=r&&r.note?'<div class="al i">'+esc(r.note)+'</div>':'';
@@ -435,11 +440,15 @@ function render(){
   };
   document.getElementById('mhRomiSave').onclick=()=>{
     if(!S.res||!S.res.ok)return;
+    const c=S.res.canonical,remplace=!!store.all()[c.periodStart+'_'+c.periodEnd];
     store.save({schema:SCHEMA_ID,engine:VERSION,method:S.res.source,fileName:S.res.fileName,savedAt:new Date().toISOString(),data:S.res.canonical});
+    S={res:null,err:null,busy:false,saved:{debut:c.periodStart,fin:c.periodEnd,remplace}};   /* formulaire vidé, confirmation affichée */
+    try{if(typeof mhRefresh==='function')mhRefresh('romi1-saved')}catch(e){}
     try{
       document.dispatchEvent(new CustomEvent('mh:romi1-saved'));
     }catch(e){}
     render();
+    try{const e=document.querySelector('#s-romi [data-k="romi-enregistre"]');if(e&&e.scrollIntoView)e.scrollIntoView({block:'center'})}catch(e){}
     /* V36 FINAL — rafraîchir le rapprochement après enregistrement ROMI1 */
     try{
       if(window.mhRomiReconciliation &&

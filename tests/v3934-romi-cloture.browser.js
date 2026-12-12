@@ -56,6 +56,20 @@ srv.listen(0,async()=>{
     ok(o.ok,'ancienne disposition : toujours enregistrable'+(o.bl.length?' — bloqué : '+o.bl.join(' | '):''));
     ok(u.hs125EligibleH===16&&u.hs125PaidH===8&&u.hs125ToRcH===8&&u.hs150EligibleH===12&&u.hs150ToRcH===12&&u.rcAcquiredH===12,'HS 125 % 16 = 8 payées + 8 en RC ; HS 150 % 12 en RC ; RC acquis 12');
     ok(u.salaryBaseH===151.67&&u.mealCount===13&&u.uniqueMealCount===2&&u.habillageEur===18,'salaire, repas 13, repas unique 2, habillage 18');
+    /* V39.3.5 : enregistrement par l'écran, avec confirmation visible (12/12/2026 : « ça ne fait rien ») */
+    await pg.evaluate(()=>{const s=document.getElementById('s-romi');document.querySelectorAll('main>section').forEach(x=>x.classList.remove('on'));s.classList.add('on');s.style.display='block'});
+    const charger=async()=>{await pg.locator('#mhRomiFile').setInputFiles(path.join(FX,'romi1-cloture-3q-fictif.pdf'));await pg.waitForSelector('#mhRomiSave:not([disabled])',{timeout:240000})};
+    await charger();
+    await pg.locator('#mhRomiSave').click();await pg.waitForTimeout(300);
+    const e1=await pg.evaluate(()=>({m:(document.querySelector('#s-romi [data-k="romi-enregistre"]')||{}).innerText||'',form:!(document.getElementById('mhRomiSave')||{disabled:true}).disabled,
+      h:Object.keys(JSON.parse(localStorage.getItem('mh_romi_master_v35')||'{}')),c:MHPeriode.courante('2026-12-12')}));
+    ok(/ROMI1 du 19\/10\/2026 au 29\/11\/2026 enregistré/.test(e1.m)&&!/remplace/.test(e1.m)&&!e1.form&&e1.h.includes('2026-10-19_2026-11-29'),'« Enregistrer » : confirmation affichée, formulaire vidé, ROMI1 dans l’historique');
+    ok(e1.c.debut==='2026-11-30'&&e1.c.fin==='2026-12-27','après enregistrement : relevé en cours 30/11 → 27/12');
+    await charger();
+    const d=await pg.evaluate(()=>(document.querySelector('#s-romi [data-k="romi-deja"]')||{}).innerText||'');
+    await pg.locator('#mhRomiSave').click();await pg.waitForTimeout(300);
+    const e2=await pg.evaluate(()=>(document.querySelector('#s-romi [data-k="romi-enregistre"]')||{}).innerText||'');
+    ok(/déjà enregistré/.test(d)&&/remplace celui de la même période/.test(e2),'même période relue : signalée, puis remplacée avec confirmation');
     ok(!errs.length,'aucune erreur JavaScript'+(errs.length?' : '+errs.join(' | '):''));
   }catch(e){console.log('FAIL  exception : '+(e&&e.stack||e));fails++}
   await b.close();srv.close();

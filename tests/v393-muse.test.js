@@ -17,7 +17,7 @@ const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'
 /* calcul inchangé depuis la V39.2.0 (3b1cb0f), sauf la règle des deux repas de la V39.3.1 */
 const FIGES={
   'app-core.js':'661c03bc1167f8e2d04f5e290cac4ff75c8264c02cb4b7851011e03246d4ebb8', // V39.3.1 deux repas, V39.3.3 périodes réelles (déclarées dans tests/lib/core-v376.js)
-  'romi-master.js':'afc80abdf84f869281cbfbccaf9e81fd12f93ae56cbec5c5c608cf2ac77b6ea9',
+  'romi-master.js':'dd2b71bd16f0239cbb88aeaccd2ff4a8a7f734499dc43012d8c3f0ff05e4790d', // V39.3.5 : message après « Enregistrer » (affichage seul, lecture et calcul inchangés)
   'app-v37-romi-reconciliation.js':'dda71edec508c01155a59c04c1ff106bf0951d57a4aebaf23b244d213d415c83',
   'app-v35-7-romi-reconciliation.js':'eccd4956034be2b7333d8853591b1e058f0d91776bea59166d27d6a035a64c57',
   'app-v391-romi-journalier.js':'b4e06e339c77cf324b5f96e4583e32e47c97c57a0c3abf4bbc8ada7a244f2f2d',
