@@ -406,17 +406,20 @@ if(!Object.keys(DB.days).length){
 }
 
 let _tx=null;
-document.addEventListener('touchstart',e=>{_tx=e.touches[0].clientX},{passive:true});
+/* V39.4.0 : le glissement change de jour (Saisie) ou de mois (Planning) depuis la barre de date ; ailleurs il change d'onglet (app-v394-gestes.js) */
+document.addEventListener('touchstart',e=>{_tx=e.target&&e.target.closest&&e.target.closest('#s-jour .nav,#s-mois .nav')?e.touches[0].clientX:null},{passive:true});
 document.addEventListener('touchend',e=>{
   if(_tx===null)return;
   const dx=e.changedTouches[0].clientX-_tx;
   _tx=null;
   if(Math.abs(dx)<80)return;
-  if(curTab==='jour'){dx<0?goDay(1):goDay(-1)}
-  else if(curTab==='mois'){dx<0?goMonth(1):goMonth(-1)}
+  /* V39.4.0 : l'onglet affiché est window.curTab (navigation V30) ; curTab (app-core) restait à « home » : ce glissement ne marchait plus */
+  const ong=window.curTab||curTab;
+  if(ong==='jour'){dx<0?goDay(1):goDay(-1)}
+  else if(ong==='mois'){dx<0?goMonth(1):goMonth(-1)}
 });
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js?v=39.3.5-A',{scope:'./'}).then(reg=>{
+  navigator.serviceWorker.register('./sw.js?v=39.4.0-A',{scope:'./'}).then(reg=>{
     try{
       window.mhServiceWorkerReady=!!reg;
       if(typeof reg.update==='function') reg.update().catch(()=>{});
@@ -428,7 +431,7 @@ if('serviceWorker' in navigator){
    V15 — INTELLIGENCE / SÉCURITÉ / MODE PRO
    Couche additive : ne modifie pas les règles de calcul historiques.
 ═══════════════════════════════════════════════ */
-const MH_V='39.3.5';
+const MH_V='39.4.0';
 
 function mhMonthStatsRaw(ym){
   const [y,m]=ym.split('-').map(Number), last=isoOf(new Date(y,m+1,0));
@@ -671,7 +674,7 @@ function mhDecoratePages(){
   });
 }
 
-if($('mhVersion'))$('mhVersion').textContent='V39.3.5';
+if($('mhVersion'))$('mhVersion').textContent='V39.4.0';
 mhDecoratePages();
 mhAutoBackup();
 setTimeout(()=>{try{if(typeof mhRefresh==='function')mhRefresh('boot-legacy');else window.__mh30PendingRefresh='boot-legacy'}catch(e){console.error('V15 render',e)}},0);

@@ -68,6 +68,9 @@ public final class LegacyWebViewActivity extends ComponentActivity {
     /* V37.4.1 — fenêtres de dialogue intégrées (MHDialogue) : le bouton Retour les ferme comme « Annuler » (garde-fous
      * dans DialogueRetour : le Retour n'est jamais bloqué). Thème transmis par le web pour les fenêtres natives. */
     private final DialogueRetour dialogueRetour = new DialogueRetour();
+    /* V39.4.0 : l'application ne se ferme qu'au deuxième geste Retour */
+    private final SortieConfirmee sortie = new SortieConfirmee();
+    private OnBackPressedCallback retourQuitter;
     private OnBackPressedCallback retourDialogue;
     private volatile String dialogueThemeJson;
 
@@ -299,6 +302,14 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                 dialogueRetour.etat(ouvert);
                 if (retourDialogue != null) retourDialogue.setEnabled(ouvert);
             });
+        }
+
+        /* V39.4.0 — onglet affiché (déjà envoyé par app-v30.js à chaque changement d'écran) : hors de l'Accueil, le geste
+           Retour ramène à l'écran précédent ; sur l'Accueil, il propose la fermeture. */
+        @JavascriptInterface
+        public void setCurrentTab(String onglet) {
+            final boolean ailleurs = onglet != null && !onglet.isEmpty() && !"home".equals(onglet);
+            runOnUiThread(() -> sortie.navigation(ailleurs));
         }
 
         /* V37.4.1 — couleurs du thème courant (clair / sombre) pour les fenêtres natives restantes. */
@@ -721,6 +732,8 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 dialogueRetour.pageChargee();
                 if (retourDialogue != null) retourDialogue.setEnabled(false);
+                sortie.navigation(false);
+                sortie.annuler();
             }
         });
 
@@ -855,6 +868,16 @@ public final class LegacyWebViewActivity extends ComponentActivity {
         setContentView(root);
         ViewCompat.requestApplyInsets(root);
 
+        /* V39.4.0 — Retour hors fenêtre : écran précédent, puis avis, puis fermeture au deuxième geste (toujours actif,
+           enregistré avant celui des fenêtres, qui passe donc en premier quand une fenêtre est ouverte). */
+        retourQuitter = new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                gererRetourQuitter();
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(retourQuitter);
+
         /* V37.4.1 — Retour pendant une fenêtre MHDialogue : actif seulement quand le web en déclare une ouverte. */
         retourDialogue = new OnBackPressedCallback(false) {
             @Override
@@ -878,6 +901,24 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                     web.removeCallbacks(delai);
                     if (dialogueRetour.reponseWeb(reponse)) rendreRetour();
                     else if (retourDialogue != null) retourDialogue.setEnabled(dialogueRetour.ouvert());
+                });
+    }
+
+    /* ---------- V39.4.0 : Retour sans fenêtre ouverte ---------- */
+    private void gererRetourQuitter() {
+        if (sortie.peutRevenir()) {
+            sortie.annuler();
+            web.evaluateJavascript("(function(){try{return !!(window.MHGestes&&window.MHGestes.retour())}catch(e){return false}})()", null);
+            return;
+        }
+        if (sortie.surRetour(android.os.SystemClock.uptimeMillis()) == SortieConfirmee.Decision.QUITTER) {
+            finish();
+            return;
+        }
+        web.evaluateJavascript("(function(){try{return !!(window.MHGestes&&window.MHGestes.avisQuitter())}catch(e){return false}})()",
+                reponse -> {
+                    if (!"true".equals(reponse) && !isFinishing())
+                        Toast.makeText(LegacyWebViewActivity.this, "Glisse encore pour quitter MesHeures", Toast.LENGTH_SHORT).show();
                 });
     }
 

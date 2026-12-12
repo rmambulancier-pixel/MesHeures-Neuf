@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  const V = '39.3.5';
+  const V = '39.4.0';
   const PRIMARY = ['home', 'jour', 'mois', 'paie', 'analyse'];
 
   const $ = id => document.getElementById(id);
@@ -522,6 +522,11 @@
   // ---------------------------------------------
 
   function ensureSwipe() {
+
+    /* V39.4.0 : remplacé par app-v394-gestes.js. Ce glissement n'excluait ni les champs, ni la barre de date (il changeait
+       d'onglet en même temps que de jour dans Saisie), ni les bords, ni les fenêtres ouvertes. */
+    if (window.MHGestes || true)
+      return;
 
     if (document.body.dataset.mh302Swipe)
       return;
