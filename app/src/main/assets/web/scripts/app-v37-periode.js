@@ -17,7 +17,7 @@
   const now=t=>isoDay(t)?t:today();
 
   /* Relevé en cours (4 semaines). */
-  function courante(t){const p=mhQuatorzaine.payPeriod(now(t));return {debut:p.start,fin:p.end}}
+  function courante(t){const p=mhQuatorzaine.payPeriod(now(t));return {debut:p.start,fin:p.end,nb:p.nb||2,source:p.source||''}}   /* V39.3.3 : nb réel (2 ou 3 quatorzaines) */
   /* Période de l'écran Paie, telle que mhCurrentPaySummary la lit (aucune écriture). */
   function paie(){
     let p=null;try{if(typeof window.mhCurrentPaySummary==='function')p=window.mhCurrentPaySummary()}catch(e){p=null}

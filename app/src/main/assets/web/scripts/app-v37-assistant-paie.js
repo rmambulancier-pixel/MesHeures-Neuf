@@ -39,7 +39,7 @@
     if(opts&&isoDay(opts.start))return {start:opts.start,nb:Math.max(2,Math.min(3,Math.round(Number(opts.nb)||2)))};
     let p=null;try{if(typeof window.mhCurrentPaySummary==='function')p=window.mhCurrentPaySummary()}catch(e){p=null}
     if(p&&isoDay(p.start))return {start:p.start,nb:p.nb};
-    return {start:mhQuatorzaine.payPeriod(today()).start,nb:2};
+    {const p=mhQuatorzaine.payPeriod(today());return {start:p.start,nb:p.nb||2}}
   }
   function counts(ps,pe){
     const days=D().days||{},c={T:0,NUIT:0,CP:0,RC:0,MAL:0,autres:0,saisies:0};

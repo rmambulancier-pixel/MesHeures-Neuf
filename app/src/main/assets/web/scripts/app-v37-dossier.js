@@ -13,7 +13,7 @@
  */
 (function(){
   'use strict';
-  const V='39.3.2';   // version de l'application inscrite dans le dossier
+  const V='39.3.3';   // version de l'application inscrite dans le dossier
   const NR='non renseigné';
   const NC='non comparable';
   const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
@@ -129,10 +129,10 @@
     /* Périodes de paie : relevés de 4 semaines (2 quatorzaines) du calendrier mhQuatorzaine */
     const periodes=[];
     if(first){
-      for(let ps=mhQuatorzaine.payPeriod(first).start;ps<=now;ps=addD(ps,28)){
-        const pe=addD(ps,27);
+      for(let ps=mhQuatorzaine.payPeriod(first).start;ps<=now;ps=addD(mhQuatorzaine.payPeriod(ps).end,1)){   /* V39.3.3 : relevés de longueur réelle */
+        const pp=mhQuatorzaine.payPeriod(ps),pe=pp.end;
         if(!journees.some(j=>j.date>=ps&&j.date<=pe))continue;   // relevé sans aucune journée saisie : pas de ligne vide
-        const R=calcPer(ps,2),G=R.G,b=brutOf(G);
+        const R=calcPer(ps,pp.nb||2),G=R.G,b=brutOf(G);
         const count=t=>journees.filter(j=>j.date>=ps&&j.date<=pe&&j.type===t).length;
         const ancL=(b.L||[]).find(x=>/anciennet/i.test(x[0]));
         periodes.push({debut:ps,fin:pe,moisPaie:mhQuatorzaine.payMonth(ps),enCours:pe>=now,

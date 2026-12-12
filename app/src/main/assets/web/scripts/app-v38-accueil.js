@@ -75,7 +75,7 @@
 
   /* navigation : écran Paie sur le relevé contrôlé ; Planning, vue Prévu */
   function controle(debut){
-    safe(()=>{if(typeof DB!=='undefined'&&DB.per){DB.per.start=debut;DB.per.nb=2}});
+    safe(()=>{if(typeof DB!=='undefined'&&DB.per){DB.per.start=debut;DB.per.nb=mhQuatorzaine.payPeriod(debut).nb||2}});
     safe(()=>tab('paie'));safe(()=>{if(typeof renderPay==='function')renderPay()});
     setTimeout(()=>safe(()=>{const e=document.querySelector('[data-k="controle"]');e&&e.scrollIntoView({block:'start'})}),80);
   }

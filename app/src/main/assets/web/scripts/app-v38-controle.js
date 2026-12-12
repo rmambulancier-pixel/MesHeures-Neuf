@@ -28,12 +28,12 @@
   /* Relevé de 4 semaines affiché par l'écran Paie (celui qui contient le début de la période choisie). */
   function periode(debut){
     const k=iso(debut)?debut:safe(()=>DB.per.start,null)||today();
-    const p=mhQuatorzaine.payPeriod(k);return {debut:p.start,fin:p.end};
+    const p=mhQuatorzaine.payPeriod(k);return {debut:p.start,fin:p.end,nb:p.nb||2};
   }
   function decompte(p){return safe(()=>root.MHRomiJournalier.stock.tous()[p.debut+'_'+p.fin],null)||null}
 
   function analyser(debut){
-    const p=periode(debut),G=calcPer(p.debut,2).G,B=brutOf(G),s=S();
+    const p=periode(debut),G=calcPer(p.debut,p.nb||2).G,B=brutOf(G),s=S();
     const ref=safe(()=>root.MHPeriode.bulletinReference(p.debut),null),bul=ref&&ref.statut==='rattache'?ref.bulletin:null;
     const R=safe(()=>root.MHRomiRecon.analyze({start:p.debut,end:p.fin}),null),romi=R&&(R.statut==='comparable')?R:null;
     const dec=decompte(p);

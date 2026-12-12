@@ -30,7 +30,8 @@
 
   /* Relevé affiché : celui choisi par ‹ ›, sinon le relevé du jour, sinon le dernier relevé contenant une journée. */
   let selected=null;
-  function hasDays(ps){const pe=addD(ps,27);return Object.keys(days()).some(k=>isoDay(k)&&k>=ps&&k<=pe)}
+  function hasDays(ps){const pe=mhQuatorzaine.payPeriod(ps).end;   /* V39.3.3 : longueur réelle du relevé */
+  return Object.keys(days()).some(k=>isoDay(k)&&k>=ps&&k<=pe)}
   function defaultStart(now){
     const cur=mhQuatorzaine.payPeriod(now).start;
     if(hasDays(cur))return cur;
@@ -48,10 +49,10 @@
   function data(opts){
     opts=opts||{};
     const now=opts.today||today();
-    const ps=opts.start?mhQuatorzaine.payPeriod(opts.start).start:(selected||defaultStart(now)),pe=addD(ps,27);
+    const ps=opts.start?mhQuatorzaine.payPeriod(opts.start).start:(selected||defaultStart(now)),pp=mhQuatorzaine.payPeriod(ps),pe=pp.end;
     const D=days(),keys=Object.keys(D).filter(k=>isoDay(k)&&k>=ps&&k<=pe);
     const count=(t,a,b)=>keys.filter(k=>k>=a&&k<=b&&D[k]&&D[k].t===t).length;
-    const R=calcPer(ps,2),G=R.G;
+    const R=calcPer(ps,pp.nb||2),G=R.G;
     const quatorzaines=R.Q.map(q=>{
       const qe=addD(q.start,13),g=calcPer(q.start,1).G;
       return {debut:q.start,fin:qe,jours:q.trav,tte:q.tte,amp:q.amp,base:q.seuil,nor:q.nor,h25:q.h25,h50:q.h50,
@@ -201,7 +202,7 @@
 
   function go(step){
     const now=today(),cur=selected||defaultStart(now);
-    selected=step===0?mhQuatorzaine.payPeriod(now).start:addD(cur,step*28);
+    selected=step===0?mhQuatorzaine.payPeriod(now).start:step>0?mhQuatorzaine.payPeriod(addD(mhQuatorzaine.payPeriod(cur).end,1)).start:mhQuatorzaine.payPeriod(addD(cur,-1)).start;   /* V39.3.3 : relevés de longueur réelle */
     try{if(window.MH31&&typeof window.MH31.renderHome==='function')window.MH31.renderHome()}catch(e){console.warn('Compteur heures',e)}
     try{const el=document.getElementById('mh37Compteur');if(el&&el.scrollIntoView)el.scrollIntoView({block:'start'})}catch(e){}
   }

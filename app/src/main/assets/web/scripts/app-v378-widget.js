@@ -16,7 +16,7 @@
  */
 (function(root){
   'use strict';
-  const V='39.3.2';
+  const V='39.3.3';
   const SCHEMA='mesheures.widget.v378';
   const TYPES={T:'Travail',REPOS:'Repos',NUIT:'Nuit',RC:'Repos compensateur',CP:'Congés payés',MAL:'Maladie',FORMATION:'Formation',
     MISE_A_NIVEAU:'Mise à niveau diplôme',VISITE_MEDICALE:'Visite médicale',REUNION:'Réunion',AUTRE_ACTIVITE:'Autre activité'};
@@ -99,7 +99,7 @@
   function releve(k){
     const p=safe(()=>root.MHPeriode.courante(k),null);
     if(!p||!p.debut||typeof calcPer!=='function')return null;
-    const nb=2,res=safe(()=>calcPer(p.debut,nb),null),G=res&&res.G;
+    const nb=p.nb||2,res=safe(()=>calcPer(p.debut,nb),null),G=res&&res.G;   /* V39.3.3 : 2 ou 3 quatorzaines */
     if(!G)return null;
     const B=safe(()=>typeof brutOf==='function'?brutOf(G):null,null);
     const coef=num(safe(()=>DB.s.net,0));
