@@ -170,7 +170,7 @@
     try{
       const host=document.getElementById('s-paie');if(!host||typeof calcPer!=='function'||typeof DB==='undefined')return;
       css();let el=document.getElementById('mh38Controle');
-      if(!el){el=document.createElement('div');el.id='mh38Controle';const nav=host.querySelector('.nav');host.insertBefore(el,nav?nav.nextSibling:host.firstChild)}
+      if(!el){el=document.createElement('div');el.id='mh38Controle';const nav=host.querySelector('.nav');(nav&&nav.parentNode?nav.after(el):host.insertBefore(el,host.firstChild))/* V39.3.4-B : dans le parent réel de .nav */}
       const x=html();if(x!==dernier){el.innerHTML=x;dernier=x}
     }catch(e){console.warn('MesHeures Contrôle du mois',e)}
   }

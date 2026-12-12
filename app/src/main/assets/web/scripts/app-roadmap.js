@@ -173,7 +173,8 @@ function inject(){let sec=document.getElementById('s-paie');if(!sec||document.ge
   `<button id=mhRoadmapPdf style="width:100%;margin-top:10px">📄 Enregistrer le PDF</button><div class=mut id=mhRoadmapEtat style="margin-top:6px"></div>`+
   `<button class=g id=mhRoadmapImprimer style="width:100%;margin-top:6px">🖨️ Imprimer ou choisir un autre emplacement (première semaine)</button>`+
   `<div class=mut style="margin-top:8px">Le repas indiqué pour chaque journée (Extérieur, Intérieur ou Aucun) est celui choisi dans la saisie de la journée.</div>`;
-  let a=document.getElementById('pAlign')?.parentElement;sec.insertBefore(c,a?a.nextSibling:sec.firstChild);
+  /* V39.3.4-B : insérée juste après la carte de la période, dans SON parent (un groupe de rangement peut l'avoir déplacée : « insertBefore » sur l'écran levait alors une erreur) */
+  let a=document.getElementById('pAlign')?.closest('.card');if(a&&a.parentNode)a.after(c);else sec.insertBefore(c,sec.firstChild);
   let i=document.getElementById('mhRoadmapDate'),j=document.getElementById('mhRoadmapAu'),b=document.getElementById('mhRoadmapPdf');
   const maj=()=>{i.value=mon(i.value||today());if(!j.value||j.value<i.value)j.value=i.value;j.value=mon(j.value);
     document.getElementById('mhRoadmapDu').textContent=libSemaine(i.value);document.getElementById('mhRoadmapAuTxt').textContent=libSemaine(j.value);

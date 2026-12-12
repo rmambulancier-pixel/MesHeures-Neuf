@@ -21,7 +21,7 @@ const FIGES={
   'app-v37-romi-reconciliation.js':'dda71edec508c01155a59c04c1ff106bf0951d57a4aebaf23b244d213d415c83',
   'app-v35-7-romi-reconciliation.js':'eccd4956034be2b7333d8853591b1e058f0d91776bea59166d27d6a035a64c57',
   'app-v391-romi-journalier.js':'b4e06e339c77cf324b5f96e4583e32e47c97c57a0c3abf4bbc8ada7a244f2f2d',
-  'app-v38-controle.js':'d89dc02632b47e7ad29f5231fd47da249a215b2c39ba0979b4a29b97c4de46af', // V39.3.3 : relevé de 2 ou 3 quatorzaines
+  'app-v38-controle.js':'5ea5aaf957c566e9e551427b0587cd542e97dce0fa4a5fdbc30e53a1c0d96f31', // V39.3.3 : relevé de 2 ou 3 quatorzaines
   'app-v39-conformite.js':'d49c0ec5e9ad411db4013faea6a272c70f37a644257817d278ad8274977ab43d',
   'app-legal.js':'e1b362316ceaf9800f711656848dd1db8b37e86ae11ebfc6b339fd44d6e7015a'};
 Object.entries(FIGES).forEach(([f,h])=>ok(sha(path.join(WEB,'scripts',f))===h,f+' identique à la V39.2.0 (calcul, ROMI1, rapprochement, règles HS)'));
