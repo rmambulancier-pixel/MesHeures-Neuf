@@ -30,6 +30,15 @@ srv.listen(0,async()=>{
     ok(['entete','salaire','ampl','normales','hs125','prime','dimanche','habil','repas','repasU','acompte'].every(k=>cl[k])&&cl.repas.y0===304&&cl.repasU.y0===316&&!cl.hs150,
       'libellés abîmés reconnus ; ligne après « repas » = repas unique ; pas de HS 150 %');
 
+    /* V39.3.4-B : bord de case pris dans la zone (case vide « CP N-1 acquis », lue « 1 » sur le téléphone) : effacé ; un vrai « 1 » reste */
+    const tr=await pg.evaluate(()=>{const mk=(f)=>{const c=document.createElement('canvas');c.width=168;c.height=48;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,168,48);g.fillStyle='#000';f(g);return c};
+      const noirs=c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]<128)n++;return n};
+      const E=MHSpecializedReader._test.effacerTraits;
+      const vide=E(mk(g=>{g.fillRect(163,0,2,48);g.globalAlpha=0.4;g.fillRect(162,0,1,48);g.fillRect(165,0,1,48);g.globalAlpha=1;g.fillRect(0,44,168,1)}));
+      const un=E(mk(g=>{g.font='bold 30px Arial';g.fillText('1',120,36);g.fillRect(163,0,2,48)}));
+      return {vide:noirs(vide),un:noirs(un)}});
+    ok(tr.vide===0&&tr.un>40,'traits du tableau effacés avant lecture (case vide : '+tr.vide+' point sombre ; un vrai « 1 » garde '+tr.un+' points)');
+
     const lire=n=>pg.evaluate(async x=>{await mhLoadLib('pdf');const u=Uint8Array.from(atob(x),c=>c.charCodeAt(0)),file=new File([u],'romi.pdf',{type:'application/pdf'});
       const r=await MHSpecializedReader.readRomi1(file,window.pdfjsLib);const v={};for(const k in r.fields)v[k]=r.fields[k].status==='ok'?r.fields[k].value:(r.fields[k].status==='empty'?'vide':'?'+r.fields[k].status);
       return {ok:r.ok,v,bl:r.check.blocking.map(x=>x.key+' : '+x.why),w:r.check.warnings.map(x=>x.why),parLignes:r.lignesPaie&&r.lignesPaie.parLignes}},b64(n));

@@ -50,6 +50,27 @@ function crop(canvas,z){
   c.getContext('2d').drawImage(canvas,
     Math.round(z.x0*SCALE),Math.round(z.y0*SCALE),c.width,c.height,
     0,0,c.width,c.height);
+  effacerTraits(c);
+  return c;
+}
+/* V39.3.4-B : efface les traits du tableau pris dans la zone (colonne sombre sur plus de 80 % de la hauteur, ligne
+   sombre sur plus de 80 % de la largeur). Constaté le 12/12/2026 sur le téléphone : le bord droit de la case vide
+   « CP N-1 acquis » (x ≈ 481,8 pt, dans la zone 441–483) était lu « 1 », d'où « CP N-1 incohérent » et l'enregistrement
+   bloqué. Un chiffre n'occupe jamais 80 % de la hauteur ni de la largeur d'une zone. */
+function effacerTraits(c){
+  try{
+    const g=c.getContext('2d'),W=c.width,H=c.height,d=g.getImageData(0,0,W,H),p=d.data,sombre=i=>p[i]+p[i+1]+p[i+2]<384;
+    const col=new Array(W).fill(0),lig=new Array(H).fill(0);
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(sombre((y*W+x)*4)){col[x]++;lig[y]++}
+    let touche=false;
+    /* le trait et ses 2 voisins de chaque côté (bord adouci du rendu), sinon il reste un filet lu « 1 » */
+    const X=new Set(),Y=new Set();
+    for(let x=0;x<W;x++)if(col[x]>=0.8*H)for(let k=-2;k<=2;k++)if(x+k>=0&&x+k<W)X.add(x+k);
+    for(let y=0;y<H;y++)if(lig[y]>=0.8*W)for(let k=-2;k<=2;k++)if(y+k>=0&&y+k<H)Y.add(y+k);
+    for(const x of X){touche=true;for(let y=0;y<H;y++){const i=(y*W+x)*4;p[i]=p[i+1]=p[i+2]=255}}
+    for(const y of Y){touche=true;for(let x=0;x<W;x++){const i=(y*W+x)*4;p[i]=p[i+1]=p[i+2]=255}}
+    if(touche)g.putImageData(d,0,0);
+  }catch(e){}
   return c;
 }
 
@@ -1029,5 +1050,5 @@ async function readBulletin(file,lib){
   }
 }
 
-root.MHSpecializedReader={version:'1.1.0',readRomi1,readBulletin,_test:{bulletinColonne,bulletinHsHeures,bulletinRangee,bulletinTaux,classerLignesPaie}};
+root.MHSpecializedReader={version:'1.1.0',readRomi1,readBulletin,_test:{bulletinColonne,bulletinHsHeures,bulletinRangee,bulletinTaux,classerLignesPaie,effacerTraits}};
 })(typeof window!=='undefined'?window:globalThis);
