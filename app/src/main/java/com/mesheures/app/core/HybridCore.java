@@ -12,9 +12,9 @@ import androidx.webkit.WebViewFeature;
 
 /** V30 secure WebView boundary. */
 public final class HybridCore {
-    public static final String VERSION = "39.3.3";
+    public static final String VERSION = "39.3.4";
     public static final String DOMAIN = "appassets.androidplatform.net";
-    public static final String ENTRY_URL = "https://" + DOMAIN + "/assets/web/index.html?v=39.3.3-A";
+    public static final String ENTRY_URL = "https://" + DOMAIN + "/assets/web/index.html?v=39.3.4-A";
     private final WebViewAssetLoader assetLoader;
     public HybridCore(Context context) {
         /* V37.2 : originaux des plannings prévisionnels, servis en lecture seule depuis files/plannings uniquement

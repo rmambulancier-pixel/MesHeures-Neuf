@@ -116,6 +116,55 @@ const Z={
  mealRow:{p:1,x0:330,y0:295,x1:435,y1:317}
 };
 
+/* V39.3.4 — tableau des éléments de paie du relevé de clôture : lignes repérées par leur LIBELLÉ, plus par une hauteur
+   fixe. Le ROMI1 « Novembre 2026 » (19/10 → 29/11) ajoute « Heures normales » et « Indemnité(s) Dimanche & Jour(s)
+   Fériés », n'a pas de ligne HS 150 %, et tout le tableau est descendu d'environ 8 pt : les zones fixes lisaient
+   « 3 » pour le salaire de base, 0,42 pour les HS 125 %, 1 pour l'habillage, 20 et 16 repas (réel : 151,67 ; 14,67 ;
+   26 ; 16 et 7). Le libellé est lu par OCR (souvent abîmé : « Saaredsse », « dergas »), d'où des motifs tolérants. */
+const LIGNES_PAIE=[
+  ['hs125',/125/],['hs150',/150/],
+  ['ampl',/d[ée]p|ampl|mplit/i],
+  ['normales',/norm|ormal|nomai|nomal/i],
+  ['prime',/prime|anci|ncien|cienn|^\W*p\s*me/i],
+  ['dimanche',/dimanch|f[ée]ri|jour/i],
+  ['habil',/habil|d[ée]sha/i],
+  ['acompte',/acompt|compte/i],
+  ['repasU',/uni[qg]?u?e|unq|unig/i],
+  ['repas',/repas|rgas|epas|rep/i],
+  ['salaire',/sal|saa|salai|de\s*bas|de\s*be\b/i]
+];
+/* lignes OCR [{y0,y1,label,texte}] → {cle:{y0,y1}}. En-tête : « Base » et « Taux » ou « Montant » sur la ligne entière.
+   Une ligne = une clé, la première qui correspond ; une ligne non reconnue juste après « repas » = repas unique. */
+function classerLignesPaie(lignes){
+  const out={};let prec=null;
+  for(const l of lignes||[]){
+    const t=String(l.label||'').replace(/\s+/g,''),tout=String(l.texte||l.label||'');
+    if(!out.entete&&/base/i.test(tout)&&/taux|montant/i.test(tout)){out.entete={y0:l.y0,y1:l.y1};prec='entete';continue}
+    let k=null;for(const [kk,re] of LIGNES_PAIE){if(!out[kk]&&re.test(t)){k=kk;break}}
+    if(!k&&prec==='repas'&&!out.repasU&&t.length>2)k='repasU';
+    if(k)out[k]={y0:l.y0,y1:l.y1};
+    prec=k;
+  }
+  return out;
+}
+const COLS={baseH:[343,388],base:[388,432],taux:[432,472],rc:[523,570]};
+/* cellule d'une ligne : plusieurs modes de découpage Tesseract (un « 7,00 » seul est parfois rendu vide en mode ligne) */
+async function lireCellule(w,canvas,z,seul){
+  let r={value:null,raw:''};
+  for(const psm of seul?[7]:[7,6,8]){r=await readNum(w,canvas,z,{numeric:true,psm});if(r.value!=null)return r}
+  return r;
+}
+async function lignesTableauPaie(w,canvas){
+  const z={p:1,x0:40,y0:195,x1:570,y1:345},c=crop(canvas,z);
+  await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});
+  const r=await w.recognize(c,{},{blocks:true}),out=[];
+  for(const b of (r.data&&r.data.blocks)||[])for(const p of b.paragraphs||[])for(const l of p.lines||[]){
+    const mots=(l.words||[]).filter(x=>x.bbox&&x.bbox.x0/SCALE+z.x0<340);
+    out.push({y0:l.bbox.y0/SCALE+z.y0,y1:l.bbox.y1/SCALE+z.y0,label:mots.map(x=>x.text).join(' '),texte:String(l.text||'').trim()});
+  }
+  return out;
+}
+
 async function readRomi1(file,lib){
   const pages=await renderPdf(file,lib),w=await makeWorker();
   try{
@@ -139,26 +188,49 @@ async function readRomi1(file,lib){
       ['tteYearH','TTE cumul année (h)','num',0,3000,false,'tteY'],['hsYearH','HS cumul année (h)','num',0,1000,false,'hsY'],['presenceYearDays','Jours présence année','int',0,366,false,'presY'],
       ['cpN1PreviousBalance','CP N-1 solde d’ouverture (j)','num',0,60,false,'cpN1Open'],['cpN1Acquired','CP N-1 acquis (j)','num',0,60,true,'cpN1Acq'],['cpN1Taken','CP N-1 pris (j)','num',0,60,true,'cpN1Taken'],['cpN1Balance','CP N-1 solde (j)','num',0,60,false,'cpN1Bal'],
       ['cpNPreviousBalance','CP N solde d’ouverture (j)','num',0,60,false,'cpNOpen'],['cpNAcquired','CP N acquis (j)','num',0,60,true,'cpNAcq'],['cpNTaken','CP N pris (j)','num',0,60,true,'cpNTaken'],['cpNBalance','CP N solde (j)','num',0,60,false,'cpNBal'],
-      ['rcPreviousH','RC solde antérieur (h)','num',-1000,1000,false,'rcPrev'],['rcAcquiredH','RC acquis (h)','num',0,500,false,'rcAcq'],['rcTakenH','RC pris (h)','num',0,1000,true,'rcTaken'],['rcBalanceH','RC cumulé (h)','num',-1000,1000,false,'rcBal'],
-      ['salaryBaseH','Salaire de base (h)','num',0,400,false,'salary'],['amplitudeOverH','Dépassement amplitude 100% (h, col. Base H.)','num',0,50,false,'ampl'],
+      ['rcPreviousH','RC solde antérieur (h)','num',-1000,1000,false,'rcPrev'],['rcAcquiredH','RC acquis (h)','num',0,500,true,'rcAcq'],['rcTakenH','RC pris (h)','num',0,1000,true,'rcTaken'],['rcBalanceH','RC cumulé (h)','num',-1000,1000,false,'rcBal'],
+      ['salaryBaseH','Salaire de base (h)','num',0,400,false,'salary'],['amplitudeOverH','Dépassement amplitude 100% (h, col. Base H.)','num',0,50,true,'ampl'],
       ['hs125EligibleH','HS 125 % éligibles (h, col. Base H.)','num',0,200,false,'hs125E'],['hs125PaidH','HS 125 % payées (h, col. Base)','num',0,200,true,'hs125P'],['hs125ToRcH','HS 125 % versées en RC (h, col. R.C.)','num',0,200,true,null],
       ['hs150EligibleH','HS 150 % éligibles (h, col. Base H.)','num',0,200,false,'hs150E'],['hs150PaidH','HS 150 % payées (h, col. Base)','num',0,200,true,null],['hs150ToRcH','HS 150 % versées en RC (h, col. R.C.)','num',0,200,true,'hs150RC'],
       ['seniorityPct','Prime ancienneté (%, col. Taux)','num',0,30,false,'prime'],['habillageEur','Habillage / déshabillage (€)','num',0,1000,false,'habil']
     ];
+    /* V39.3.4 : lignes du tableau de paie repérées par leur libellé (repli : zones fixes de l'ancienne maquette) */
+    const lignesPaie=await lignesTableauPaie(w,c),L=classerLignesPaie(lignesPaie);
+    /* lecture par lignes dès que la structure est reconnue (au moins 3 lignes clés, dont le salaire de base) */
+    const parLignes=!!L.salaire&&['hs125','prime','habil','repas','ampl'].filter(k=>L[k]).length>=3;
+    const LZ={salary:['salaire','base'],ampl:['ampl','baseH'],hs125E:['hs125','baseH'],hs125P:['hs125','base'],hs150E:['hs150','baseH'],hs150RC:['hs150','rc'],prime:['prime','taux'],habil:['habil','base']};
+    const zoneLigne=(ligne,col)=>({p:1,x0:COLS[col][0],y0:ligne.y0-0.8,x1:COLS[col][1],y1:ligne.y1+0.8});
+    const absente=k=>({salary:0,ampl:1,hs125E:1,hs125P:1,hs150E:1,hs150RC:1,prime:0,habil:0}[k]);
     for(const [k,l,kind,min,max,empty,zk] of spec){
       if(!zk){fields[k]=field(k,l,kind,min,max,empty,null,'',{p:1,x0:0,y0:0,x1:0,y1:0});continue}
+      if(parLignes&&LZ[zk]){
+        const [lg,col]=LZ[zk],ligne=L[lg];
+        if(!ligne){fields[k]=absente(zk)?{key:k,label:l,status:'empty',value:null,reason:'ligne absente du document',sources:[]}:field(k,l,kind,min,max,false,null,'',{p:1,x0:0,y0:0,x1:0,y1:0});continue}
+        const z=zoneLigne(ligne,col),r=await lireCellule(w,c,z,col==='rc');   /* colonne R.C. souvent vide : pas de relecture (bruit) */
+        fields[k]=field(k,l,kind,min,max,empty||!!absente(zk),r.value,r.raw,z);continue;
+      }
       const z=Z[zk],r=await readNum(w,c,z,{numeric:true,psm:6});
       fields[k]=field(k,l,kind,min,max,empty,r.value,r.raw,z);
     }
-    const mr=await readMany(w,c,Z.mealRow,{numeric:true,psm:11});
-    const meals=mr.values;
-    fields.mealCount=field('mealCount','Indemnités de repas (nb)','num',0,62,false,meals[0],mr.raw,Z.mealRow);
-    fields.uniqueMealCount=field('uniqueMealCount','Repas unique (nb)','num',0,62,false,meals[1],mr.raw,Z.mealRow);
+    if(parLignes){
+      for(const [k,lg,lab] of [['mealCount','repas','Indemnités de repas (nb)'],['uniqueMealCount','repasU','Repas unique (nb)']]){
+        const ligne=L[lg];
+        if(!ligne){fields[k]={key:k,label:lab,status:'empty',value:null,reason:'ligne absente du document',sources:[]};continue}
+        const z=zoneLigne(ligne,'base'),r=await lireCellule(w,c,z);
+        fields[k]=field(k,lab,'num',0,62,true,r.value,r.raw,z);
+      }
+    }else{
+      const mr=await readMany(w,c,Z.mealRow,{numeric:true,psm:11});
+      const meals=mr.values;
+      fields.mealCount=field('mealCount','Indemnités de repas (nb)','num',0,62,false,meals[0],mr.raw,Z.mealRow);
+      fields.uniqueMealCount=field('uniqueMealCount','Repas unique (nb)','num',0,62,false,meals[1],mr.raw,Z.mealRow);
+    }
     // Champs explicitement vides dans cette maquette: aucune cellule ne contient une valeur.
     fields.cpN1Acquired=fields.cpN1Acquired.status==='missing'?{...fields.cpN1Acquired,status:'empty',reason:'cellule vide dans le document'}:fields.cpN1Acquired;
     fields.cpNTaken=fields.cpNTaken.status==='missing'?{...fields.cpNTaken,status:'empty',reason:'cellule vide dans le document'}:fields.cpNTaken;
     fields.rcTakenH=fields.rcTakenH.status==='missing'?{...fields.rcTakenH,status:'empty',reason:'cellule vide dans le document'}:fields.rcTakenH;
-    fields.hs125ToRcH={key:'hs125ToRcH',label:'HS 125 % versées en RC (h, col. R.C.)',status:'empty',value:null,reason:'cellule vide dans le document',sources:[]};
+    if(parLignes&&L.hs125){const z=zoneLigne(L.hs125,'rc'),r=await lireCellule(w,c,z,true);fields.hs125ToRcH=field('hs125ToRcH','HS 125 % versées en RC (h, col. R.C.)','num',0,200,true,r.value,r.raw,z)}
+    else fields.hs125ToRcH={key:'hs125ToRcH',label:'HS 125 % versées en RC (h, col. R.C.)',status:'empty',value:null,reason:'cellule vide dans le document',sources:[]};
     fields.hs150PaidH={key:'hs150PaidH',label:'HS 150 % payées (h, col. Base)',status:'empty',value:null,reason:'cellule vide dans le document',sources:[]};
     const required=['periodStart','periodEnd','ttePeriodH','presenceDays','hsPeriodH','tteYearH','hsYearH','presenceYearDays','cpN1PreviousBalance','cpN1Acquired','cpN1Taken','cpN1Balance','cpNPreviousBalance','cpNAcquired','cpNTaken','cpNBalance','rcPreviousH','rcAcquiredH','rcTakenH','rcBalanceH','salaryBaseH','amplitudeOverH','hs125EligibleH','hs125PaidH','hs125ToRcH','hs150EligibleH','hs150PaidH','hs150ToRcH','seniorityPct','habillageEur','mealCount','uniqueMealCount'];
     const blocking=[];const warnings=[];
@@ -174,7 +246,7 @@ async function readRomi1(file,lib){
     split('hs125EligibleH','hs125PaidH','hs125ToRcH','HS 125 %');split('hs150EligibleH','hs150PaidH','hs150ToRcH','HS 150 %');
     if(v('hsPeriodH')!=null&&v('hs125EligibleH')!=null&&v('hs150EligibleH')!=null&&v('hsPeriodH')+0.05<v('hs125EligibleH')+v('hs150EligibleH'))blocking.push({key:'hsPeriodH',why:'incohérent : HS période < HS 125 + HS 150'});
     const canonical={};required.forEach(k=>canonical[k]=fields[k]&&fields[k].status==='ok'?fields[k].value:null);
-    return {fields,check:{ok:blocking.length===0,blocking,warnings},canonical,cells:[],ok:blocking.length===0,source:'zones',note:'Lecture spécialisée des zones ROMI1 — aucun OCR pleine page.',pdfInfo:{pages:pages.length,width:PDF_W,height:PDF_H,scale:SCALE},fileName:file.name,textStats:{cells:0,numeric:0,chars:0}};
+    return {fields,check:{ok:blocking.length===0,blocking,warnings},canonical,cells:[],ok:blocking.length===0,source:'zones',lignesPaie:{lues:lignesPaie.map(x=>Math.round(x.y0)+' '+x.label),reperees:L,parLignes},note:'Lecture spécialisée des zones ROMI1 — aucun OCR pleine page.',pdfInfo:{pages:pages.length,width:PDF_W,height:PDF_H,scale:SCALE},fileName:file.name,textStats:{cells:0,numeric:0,chars:0}};
   }finally{try{await w.terminate()}catch(e){}}
 }
 
@@ -957,5 +1029,5 @@ async function readBulletin(file,lib){
   }
 }
 
-root.MHSpecializedReader={version:'1.0.0',readRomi1,readBulletin,_test:{bulletinColonne,bulletinHsHeures,bulletinRangee,bulletinTaux}};
+root.MHSpecializedReader={version:'1.1.0',readRomi1,readBulletin,_test:{bulletinColonne,bulletinHsHeures,bulletinRangee,bulletinTaux,classerLignesPaie}};
 })(typeof window!=='undefined'?window:globalThis);
