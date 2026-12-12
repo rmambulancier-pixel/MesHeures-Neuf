@@ -182,7 +182,13 @@ function renderDay(){
     ['IDAJ',r.idaj?F(r.idaj):'—'],['Paniers',(r.ir+r.iru)||'—'],
     ['H. nuit',r.nuit?F(r.nuit):'—']
   ].map(x=>`<div class="kpi"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
-  $('dAl').innerHTML=r.al.map(a=>`<div class="al ${a.lvl}">${a.m}</div>`).join('');
+  /* V39.4.1 : chaque alerte du jour a « C'est bon » (registre MHVu, comme Vérifications) ; une alerte validée est masquée ici */
+  {const _VU=window.MHVu,_l=r.al.map(a=>Object.assign({k},a)),_p=_VU?_VU.partager(_l):{actives:_l,vues:[]};
+    $('dAl').innerHTML=_p.actives.map(a=>{const id=_VU?_VU.idAlerte(a):'',fam=_VU?_VU.famille(a.m):'';
+      return `<div class="al ${a.lvl} mh394-al" data-id="${esc(id)}"><span>${a.m}</span>`+(id?`<p class="mh394-alb">${fam==='PAUSE'?'<button type="button" class="g" onclick="addP()">Ajouter une pause</button>':''}<button type="button" class="mh39v-ok" data-k="cest-bon" onclick="MHVu.ignorer('${esc(id)}','C’est bon')">C’est bon</button></p>`:'')+`</div>`}).join('')+
+      (_p.vues.length?`<p class="mut mh394-alv">${_p.vues.length} alerte${_p.vues.length>1?'s':''} validée${_p.vues.length>1?'s':''} · <button type="button" class="g" data-k="annuler-valide" onclick="${_p.vues.map(a=>`MHVu.retablir('${esc(_VU.idAlerte(a))}');`).join('')}">Annuler</button></p>`:'');
+    const _b=$('dWork').querySelector('.day-state b'),_n=_p.actives.length;
+    if(_b){if(_n)_b.textContent='⚠️ '+_n+' alerte'+(_n>1?'s':'');else _b.remove()}}
   const qs=mhQuatorzaine.start(k);
   const o=calcPer(qs,1).Q[0],N=DB.s.base*120,pc=Math.min(100,o.seuil/N*100);
   const barCls=pc>=100?'bar bad':pc>=85?'bar warn':'bar';

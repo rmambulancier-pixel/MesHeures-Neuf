@@ -80,9 +80,27 @@ srv.listen(0,async()=>{
     const e6=await etat();
     ok(e6.lignes.some(l=>l.g==='PAUSE'&&l.n===2||l.id==='PAUSE|2026-10-06'||l.t.includes('06/10')),'le 06/10 modifié : le point revient de lui-même');
 
+    /* Saisie : alerte du jour avec « Ajouter une pause » et « C'est bon » */
+    await pg.evaluate(()=>{curDate='2026-10-07';tab('jour');mhRefresh('test')});await pg.waitForTimeout(700);
+    const sj=()=>pg.evaluate(()=>({al:[...document.querySelectorAll('#dAl .mh394-al')].map(a=>({id:a.dataset.id,t:a.innerText})),v:(document.querySelector('#dAl .mh394-alv')||{}).innerText||'',
+      bandeau:(document.querySelector('#dWork .day-state b')||{}).textContent||''}));
+    await pg.evaluate(()=>{MHVu.retablir('PAUSE|2026-10-07')});await pg.waitForTimeout(500);
+    const s1=await sj();const a7=s1.al.find(a=>a.id==='PAUSE|2026-10-07');
+    ok(a7&&/Ajouter une pause/.test(a7.t)&&/C’est bon/.test(a7.t),'Saisie du 07/10 : alerte pause avec « Ajouter une pause » et « C’est bon »');
+    await pg.locator('#dAl [data-id="PAUSE|2026-10-07"] [data-k="cest-bon"]').click();await pg.waitForTimeout(600);
+    const s2=await sj();
+    ok(!s2.al.some(a=>a.id==='PAUSE|2026-10-07')&&/1 alerte validée/.test(s2.v),'« C’est bon » dans Saisie : l’alerte est masquée, « 1 alerte validée · Annuler »');
+    const nb=(s2.bandeau.match(/(\d+) alerte/)||[0,0])[1]*1;
+    ok(nb===s2.al.length&&(s1.bandeau.match(/(\d+) alerte/)||[0,0])[1]*1===s1.al.length,'bandeau du jour : compte les seules alertes restantes ('+(s1.bandeau||'aucun')+' → '+(s2.bandeau||'aucun')+')');
+    ok(await pg.evaluate(()=>!MHVerifications.collecter().some(x=>x.id==='PAUSE|2026-10-07')),'validée dans Saisie = validée dans Vérifications');
+    await pg.locator('#dAl [data-k="annuler-valide"]').click();await pg.waitForTimeout(600);
+    ok((await sj()).al.some(a=>a.id==='PAUSE|2026-10-07'),'« Annuler » dans Saisie : l’alerte revient');
+    await pg.evaluate(()=>tab('analyse'));await pg.waitForTimeout(500);
+
     /* Accueil : compteur sans les points validés */
     const acc=await pg.evaluate(()=>MHVerifications.resume().total);
-    ok(acc===e6.lignes.reduce((t,l)=>t+l.n,0),'compteur = points encore à regarder ('+acc+')');
+    const e7=await etat();
+    ok(acc===e7.lignes.reduce((t,l)=>t+l.n,0),'compteur = points encore à regarder ('+acc+')');
     ok(!errs.length,'aucune erreur JavaScript'+(errs.length?' : '+errs.join(' | '):''));
     await ctx.close();
   }catch(e){console.log('FAIL  exception : '+e.stack);fails++}

@@ -145,12 +145,15 @@
     /* V39.4.0 : deux boutons sous le texte (action, C'est bon), groupes repliés, validés */
     '.mh39v .mh39v-l>li{grid-template-columns:minmax(0,1fr)}.mh39v .mh39v-b{display:flex;gap:8px;margin:4px 0 0;flex-wrap:wrap}'+
     '.mh39v .mh39v-b button{flex:1 1 140px;max-width:none;min-height:48px;border-radius:24px}'+
-    '.mh39v button.mh39v-ok{background:var(--md-primary,var(--acc,#2e7d4f));color:var(--md-on-primary,#fff);border:0;font-weight:700}'+
+    '.mh39v button.mh39v-ok,.mh394-al button.mh39v-ok{background:var(--m-p,#2e7d4f);color:var(--m-onp,#fff);border:0;font-weight:700}'+
+    /* V39.4.1 : alertes de Saisie (app-ui.js renderDay) */
+    '.mh394-al .mh394-alb{display:flex;gap:8px;margin:10px 0 0;flex-wrap:wrap}.mh394-al .mh394-alb button{flex:1 1 140px;min-height:48px;border-radius:24px;margin:0;width:auto;font-size:15px}'+
+    '.mh394-alv{display:flex;align-items:center;gap:8px;margin:6px 0}.mh394-alv button{width:auto;min-height:44px;margin:0;padding:6px 14px;border-radius:22px}'+
     '.mh39v .mh39v-jours summary{cursor:pointer;padding:8px 0;font-size:14px;font-weight:600}.mh39v .mh39v-jours ul,.mh39v-valides ul{list-style:none;margin:0;padding:0}'+
     '.mh39v .mh39v-jours li,.mh39v-valides li{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}'+
     '.mh39v .mh39v-jours li>span,.mh39v-valides li>span{flex:1;min-width:0;font-size:13px}.mh39v .mh39v-jours li button,.mh39v-valides li button{min-height:44px;padding:6px 12px;margin:0;font-size:13px;border-radius:22px;width:auto}'+
     '.mh39v-valides{margin-top:12px}.mh39v-valides summary{cursor:pointer;padding:10px 0;font-weight:600;color:var(--dim)}'+
-    '#mh394Avis{display:flex;align-items:center;gap:12px}#mh394Avis>span{flex:1}#mh394Avis button{background:none;border:0;color:var(--md-inverse-primary,#d0bcff);font-weight:700;font-size:15px;min-height:44px;padding:0 8px;margin:0;width:auto;pointer-events:auto}#mh394Avis.on{pointer-events:auto}';
+    '#mh394Avis{display:flex;align-items:center;gap:12px}#mh394Avis>span{flex:1}#mh394Avis button{background:none;border:0;color:var(--m-pc,#d0bcff);font-weight:700;font-size:15px;min-height:44px;padding:0 8px;margin:0;width:auto;pointer-events:auto}#mh394Avis.on{pointer-events:auto}';
     document.head.appendChild(s)}
   function rendre(){
     try{
