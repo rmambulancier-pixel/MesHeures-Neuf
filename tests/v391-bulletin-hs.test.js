@@ -26,6 +26,20 @@ t('lectures OCR « S0% », « 5O %», « 2S% » reconnues',()=>{
   assert.equal(H([L('Heures supplémentaires 2S% 31.17',12,1,200)],'25'),31.17)});
 t('nombre court aligné à droite (« 9.75 » commence plus à droite que « 151.67 ») : lu',()=>{
   const l=colonnes.map(x=>x.text==='12.92'?L('9.75',186,133.3,195):x);assert.equal(H(l,'50'),9.75)});
+t('V39.9.0 : bruit OCR en marge (« fe Heures supplémentaires 50% 12.92 … ce », « ( Heures … ») : lu, bulletin réel d’octobre',()=>{
+  assert.equal(H([L('fe Heures supplémentaires 50% 12.92 21.0300 271.71 ce',8,133,200)],'50'),12.92);
+  assert.equal(H([L('( Heures supplémentaires 25% 31.17 17.5250 546.25',8,129,200)],'25'),31.17);
+  assert.equal(H([L('Exonération sociale sur heures supplémentaires 50% 817.96',8,140,200)],'50'),null,'autre libellé contenant « heures supplémentaires » : refusé')});
+t('V39.9.0 : apostrophe typographique « d’amplitude » (bulletin réel d’août) : dépassement d’amplitude 1.17 lu',()=>{
+  const C=ctx.MHSpecializedReader._test.bulletinColonne;
+  assert.equal(C([L('Indemnité de dépassement d’amplitude journalière 100 % 1.17 14.0200 16.40',12,150,200)],[/^indemnite de depassement d'amplitude journaliere 100 ?%/,/^depassement d'amplitude/],0),1.17)});
+t('V39.9.0 : bruit OCR avant « Indemnité d’habillage » (« ( Indemnité … 3.50 12.9688 45.39 ce ») : base 3.50',()=>{
+  const R=ctx.MHSpecializedReader._test.bulletinRowNumbers;
+  assert.equal(Array.from(R([L("( Indemnité d'habillage et de déshabillage 3.50 12.9688 45.39 ce",8,137,200)],[/^indemnite d'habillage et de deshabillage\b/]))[0],3.5)});
+t('V39.9.0 : « Majoration heures de jour férié 14.00 14.0200 196.28 » : 14 heures',()=>{
+  const C=ctx.MHSpecializedReader._test.bulletinColonne;
+  assert.equal(C([L('Majoration heures de jour férié 14.00 14.0200 196.28',12,150,200)],[/^majoration (?:des )?heures (?:de )?jours? ferie/],0),14);
+  assert.equal(C([L('Salaire de base 151.67 14.02 2 126.41',12,120,200)],[/^majoration (?:des )?heures (?:de )?jours? ferie/],0),null)});
 t('pas de ligne HS 50 % : null (aucune valeur inventée)',()=>{assert.equal(H(colonnes.filter(l=>!/50%/.test(l.text)),'50'),null)});
 t('libellé seul sans nombre sur la rangée : null',()=>{assert.equal(H([L('Heures supplémentaires 50%',12,133,90)],'50'),null)});
 /* V38.0.0 : taux horaire du bulletin (rangée « Salaire de base ») */

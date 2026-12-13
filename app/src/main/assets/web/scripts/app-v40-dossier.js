@@ -127,6 +127,8 @@
         hs25H:num(bul.hs25H)?+bul.hs25H:null,hs50H:num(bul.hs50H)?+bul.hs50H:null,habH:num(bul.habH)?+bul.habH:null,ir:num(bul.irN)?+bul.irN:null,iru:num(bul.iruN)?+bul.iruN:null}:null,
       rapprochement:rap?{du:rap.calcMin,paye:rap.paidMin,ecart:rap.ecartMin,ecartEur:rap.ecartEur}:null,
       anomalies,journees,historique,
+      /* V39.9.0 (V40 E3) : anomalies employeur de la période (écarts chiffrés et sourcés) */
+      anomaliesEmployeur:safe(()=>root.MHAnomaliesEmployeur.pourPeriode(debut,fin).map(c=>({type:c.type,niveau:c.niveau,certitude:c.certitude,titre:c.titre,detail:c.detail,euros:c.euros,base:c.base||null,sources:c.sources})),[]),
       integrite:{chaine:{ok:!!verif.ok,raison:verif.raison||null,lignes:verif.lignes,nonInscrites:(verif.nonInscrites||[]).filter(k=>k>=debut&&k<=fin)},
         tete,ancrages,drive:e.natif&&e.natif.dernier?{dernier:e.natif.dernier,fichier:e.natif.fichier||null}:null},
       _journal:L
@@ -252,6 +254,12 @@ R.innerHTML=h})();`;
 
     H2('6. Anomalies réglementaires');
     T([{t:'Date',w:62},{t:'Niveau',w:58},{t:'Constat',w:270},{t:'Règle',w:125}],d.anomalies.map(a=>[dFr(a.date),a.niveau,a.message,a.regle]),'Aucune anomalie réglementaire détectée sur la période.');
+
+    H2('6 b. Anomalies employeur (détection automatique)');
+    P('Journées absentes du relevé, heures supplémentaires converties en repos, jours fériés, écarts de TTE et d’HS. Montants : estimations brutes au taux horaire, hors ancienneté et cotisations ; écarts à confronter aux pièces, pas des créances établies.',true);
+    T([{t:'Constat',w:120},{t:'Certitude',w:52},{t:'Détail et sources',w:280},{t:'Montant',w:63,a:'r'}],
+      (d.anomaliesEmployeur||[]).map(c=>[c.titre,c.certitude||'—',c.detail+' Sources : '+c.sources.join(', ')+'.'+(c.base?' '+c.base+'.':''),c.euros!=null?eur(c.euros):c.niveau==='info'?'information':'—']),
+      'Aucune anomalie employeur détectée sur la période (relevés ROMI1 et bulletins enregistrés).');
 
     H2('7. Journées scellées');
     if(m.scellementInitial&&m.scellementInitial.periode)P('Journées marquées « scellement initial » : déjà saisies quand le coffre a été installé, le '+dtFr(m.scellementInitial.le)+'. Le sceau prouve qu’elles n’ont pas changé depuis cette date ; il ne prouve ni la date de leur saisie ni leur exactitude avant elle.',true);

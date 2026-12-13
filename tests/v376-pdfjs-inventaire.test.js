@@ -61,7 +61,8 @@ const ATTENDUS={   /* module : rôle (chaque module lit window.pdfjsLib après m
   'specialized-reader.js':'rendu pour OCR (reçoit lib)',
   'app-v372-planning-import.js':'Planning : texte des PDF',
   'app-v372-planning-loader.js':'Planning : image ou rendu des PDF',
-  'app-v391-romi-journalier.js':'ROMI1 : décompte journalier, rendu pour OCR (reçoit lib ; tests/v391-romi-journalier.browser.js)'};
+  'app-v391-romi-journalier.js':'ROMI1 : décompte journalier, rendu pour OCR (reçoit lib ; tests/v391-romi-journalier.browser.js)',
+  'app-v40-anomalies.js':'V39.9.0 : tableau jour par jour des relevés de clôture ROMI1, texte ou rendu pour OCR (reçoit lib ; tests/v40-anomalies.browser.js)'};
 const MOTIF=/pdfjsLib|pdfjs-dist|getDocument\s*\(|GlobalWorkerOptions|getTextContent|getOperatorList|\.render\(\{\s*canvasContext/;
 const utilisateurs=fs.readdirSync(SC).filter(f=>/\.js$/.test(f)&&!/\.before-|\.v3750-/.test(f)).filter(f=>MOTIF.test(fs.readFileSync(path.join(SC,f),'utf8').replace(/\/\*[\s\S]*?\*\//g,'')));
 t('modules qui utilisent pdf.js : exactement '+Object.keys(ATTENDUS).length+' (tout nouvel usage doit être ajouté ici et testé)',()=>{

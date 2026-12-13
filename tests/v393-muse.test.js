@@ -17,10 +17,10 @@ const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'
 /* calcul inchangé depuis la V39.2.0 (3b1cb0f), sauf la règle des deux repas de la V39.3.1 */
 const FIGES={
   'app-core.js':'661c03bc1167f8e2d04f5e290cac4ff75c8264c02cb4b7851011e03246d4ebb8', // V39.3.1 deux repas, V39.3.3 périodes réelles (déclarées dans tests/lib/core-v376.js)
-  'romi-master.js':'dd2b71bd16f0239cbb88aeaccd2ff4a8a7f734499dc43012d8c3f0ff05e4790d', // V39.3.5 : message après « Enregistrer » (affichage seul, lecture et calcul inchangés)
+  'romi-master.js':'1614497bfbcaaf2511bf6ead66829e2023ed9e8169307eaf5749c7ae5ef9876e', // V39.3.5 : message après « Enregistrer » ; V39.9.0 (V40 E3) : tableau jour par jour du relevé de clôture lu après l'enregistrement (MHClotureJours), valeurs de la clôture inchangées
   'app-v37-romi-reconciliation.js':'dda71edec508c01155a59c04c1ff106bf0951d57a4aebaf23b244d213d415c83',
   'app-v35-7-romi-reconciliation.js':'eccd4956034be2b7333d8853591b1e058f0d91776bea59166d27d6a035a64c57',
-  'app-v391-romi-journalier.js':'b4e06e339c77cf324b5f96e4583e32e47c97c57a0c3abf4bbc8ada7a244f2f2d',
+  'app-v391-romi-journalier.js':'b4916e3a22623fa28ccee59a6306769b6f719c05328b5507bd0950caa36201d0', // V39.9.0 (V40 E3) : titre « ROMIA » accepté (bandeau des relevés de clôture lu par l'OCR) ; lecture et contrôles inchangés
   'app-v38-controle.js':'ea521ab68d5183193cf4ca0aac6898401990584fb985738496db5b0cea235eac', // V39.3.3 : relevé de 2 ou 3 quatorzaines ; V39.5.0 : brut comparé « comme le bulletin » (MHPaieBulletin) ; V39.5.2 : « rien à comparer » sans tableau (CSS)
   'app-v39-conformite.js':'d49c0ec5e9ad411db4013faea6a272c70f37a644257817d278ad8274977ab43d',
   'app-legal.js':'e1b362316ceaf9800f711656848dd1db8b37e86ae11ebfc6b339fd44d6e7015a'};

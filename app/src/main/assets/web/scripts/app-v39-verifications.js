@@ -60,6 +60,8 @@
     safe(()=>root.MHConversionsRC.releves(),[]).filter(x=>x.statut==='ecart').forEach(x=>add({source:'releve',cle:'RC|'+x.debut,id:'RC_CREDIT|'+x.debut,ctx:x.converties+'/'+(x.rc&&x.rc.acquis),niveau:'w',titre:'Repos compensateur crédité incomplet',
       quand:'ROMI1 '+dFr(x.debut).slice(0,5)+' → '+dFr(x.fin).slice(0,5),detail:'HS converties : '+x.converties+' h ; RC crédité '+x.rc.acquis+' h pour '+x.rc.attendu+' h attendues (majorations comprises).',
       action:{libelle:'Voir dans Paie',js:"tab('paie');setTimeout(()=>{const e=document.getElementById('mhRcSuivi');if(e)e.scrollIntoView({block:'start'})},300)"}}));
+    /* V39.9.0 (V40 E3) : anomalies employeur, tous relevés (les écarts du dernier relevé restent dans la carte ci-dessus) */
+    safe(()=>root.MHAnomaliesEmployeur.verifications(),[]).filter(v=>!/\|ECARTS\|/.test(v.id)).forEach(add);
     /* V39.2.0 : règles du transport sanitaire non couvertes par le Smart Control (MHConformite, lecture seule) */
     safe(()=>root.MHConformite.controles(),[]).filter(c=>!(c.data&&(c.data.fin||c.data.debut)&&String(c.data.fin||addD(c.data.debut,13))<limite)&&!(c.jour&&c.jour<limite)).forEach(c=>add({source:'regles',cle:'CF|'+c.cle,id:'REGLE|'+c.cle,ctx:c.detail,niveau:c.niveau,titre:c.titre,quand:c.quand,
       detail:c.detail+(c.source?' ('+c.source+')':''),euros:c.euros==null?null:c.euros,
