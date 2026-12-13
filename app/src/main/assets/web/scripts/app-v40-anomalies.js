@@ -74,6 +74,17 @@
   }
   const valeur=(x,T)=>r2((x.nor||0)/60*T+(x.h25||0)/60*T*1.25+(x.h50||0)/60*T*1.5);
 
+  /* heures de majoration férié d'un bulletin : champ lu (V39.9.0) ; bulletin plus ancien : texte lu conservé (_ocrDebug) ;
+     sinon undefined (non vérifiable). null : bulletin lu, ligne absente. */
+  function ferieBulletin(b){
+    if(!b)return undefined;
+    if(num(b.ferieH))return Number(b.ferieH);
+    const L=Array.isArray(b._ocrDebug)?b._ocrDebug.map(x=>String(x&&x.text||'')):typeof b.texte==='string'?b.texte.split(/\n/):null;
+    if(L&&L.length){for(const t of L){const n=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+        const m=n.match(/majoration (?:des )?heures (?:de )?jours? ferie\D*?(\d{1,3}[.,]\d{2})/);if(m)return Number(m[1].replace(',','.'))}
+      return null}
+    return 'ferieH' in b?null:undefined;
+  }
   /* ---------- relevés employeur ---------- */
   function decomptes(){return safe(()=>Object.values(root.MHRomiJournalier.stock.tous()),[]).filter(d=>d&&isoDay(d.debut)&&isoDay(d.fin)&&Array.isArray(d.jours))}
   function releves(){
@@ -143,36 +154,64 @@
     }
 
     /* 3. jours fériés travaillés */
-    const vers=(lireVersions()[R.debut+'_'+R.fin]||[]);
+    const vers=(lireVersions()[R.debut+'_'+R.fin]||[]),utiliseFerie={};
     W.filter(j=>j.ferie).forEach(f=>{
       const L0=R.decompte?lignesJour(R.decompte,f.date):null,L=L0&&(L0.length||!R.decompte.partiel)?L0:null;
       const nonLoc=ab&&ab.certitude==='non localisé';
       /* majoration au bulletin du mois de paie ou des deux suivants (régularisation) */
-      const moisMaj=[0,1,2].map(i=>safe(()=>{const d=new Date(mois+'-01T12:00:00');d.setMonth(d.getMonth()+i);return d.getFullYear()+'-'+p2(d.getMonth()+1)},null));
-      const bMaj=safe(()=>(DB.bulletins||[]).filter(b=>b&&moisMaj.includes(b.mois)&&num(b.ferieH)&&b.ferieH>0),[]);
-      const majTxt=bMaj.length?'Majoration férié payée : '+bMaj.map(b=>hD(b.ferieH)+' au bulletin de '+mFr(b.mois)).join(', ')+'.':'Aucune majoration férié trouvée aux bulletins de '+moisMaj.filter(Boolean).map(mFr).join(', ')+'.';
+      const moisMaj=[0,1,2].map(i=>safe(()=>{const d=new Date(mois+'-01T12:00:00');d.setMonth(d.getMonth()+i);return d.getFullYear()+'-'+p2(d.getMonth()+1)},null)).filter(Boolean);
+      const bulM=moisMaj.map(m=>safe(()=>(DB.bulletins||[]).find(b=>b&&b.mois===m),null)).filter(Boolean);
+      const lus=bulM.map(b=>({b,h:ferieBulletin(b)}));
+      const payees=lus.filter(x=>num(x.h)&&x.h>0).map(x=>({mois:x.b.mois,h:Math.max(0,r2(x.h-(utiliseFerie[x.b.mois]||0)))})).filter(x=>x.h>0);
+      const inconnus=lus.filter(x=>x.h===undefined).map(x=>x.b.mois),manquants=moisMaj.filter(m=>!bulM.some(b=>b.mois===m));
+      const P=Math.round(payees.reduce((x,y)=>x+y.h,0)*60);
+      const majTxt=payees.length?'Majoration férié payée : '+payees.map(x=>hD(x.h)+' au bulletin de '+mFr(x.mois)).join(', ')+'.':
+        'Aucune majoration férié lue aux bulletins de '+bulM.map(b=>mFr(b.mois)).join(', ')+(manquants.length?' (bulletin'+(manquants.length>1?'s':'')+' de '+manquants.map(mFr).join(', ')+' non importé'+(manquants.length>1?'s':'')+')':'')+'.';
       /* rectification : une version antérieure avec moins de présence et de TTE */
       let rect=null;
       if(vers.length>=2){const a=vers[0].data,z=vers[vers.length-1].data;
         const dp=Number(z.presenceDays)-Number(a.presenceDays),dt=r2(Number(z.ttePeriodH)-Number(a.ttePeriodH));
         if(dp>=1&&dt>0)rect={avant:a,apres:z,vuAvant:vers[0].vu,vuApres:vers[vers.length-1].vu,dp,dt}}
-      const heuresF=L&&L.some(ACTIF)?L.filter(ACTIF).reduce((s,l)=>s+(l.tte||0),0):rect?Math.round(rect.dt*60):f.tte;
+      /* heures du férié : relevé (ligne du jour), sinon écart entre versions, sinon MesHeures */
+      const ref=L&&L.some(ACTIF)?{h:L.filter(ACTIF).reduce((s,l)=>s+(l.tte||0),0),src:'relevé employeur'}:rect?{h:Math.round(rect.dt*60),src:'relevé rectifié'}:{h:f.tte,src:'MesHeures'};
       let etat=null;
       if(L){const act=L.filter(ACTIF).map(l=>l.act);
         etat=!act.length?'enregistré en repos ou absent du relevé (codes : '+codes(L)+')':act.includes('J1')?null:'compté comme jour normal (code '+act.join(', ')+'), sans le code férié travaillé'}
       if(!etat&&rect)etat='rectifié';
       else if(!etat&&!L&&nonLoc)etat='peut-être absent du relevé (présence en moins, journées non désignées)';
-      if(!etat&&bMaj.length)return;   /* présent comme férié travaillé et majoré : rien à signaler */
-      const regularise=etat==='rectifié'&&bMaj.length>0;
       if(L&&etat&&etat!=='rectifié'&&!L.some(ACTIF))retires.push(f.date);
-      out.push({type:'ferie',id:id('FERIE|'+f.date),niveau:regularise?'info':'ecart',certitude:L||rect?'constaté':nonLoc?'possible':'constaté',
-        periode:{debut:R.debut,fin:R.fin},jours:[f.date],
-        titre:'Férié travaillé le '+dFr(f.date)+(etat==='rectifié'?' : enregistré en repos puis rectifié':etat?' : '+etat:' : majoration non retrouvée'),
-        detail:(rect?'Version du relevé vue le '+dFr(rect.vuAvant.slice(0,10))+' : '+rect.avant.presenceDays+' jours, '+hD(rect.avant.ttePeriodH)+'. Version vue le '+dFr(rect.vuApres.slice(0,10))+' : '+rect.apres.presenceDays+' jours, '+hD(rect.apres.ttePeriodH)+' (+'+rect.dp+' jour, +'+hD(rect.dt)+'). ':'')+
-          (L&&L.filter(l=>l.act!=='HA').length?'Relevé : '+L.filter(l=>l.act!=='HA').map(l=>(vide(l)?'ligne vide':l.act)+(l.deb!=null?' '+hhmm(l.deb)+' → '+hhmm(l.fin):'')+' (TTE '+hm(l.tte||0)+')').join(', ')+'. ':'')+
-          'MesHeures : '+hm(f.tte)+(f.deb?' ('+f.deb+' → '+(f.fin||'?')+')':'')+'. '+majTxt,
-        heures:heuresF,euros:bMaj.length?null:r2(heuresF/60*T),base:bMaj.length?null:'majoration de 100 % (« payé double » sur le relevé employeur) sur '+hm(heuresF)+' au taux de '+eur(T)+'/h',
-        sources:[L?(R.decompte.source==='cloture'?'tableau jour par jour du relevé ROMI1':'décompte journalier ROMI1'):'relevé ROMI1 du '+dFr(R.debut)+' au '+dFr(R.fin)+(rect?' (deux versions)':''),srcBul?'bulletins':null,'journées MesHeures'].filter(Boolean)});
+      /* majoration due face à la majoration payée : le reste seul est un écart chiffré */
+      const reste=P>0?ref.h-P:null;
+      payees.forEach(x=>{utiliseFerie[x.mois]=(utiliseFerie[x.mois]||0)+Math.min(x.h,ref.h/60)});
+      const saisie=Math.abs(f.tte-(P||ref.h))>TOL?' MesHeures n’a que '+hm(f.tte)+(f.deb?' ('+f.deb+' → '+(f.fin||'?')+')':'')+' ce jour-là pour '+hm(P||ref.h)+' '+(P?'payées':'au relevé')+' : saisie MesHeures à vérifier.':'';
+      const relevTxt=(rect?'Version du relevé vue le '+dFr(rect.vuAvant.slice(0,10))+' : '+rect.avant.presenceDays+' jours, '+hD(rect.avant.ttePeriodH)+'. Version vue le '+dFr(rect.vuApres.slice(0,10))+' : '+rect.apres.presenceDays+' jours, '+hD(rect.apres.ttePeriodH)+' (+'+rect.dp+' jour, +'+hD(rect.dt)+'). ':'')+
+        (L&&L.filter(l=>l.act!=='HA').length?'Relevé : '+L.filter(l=>l.act!=='HA').map(l=>(vide(l)?'ligne vide':l.act)+(l.deb!=null?' '+hhmm(l.deb)+' → '+hhmm(l.fin):'')+' (TTE '+hm(l.tte||0)+')').join(', ')+'. ':'');
+      const src=[L?(R.decompte.source==='cloture'?'tableau jour par jour du relevé ROMI1':'décompte journalier ROMI1'):'relevé ROMI1 du '+dFr(R.debut)+' au '+dFr(R.fin)+(rect?' (deux versions)':''),bulM.length?'bulletins':null,'journées MesHeures'].filter(Boolean);
+      const base={type:'ferie',id:id('FERIE|'+f.date),periode:{debut:R.debut,fin:R.fin},jours:[f.date],heures:ref.h,sources:src};
+      const titre=t=>'Férié travaillé le '+dFr(f.date)+' : '+t;
+      if(P>0&&reste<=TOL){
+        /* majoration payée en entier : aucune alerte ; information seulement si le relevé a été rectifié ou si la saisie diffère */
+        if(etat||saisie)out.push({...base,niveau:'info',certitude:'constaté',euros:null,
+          titre:titre(etat==='rectifié'?'enregistré en repos puis rectifié, majoration payée':etat&&etat!=='rectifié'?etat+', majoration payée':'majoration payée'),
+          detail:relevTxt+majTxt+(reste<-TOL?' Majoration payée sur '+hm(P)+' pour '+hm(ref.h)+' ('+ref.src+').':'')+saisie});
+        return;
+      }
+      if(P>0){
+        out.push({...base,niveau:'ecart',certitude:'constaté',euros:r2(reste/60*T),
+          titre:titre('majoration payée en partie'),detail:relevTxt+majTxt+' Majoration due sur '+hm(ref.h)+' ('+ref.src+'), payée sur '+hm(P)+' : reste '+hm(reste)+'.'+saisie,
+          base:'reste de la majoration de 100 % sur '+hm(reste)+' au taux de '+eur(T)+'/h'});
+        return;
+      }
+      if(inconnus.length&&!payees.length){
+        out.push({...base,niveau:'info',certitude:'à vérifier',euros:null,titre:titre('majoration à vérifier'),
+          detail:relevTxt+'Bulletin'+(inconnus.length>1?'s':'')+' de '+inconnus.map(mFr).join(', ')+' importé'+(inconnus.length>1?'s':'')+' avant la version 39.9.0 sans le texte lu : la ligne de majoration férié ne peut pas être vérifiée. Réimporte ce bulletin.'+saisie});
+        return;
+      }
+      if(!etat&&!bulM.length)return;   /* aucun bulletin des mois concernés : rien à comparer */
+      out.push({...base,niveau:'ecart',certitude:L||rect?'constaté':nonLoc?'possible':'constaté',
+        titre:titre(etat==='rectifié'?'enregistré en repos puis rectifié, majoration non retrouvée':etat?etat:'majoration non retrouvée'),
+        detail:relevTxt+'MesHeures : '+hm(f.tte)+(f.deb?' ('+f.deb+' → '+(f.fin||'?')+')':'')+'. '+majTxt,
+        euros:bulM.length?r2(ref.h/60*T):null,base:bulM.length?'majoration de 100 % (« payé double » sur le relevé employeur) sur '+hm(ref.h)+' ('+ref.src+') au taux de '+eur(T)+'/h':null});
     });
 
     /* 2. HS converties en repos compensateur */
@@ -248,8 +287,10 @@
 
   /* ---------- Vérifications (une ligne par constat, « C'est bon » possible) ---------- */
   function verifications(){
-    return analyser().constats.map(c=>({source:'employeur',cle:'E3|'+c.id,id:'EMPLOYEUR|'+c.id,ctx:String(c.euros==null?c.heures:c.euros),
-      niveau:c.niveau==='ecart'?'w':'i',titre:c.titre,quand:'relevé '+dC(c.periode.debut)+' → '+dC(c.periode.fin),
+    /* E4 : écart chiffré régularisé ou abandonné : retiré ; réclamé : pour information */
+    const st=c=>safe(()=>root.MHCreances.statut(c.id),'constate');
+    return analyser().constats.filter(c=>!(c.niveau==='ecart'&&c.euros!=null&&['regularise','abandonne'].includes(st(c)))).map(c=>({source:'employeur',cle:'E3|'+c.id,id:'EMPLOYEUR|'+c.id,ctx:String(c.euros==null?c.heures:c.euros),
+      niveau:c.niveau==='ecart'&&st(c)!=='reclame'?'w':'i',titre:(c.niveau==='ecart'&&st(c)==='reclame'?'Réclamé · ':'')+c.titre,quand:'relevé '+dC(c.periode.debut)+' → '+dC(c.periode.fin),
       detail:c.detail+(c.certitude&&c.certitude!=='constaté'?' ('+c.certitude+')':''),euros:c.euros,
       action:{libelle:'Voir les anomalies',js:"tab('audit');setTimeout(()=>{const e=document.querySelector('[data-k=\"anomalies-employeur\"]');if(e)e.scrollIntoView({block:'start'})},300)"}}));
   }
@@ -436,7 +477,7 @@
   }
   root.MHClotureJours={lire:lireCloture,detailApres,details,garderDetail,_test:{bandeauRomi,pdfImages}};
 
-  root.MHAnomaliesEmployeur={version:V,analyser,pourPeriode,verifications,capturer,signaler,rendre,_test:{absences,impactRetrait,releves,lireVersions}};
+  root.MHAnomaliesEmployeur={version:V,analyser,pourPeriode,verifications,capturer,signaler,rendre,_test:{absences,impactRetrait,releves,lireVersions,ferieBulletin}};
   if(root.document&&root.document.addEventListener){
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(demarrer,1100),{once:true});else setTimeout(demarrer,1100);
   }

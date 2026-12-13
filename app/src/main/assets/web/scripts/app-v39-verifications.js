@@ -62,6 +62,8 @@
       action:{libelle:'Voir dans Paie',js:"tab('paie');setTimeout(()=>{const e=document.getElementById('mhRcSuivi');if(e)e.scrollIntoView({block:'start'})},300)"}}));
     /* V39.9.0 (V40 E3) : anomalies employeur, tous relevés (les écarts du dernier relevé restent dans la carte ci-dessus) */
     safe(()=>root.MHAnomaliesEmployeur.verifications(),[]).filter(v=>!/\|ECARTS\|/.test(v.id)).forEach(add);
+    /* V39.9.5 (V40 E4) : prescription proche d'une créance ouverte */
+    safe(()=>root.MHCreances.verifications(),[]).forEach(add);
     /* V39.2.0 : règles du transport sanitaire non couvertes par le Smart Control (MHConformite, lecture seule) */
     safe(()=>root.MHConformite.controles(),[]).filter(c=>!(c.data&&(c.data.fin||c.data.debut)&&String(c.data.fin||addD(c.data.debut,13))<limite)&&!(c.jour&&c.jour<limite)).forEach(c=>add({source:'regles',cle:'CF|'+c.cle,id:'REGLE|'+c.cle,ctx:c.detail,niveau:c.niveau,titre:c.titre,quand:c.quand,
       detail:c.detail+(c.source?' ('+c.source+')':''),euros:c.euros==null?null:c.euros,
@@ -91,7 +93,11 @@
 
   /* « C'est bon » : un appui, sans fenêtre ; avis avec « Annuler » */
   function valider(ids){
-    ids=[].concat(ids).filter(id=>INDEX.has(id));if(!ids.length||!root.MHVu)return 0;
+    ids=[].concat(ids).filter(id=>INDEX.has(id));
+    /* V39.9.5 (V40 E4) : un écart employeur chiffré ne se classe pas d'un « C'est bon » : régularisé, réclamé ou abandonné */
+    const chiffres=ids.filter(id=>/^(EMPLOYEUR|PRESCRIPTION)\|/.test(id)&&INDEX.get(id).euros!=null);
+    if(chiffres.length&&root.MHCreances){root.MHCreances.demander(chiffres.map(id=>id.replace(/^(EMPLOYEUR|PRESCRIPTION)\|/,'')),()=>rendre());ids=ids.filter(id=>!chiffres.includes(id))}
+    if(!ids.length||!root.MHVu)return 0;
     const n=ids.length>1?root.MHVu.ignorerTout(ids.map(id=>({id,contexte:INDEX.get(id).ctx})),'C’est bon'):(root.MHVu.ignorer(ids[0],'C’est bon',INDEX.get(ids[0]).ctx)?1:0);
     if(n){rendre();avis(n>1?n+' points validés':'Validé',()=>{ids.forEach(id=>safe(()=>root.MHVu.retablir(id)));rendre()})}
     return n;

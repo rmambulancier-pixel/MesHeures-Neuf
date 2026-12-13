@@ -60,8 +60,10 @@ srv.listen(0,async()=>{
 
     console.log('3. Férié travaillé');
     c=de(a,'2026-07-27','ferie')[0];
-    ok(c&&c.niveau==='ecart'&&c.certitude==='constaté'&&/enregistré en repos/.test(c.titre)&&/H3 06:30 → 21:00 \(TTE 0h00\)/.test(c.detail),'août initial : 15/08 au relevé en H3 de 06:30 à 21:00, TTE 0');
-    ok(c&&/14 h au bulletin de septembre 2026/.test(c.detail),'majoration de 14 h retrouvée au bulletin de septembre');
+    ok(c&&c.niveau==='info'&&c.certitude==='constaté'&&/enregistré en repos.*majoration payée/.test(c.titre)&&/H3 06:30 → 21:00 \(TTE 0h00\)/.test(c.detail),'août initial : 15/08 au relevé en H3 de 06:30 à 21:00, TTE 0 ; majoration payée : information, pas d’alerte');
+    ok(c&&/14 h au bulletin de septembre 2026/.test(c.detail)&&c.euros==null,'majoration de 14 h retrouvée au bulletin de septembre, aucun montant');
+    c=(await pg.evaluate(()=>{const s0=JSON.stringify(DB.bulletins);DB.bulletins=DB.bulletins.filter(x=>x.mois!=='2026-09');const r=MHAnomaliesEmployeur.analyser();DB.bulletins=JSON.parse(s0);return r})).releves.find(r=>r.debut==='2026-07-27').constats.find(x=>x.type==='ferie');
+    ok(c&&c.niveau==='ecart'&&/enregistré en repos/.test(c.titre)&&c.euros===109.82&&/bulletin de septembre 2026 non importé/.test(c.detail),'avant le bulletin de septembre : alerte, 7h50 (MesHeures) × 14,02 € = 109,82 €');
 
     console.log('4. Écarts MesHeures / employeur');
     c=de(a,'2026-09-21','ecarts')[0];
