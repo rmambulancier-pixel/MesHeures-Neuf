@@ -49,7 +49,8 @@ srv.listen(0,async()=>{
       ok(!pres.length,'Paie : aucune carte perdue ('+ids.join(', ')+') '+(pres.length?'manquantes '+pres:''));
       const tit=await pg.evaluate(()=>[...document.querySelectorAll('#s-paie details.mh39-g h2')].map(h=>h.textContent.trim()));
       ok(['KPIs','Détail quatorzaines','Brut estimé','Repos compensateur'].every(t=>tit.some(x=>x.startsWith(t))),'Paie : KPI, quatorzaines, brut, repos compensateur dans « Détail du calcul »');
-      const premier=await pg.evaluate(()=>document.querySelector('#s-paie .nav').nextElementSibling.id);
+      /* V39.5.0 : la carte « Paie de <mois> » (maquette) vient juste au-dessus du Contrôle du mois */
+      const premier=await pg.evaluate(()=>(e=>e&&e.dataset.k==='paie-simple'?e.nextElementSibling.id:e&&e.id)(document.querySelector('#s-paie .nav').nextElementSibling));
       ok(premier==='mh38Controle','Paie : le Contrôle du mois reste en tête, visible ('+premier+')');
       /* pas de boucle : sans action, plus aucun déplacement dans l'écran */
       const mut=await pg.evaluate(()=>new Promise(r=>{let n=0;const o=new MutationObserver(m=>{n+=m.length});['s-paie','s-reg'].forEach(i=>o.observe(document.getElementById(i),{childList:true}));
@@ -66,10 +67,12 @@ srv.listen(0,async()=>{
       await pg.evaluate(()=>tab('reg'));await pg.waitForTimeout(600);
       const r=await groupes(pg,'reg');
       ok(r.map(x=>x.id).join()==='avances,imports,archives','Réglages : avancés, imports, archives : '+r.map(x=>x.id).join());
-      const ordre=await pg.evaluate(()=>[...document.querySelectorAll('#s-reg > *')].slice(0,4).map(e=>e.dataset.k||e.className.split(' ')[0]+':'+((e.querySelector('h2')||{}).textContent||'').trim()));
+      /* V39.5.1 : carte « Apparence » (couleurs, thème) en premier sous l'en-tête ; le reste de l'ordre est inchangé */
+      ok(await pg.evaluate(()=>{const e=document.querySelector('#s-reg > .mh-page-hero');return !!e&&e.nextElementSibling&&e.nextElementSibling.dataset.k==='apparence'}),'Réglages : « Apparence » juste sous l’en-tête');
+      const ordre=await pg.evaluate(()=>[...document.querySelectorAll('#s-reg > *')].filter(e=>e.dataset.k!=='apparence').slice(0,4).map(e=>e.dataset.k||e.className.split(' ')[0]+':'+((e.querySelector('h2')||{}).textContent||'').trim()));
       ok(/mh-page-hero/.test(ordre[0])&&ordre[1]==='reglages-bulletin'&&/Identité & contrat/.test(ordre[2])&&/Tarifs/.test(ordre[3]),'Réglages : en-tête, bulletin, identité et contrat, tarifs : '+JSON.stringify(ordre));
       ok(r.find(x=>x.id==='avances').cartes.some(c=>/Quatorzaines/.test(c))&&r.find(x=>x.id==='imports').cartes.some(c=>/AmbuTrack/.test(c)),'Réglages : quatorzaines dans « avancés », AmbuTrack dans « imports »');
-      const h=await pg.evaluate(()=>document.getElementById('s-reg').scrollHeight);
+      const h=await pg.evaluate(()=>document.getElementById('s-reg').scrollHeight-((document.querySelector('#s-reg [data-k="apparence"]')||{}).offsetHeight||0)); /* hors carte Apparence (V39.5.1) */
       ok(h<2400,'Réglages : écran raccourci ('+h+' px, 3 710 px en V38)');
       ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));
       await ctx.close()}
@@ -81,13 +84,15 @@ srv.listen(0,async()=>{
       await pg.locator('#s-home [data-k="verifications"]').click();await pg.waitForTimeout(800);
       const v=await pg.evaluate(()=>{const s=document.getElementById('s-analyse'),c=s.querySelector('[data-k="verifications"]');
         return {on:s.classList.contains('on'),premier:s.firstElementChild===c,resume:c.querySelector('[data-k="resume"]').innerText,
-          items:[...c.querySelectorAll('li')].map(l=>({n:l.dataset.niveau,s:l.dataset.source,t:l.innerText.replace(/\s+/g,' ')}))}});
+          items:[...c.querySelectorAll('.mh39v-l > li')].map(l=>({n:l.dataset.niveau,s:l.dataset.source,k:Number(l.dataset.n||1),t:l.innerText.replace(/\s+/g,' ')}))}});
       ok(v.on&&v.premier,'clic : onglet Analyse, carte Vérifications en tête');
       ok(v.items.some(i=>i.n==='b'&&/Amplitude/.test(i.t)&&/02\/10\/2026/.test(i.t)),'journée du 02/10 (15h30) : amplitude « à corriger »');
       const ordre=v.items.map(i=>i.n).join('');ok(/^b*w*i*$/.test(ordre),'classement : à corriger, puis à vérifier, puis pour info ('+ordre+')');
       const sc=await pg.evaluate(()=>MHControl.analyze({end:today()}).alerts.length);
-      ok(v.items.filter(i=>i.s==='journees').length===sc,'journées : autant de lignes que le Smart Control ('+sc+')');
-      await pg.locator('#s-analyse [data-k="verifications"] li[data-niveau="b"]').first().locator('button').click();await pg.waitForTimeout(600);
+      /* V39.4.0 : une même famille sur plusieurs jours est regroupée en une ligne (data-n = nombre de jours) */
+      const nj=v.items.filter(i=>i.s==='journees').reduce((t,i)=>t+i.k,0);
+      ok(nj===sc,'journées : tous les points du Smart Control sont présents, regroupés par famille ('+nj+'/'+sc+')');
+      await pg.locator('#s-analyse [data-k="verifications"] li[data-niveau="b"]').first().locator('button').first().click();await pg.waitForTimeout(600);
       const j=await pg.evaluate(()=>({cur:curDate,on:document.getElementById('s-jour').classList.contains('on')}));
       ok(j.on&&j.cur==='2026-10-02','« Ouvrir la journée » : Saisie du 02/10 ('+j.cur+')');
       /* une modification met la liste à jour */

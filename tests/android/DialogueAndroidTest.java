@@ -10,6 +10,7 @@ import androidx.activity.OnBackPressedCallback;
 import com.mesheures.app.DialogueRetour;
 import com.mesheures.app.DialogueTheme;
 import com.mesheures.app.LegacyWebViewActivity;
+import com.mesheures.app.SortieConfirmee;
 
 import java.lang.reflect.Method;
 
@@ -26,8 +27,14 @@ public final class DialogueAndroidTest {
         for (Method x : bridge.getClass().getDeclaredMethods()) if (x.getName().equals(m) && x.getParameterCount() == a.length) { x.setAccessible(true); return x.invoke(bridge, a); }
         throw new NoSuchMethodException(m);
     }
-    static OnBackPressedCallback rappel() { return act.getOnBackPressedDispatcher().rappels.get(0); }
-    static int systeme() { return act.getOnBackPressedDispatcher().systeme; }
+    /* V39.4.0 : rappels.get(0) = Retour hors fenêtre (sortie confirmée), rappels.get(1) = Retour pendant une fenêtre */
+    static OnBackPressedCallback rappel() { return act.getOnBackPressedDispatcher().rappels.get(1); }
+    static OnBackPressedCallback rappelSortie() { return act.getOnBackPressedDispatcher().rappels.get(0); }
+    static SortieConfirmee sortie() throws Exception { java.lang.reflect.Field f = LegacyWebViewActivity.class.getDeclaredField("sortie"); f.setAccessible(true); return (SortieConfirmee) f.get(act); }
+    /* Retour passé au-delà des fenêtres : arrive à la sortie confirmée (avant la V39.4.0 : fermeture par le système) */
+    static int systeme() { try { return sortie().appuis(); } catch (Exception e) { throw new RuntimeException(e); } }
+    static boolean scriptDialogue() { return web.scripts.stream().anyMatch(x -> x.contains("MHDialogue.retour()")); }
+    static String dernierScript() { return web.scripts.isEmpty() ? "" : web.scripts.get(web.scripts.size() - 1); }
     static void retour() { act.getOnBackPressedDispatcher().onBackPressed(); }
     static void repondre(String v) { web.retours.get(web.retours.size() - 1).onReceiveValue(v); }
 
@@ -72,25 +79,77 @@ public final class DialogueAndroidTest {
         act = new LegacyWebViewActivity();
         Method oc = LegacyWebViewActivity.class.getDeclaredMethod("onCreate", android.os.Bundle.class); oc.setAccessible(true); oc.invoke(act, (Object) null);
         bridge = WebView.bridge; web = WebView.derniere; chrome = WebView.chrome;
-        t("rappel Retour enregistré, inactif au démarrage", act.getOnBackPressedDispatcher().rappels.size() == 1 && !rappel().isEnabled());
+        t("rappels Retour enregistrés : sortie confirmée active, fenêtres inactif au démarrage", act.getOnBackPressedDispatcher().rappels.size() == 2 && rappelSortie().isEnabled() && !rappel().isEnabled());
+        android.os.SystemClock.maintenant += 10_000;
         retour();
-        t("sans fenêtre : Retour habituel (système)", systeme() == 1 && web.scripts.isEmpty());
+        t("sans fenêtre : Retour vers la sortie confirmée, rien demandé aux fenêtres", systeme() == 1 && !scriptDialogue() && act.getOnBackPressedDispatcher().systeme == 0);
         call("dialogueEtat", true);
         t("fenêtre ouverte (pont dialogueEtat) : rappel actif", rappel().isEnabled());
         retour();
-        t("Retour : MHDialogue.retour() demandé au web, délai de garde programmé", web.scripts.size() == 1 && web.scripts.get(0).contains("MHDialogue.retour()") && web.differes.size() == 1 && systeme() == 1);
+        t("Retour : MHDialogue.retour() demandé au web, délai de garde programmé", dernierScript().contains("MHDialogue.retour()") && web.differes.size() == 1 && systeme() == 1);
         repondre("true");
         t("le web ferme la fenêtre : Retour consommé, délai annulé, application non fermée", systeme() == 1 && web.differes.isEmpty());
         call("dialogueEtat", false);
         t("fenêtre fermée (pont) : rappel désactivé", !rappel().isEnabled());
+        android.os.SystemClock.maintenant += 10_000;
         call("dialogueEtat", true); retour(); repondre("false");
         t("garde-fou : le web ne ferme rien → Retour rendu au système, rappel désactivé", systeme() == 2 && !rappel().isEnabled());
+        android.os.SystemClock.maintenant += 10_000;
         call("dialogueEtat", true); retour(); Runnable delai = web.differes.get(0); delai.run();
         t("garde-fou : aucune réponse dans le délai → Retour rendu au système", systeme() == 3 && !rappel().isEnabled());
         repondre("true");
         t("réponse tardive ignorée (aucun double Retour)", systeme() == 3);
+        android.os.SystemClock.maintenant += 10_000;
         call("dialogueEtat", true); retour(); retour();
         t("garde-fou : deuxième appui pendant l'attente → Retour rendu au système", systeme() == 4);
+        t("aucune fermeture pendant ces Retours espacés", act.fermetures == 0);
+
+        System.out.println("V39.5.0 : couleurs Material You du téléphone");
+        t("sans couleurs système : chaîne vide", "".equals(call("couleursSysteme")));
+        String[] roles={"surface","surface_container_lowest","surface_container_low","surface_container","surface_container_high","surface_container_highest","on_surface","on_surface_variant","outline","outline_variant","primary","on_primary","primary_container","on_primary_container","secondary_container","on_secondary_container","tertiary","tertiary_container","on_tertiary_container","error","error_container","on_error_container"};
+        for(String r:roles){android.content.res.Resources.COULEURS.put("system_"+r+"_light",0xFF6750A4);android.content.res.Resources.COULEURS.put("system_"+r+"_dark",0xFFD0BCFF);}
+        android.content.res.Resources.COULEURS.put("system_primary_light",0xFF00696B);
+        String cs=(String)call("couleursSysteme");
+        t("Android 14+ : tous les rôles, clair et sombre", cs.startsWith("{\"l\":{") && cs.contains("\"p\":\"00696b\"") && cs.contains("\"d\":{") && cs.contains("\"p\":\"d0bcff\"") && cs.contains("\"onec\":"));
+        android.content.res.Resources.COULEURS.remove("system_error_container_dark");
+        String cs2=(String)call("couleursSysteme");
+        t("rôle facultatif absent : omis, le reste transmis", cs2.contains("\"d\":{") && !cs2.substring(cs2.indexOf("\"d\":")).contains("\"ec\""));
+        android.content.res.Resources.COULEURS.remove("system_primary_dark");
+        t("rôle indispensable absent : rien transmis", "".equals(call("couleursSysteme")));
+        android.os.Build.VERSION.SDK_INT=33;
+        android.content.res.Resources.COULEURS.put("system_primary_dark",0xFFD0BCFF);
+        t("Android 13 : rien transmis (palette MesHeures)", "".equals(call("couleursSysteme")));
+        android.os.Build.VERSION.SDK_INT=34; android.content.res.Resources.COULEURS.clear();
+
+        System.out.println("V39.4.0 : SortieConfirmee (logique pure)");
+        SortieConfirmee s0 = new SortieConfirmee();
+        t("premier geste : avis", s0.surRetour(1000) == SortieConfirmee.Decision.AVERTIR);
+        t("deuxième geste dans 2,5 s : fermeture", s0.surRetour(3400) == SortieConfirmee.Decision.QUITTER);
+        t("après une fermeture, on repart d'un avis", s0.surRetour(3500) == SortieConfirmee.Decision.AVERTIR);
+        t("deuxième geste trop tard (2,6 s) : nouvel avis", s0.surRetour(6100) == SortieConfirmee.Decision.AVERTIR);
+        s0.navigation(true); s0.navigation(false);
+        t("un changement d'écran annule l'avis en cours", s0.surRetour(6200) == SortieConfirmee.Decision.AVERTIR);
+        s0.annuler();
+        t("annuler : le geste suivant redonne un avis", s0.surRetour(6300) == SortieConfirmee.Decision.AVERTIR);
+        t("horloge qui recule : jamais de fermeture", s0.surRetour(100) == SortieConfirmee.Decision.AVERTIR);
+
+        System.out.println("V39.4.0 : Retour dans l'activité");
+        call("dialogueEtat", false);
+        android.os.SystemClock.maintenant += 10_000;
+        call("setCurrentTab", "paie"); int avant = web.scripts.size(); retour();
+        t("pont setCurrentTab : « home » et vide = Accueil", true);
+        t("onglet autre que l'Accueil : retour à l'écran précédent (MHGestes.retour), pas d'avis ni de fermeture", web.scripts.size() == avant + 1 && dernierScript().contains("MHGestes.retour()") && act.fermetures == 0);
+        call("setCurrentTab", "home"); retour();
+        t("Accueil : premier geste → avis « Glisse encore » demandé au web", dernierScript().contains("MHGestes.avisQuitter()") && act.fermetures == 0);
+        android.widget.Toast.last = null; repondre("false");
+        t("web sans réponse : avis natif (Toast)", "Glisse encore pour quitter MesHeures".equals(android.widget.Toast.last));
+        android.os.SystemClock.maintenant += 1_200; retour();
+        t("deuxième geste dans 2,5 s : l'application se ferme", act.fermetures == 1);
+        act.finissant = false; android.os.SystemClock.maintenant += 10_000; retour();
+        t("geste isolé plus tard : avis, pas de fermeture", act.fermetures == 1 && dernierScript().contains("MHGestes.avisQuitter()"));
+        android.os.SystemClock.maintenant += 500; call("dialogueEtat", true); retour(); repondre("true");
+        t("fenêtre ouverte entre deux gestes : elle se ferme, l'application reste ouverte", act.fermetures == 1);
+        call("dialogueEtat", false); android.os.SystemClock.maintenant += 10_000;
         call("dialogueEtat", true);
         WebView.client.onPageStarted(web, "https://x/index.html", null);
         t("rechargement de la page : rappel désactivé", !rappel().isEnabled());

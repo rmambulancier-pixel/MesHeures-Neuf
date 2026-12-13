@@ -125,8 +125,10 @@ function dupliConfirm(){
 function renderDay(){
   const k=curDate,d=gd(k),r=cd(k);
   const isF=isFerie(k),isD=dowN(k)===0;
-  $('dLbl').textContent=dow(k).toUpperCase()+' '+k.slice(8)+' '+MON[+k.slice(5,7)-1]+' '+k.slice(0,4)
-    +(isF?' ☀️':'')+(isD&&!isF?' 🔵':'')+(k===today()?' • auj.':'');
+  /* V39.5.2 : « Dimanche 13 décembre », année seulement si ce n'est pas l'année en cours ; férié et aujourd'hui en mots, sans émoji */
+  {const _j=new Date(k+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long'}),_y=k.slice(0,4)!==today().slice(0,4)?' '+k.slice(0,4):'';
+    $('dLbl').innerHTML=esc(_j.charAt(0).toUpperCase()+_j.slice(1)+' '+(+k.slice(8))+' '+MON[+k.slice(5,7)-1]+_y)+
+      ((isF||k===today())?'<small class="mh395-dl">'+[k===today()?'aujourd’hui':'',isF?'férié':''].filter(Boolean).join(' · ')+'</small>':'');}
   const TYPES={
   T:'Travail',
   REPOS:'Repos',
@@ -175,14 +177,23 @@ function renderDay(){
   const stateClass=d.t==='T'?'ok':d.t==='REPOS'?'mut':d.t==='NUIT'?'pur':'warn';
   /* V37.6.0 : service programmé (journée future ou programmation existante), module app-v376-programmation.js */
   let progCarte='';try{progCarte=(window.MHProgrammation&&window.MHProgrammation.carte(k))||''}catch(e){console.warn('MesHeures programmation',e)}
-  $('dWork').innerHTML=`${progCarte}<div class="day-state ${stateClass}"><span>${stateLabel}</span>${r.al.length?`<b>⚠️ ${r.al.length} alerte${r.al.length>1?'s':''}</b>`:''}</div>${h}`;
+  /* V39.5.2 : sans programmation en cours, un jour non travaillé replie la programmation ; ouverte d'office pour un jour à venir
+     (c'est là qu'elle sert), repliée aujourd'hui (« Démarrer le service » sur l'Accueil) */
+  if(progCarte&&!d.prog&&d.t!=='T'&&d.t!=='NUIT')progCarte='<details class="mh395-prog" data-k="programmer"'+(k>today()?' open':'')+'><summary>Programmer un service</summary>'+progCarte+'</details>';
+  $('dWork').innerHTML=`${progCarte}${(d.t==='T'||d.t==='NUIT'||r.al.length)?`<div class="day-state ${stateClass}"><span>${stateLabel}</span>${r.al.length?`<b>⚠️ ${r.al.length} alerte${r.al.length>1?'s':''}</b>`:''}</div>`:''}${h}`;
   $('dNote').value=d.note||'';
   $('dKpi').innerHTML=[
     ['Amplitude',F(r.amp)],['TTE',F(r.tte)],['Pauses',F(r.pz)],
     ['IDAJ',r.idaj?F(r.idaj):'—'],['Paniers',(r.ir+r.iru)||'—'],
     ['H. nuit',r.nuit?F(r.nuit):'—']
   ].map(x=>`<div class="kpi"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
-  $('dAl').innerHTML=r.al.map(a=>`<div class="al ${a.lvl}">${a.m}</div>`).join('');
+  /* V39.4.1 : chaque alerte du jour a « C'est bon » (registre MHVu, comme Vérifications) ; une alerte validée est masquée ici */
+  {const _VU=window.MHVu,_l=r.al.map(a=>Object.assign({k},a)),_p=_VU?_VU.partager(_l):{actives:_l,vues:[]};
+    $('dAl').innerHTML=_p.actives.map(a=>{const id=_VU?_VU.idAlerte(a):'',fam=_VU?_VU.famille(a.m):'';
+      return `<div class="al ${a.lvl} mh394-al" data-id="${esc(id)}"><span>${a.m}</span>`+(id?`<p class="mh394-alb">${fam==='PAUSE'?'<button type="button" class="g" onclick="addP()">Ajouter une pause</button>':''}<button type="button" class="mh39v-ok" data-k="cest-bon" onclick="MHVu.ignorer('${esc(id)}','C’est bon')">C’est bon</button></p>`:'')+`</div>`}).join('')+
+      (_p.vues.length?`<p class="mut mh394-alv">${_p.vues.length} alerte${_p.vues.length>1?'s':''} validée${_p.vues.length>1?'s':''} · <button type="button" class="g" data-k="annuler-valide" onclick="${_p.vues.map(a=>`MHVu.retablir('${esc(_VU.idAlerte(a))}');`).join('')}">Annuler</button></p>`:'');
+    const _b=$('dWork').querySelector('.day-state b'),_n=_p.actives.length;
+    if(_b){if(_n)_b.textContent='⚠️ '+_n+' alerte'+(_n>1?'s':'');else _b.remove()}}
   const qs=mhQuatorzaine.start(k);
   const o=calcPer(qs,1).Q[0],N=DB.s.base*120,pc=Math.min(100,o.seuil/N*100);
   const barCls=pc>=100?'bar bad':pc>=85?'bar warn':'bar';

@@ -48,7 +48,7 @@ srv.listen(0,async()=>{
       const before=await store(pg);
       ok(await pg.locator('#mh37Assistant').count()===1,'Assistant Paie présent dans l’onglet Paie');
       const m=await metrics(pg);
-      ok(!/Assistant paie V33/i.test(m.page)&&/🧠 Assistant Paie/.test(m.txt)&&/Bulletin — septembre 2026/.test(m.txt),'en-tête V37 « Assistant Paie · Bulletin — septembre 2026 », plus aucun « Assistant paie V33 »');
+      ok(!/Assistant paie V33/i.test(m.page)&&/(🧠 )?Assistant Paie/.test(m.txt)/* V39.5.2 : émoji de titre masqué à l'affichage */&&/Bulletin — septembre 2026/.test(m.txt),'en-tête V37 « Assistant Paie · Bulletin — septembre 2026 », plus aucun « Assistant paie V33 »');
       ok(m.verdict==='🔴 BULLETIN BLOQUÉ'&&m.score==='58 % prêt'&&m.bad==='1'&&m.warn==='4'&&m.ok==='7','verdict 🔴 BULLETIN BLOQUÉ · 58 % prêt · 1 / 4 / 7');
       ok(m.brut==='3 463,54 €'&&m.net==='2 725,81 €'&&m.total==='2 880,39 €','brut 3 463,54 €, net salaire 2 725,81 € et total versé 2 880,39 € visibles');
       ok(m.estBottom<1000,'verdict et estimation visibles sans ouvrir de volet ('+Math.round(m.estBottom)+' px)');

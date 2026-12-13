@@ -104,11 +104,11 @@
   function exportReleves(){
     const b=bornes(),fin=safe(()=>mhQuatorzaine.payPeriod(b.aujourdhui).start,null),out=[];if(!fin)return out;
     const coef=num(safe(()=>DB.s.net,0));
-    for(let s=mhQuatorzaine.payPeriod(b.premier).start,n=0;s<=fin&&n<100;s=addD(s,28),n++){
-      const G=safe(()=>calcPer(s,2).G,null);if(!G)continue;const B=safe(()=>brutOf(G),null)||{};
+    for(let s=mhQuatorzaine.payPeriod(b.premier).start,n=0;s<=fin&&n<100;s=addD(mhQuatorzaine.payPeriod(s).end,1),n++){
+      const pp=mhQuatorzaine.payPeriod(s),G=safe(()=>calcPer(s,pp.nb||2).G,null);if(!G)continue;const B=safe(()=>brutOf(G),null)||{};
       const anc=(B.L||[]).find(l=>/ancienneté/i.test(l[0]));
       const bul=safe(()=>root.MHPeriode.bulletinReference(s),null);
-      out.push({debut:s,fin:addD(s,27),statut:safe(()=>root.MHPeriode.statut(s,addD(s,27)),''),moisPaie:safe(()=>mhQuatorzaine.payMonth(s),null),
+      out.push({debut:s,fin:pp.end,quatorzaines:pp.nb||2,decoupage:pp.source||'',statut:safe(()=>root.MHPeriode.statut(s,pp.end),''),moisPaie:safe(()=>mhQuatorzaine.payMonth(s),null),
         brut:r2(B.tot),net:coef>0?r2(B.netSal):null,totalVerse:coef>0?r2(B.netEst):null,
         tteMin:mn(G.tte),normalesMin:mn(G.nor),hs25Min:mn(G.h25),hs50Min:mn(G.h50),habillageMin:mn(G.hab),idajMin:mn(G.idaj),nuitMin:mn(G.nuit),
         paniersIR:mn(G.ir),paniersIRU:mn(G.iru),dimanches:mn(G.dim),

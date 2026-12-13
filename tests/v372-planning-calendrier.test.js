@@ -21,7 +21,7 @@ const addJ=(k,n)=>new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().sli
 /* fiche validée, comme la crée la validation C3 (une par tableau, avec son origine) */
 function fiche(m,o){const fin=addJ(o.debut,o.labels.length-1);
   const p=m.P.creer({importeLe:NOW,source:{nom:o.nom||'planning.pdf',mime:'application/pdf',taille:1000,sha256:o.sha||SHA_A},periode:{debut:o.debut,fin,origine:'ocr'},
-    salarie:{nom:'ROTH Mickael',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'ROTH Mickael',nomConf:95,cellules:o.labels.map((x,i)=>({colonne:i,texte:x,conf:95,couleur:o.couleur||'#1f7a3d'}))},
+    salarie:{nom:'MOREAU Jean',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'MOREAU Jean',nomConf:95,cellules:o.labels.map((x,i)=>({colonne:i,texte:x,conf:95,couleur:o.couleur||'#1f7a3d'}))},
     ocr:{moteur:'tesseract.js',statut:'complet'},origine:{importId:o.importId||null,sourceSha256:o.sha||SHA_A,page:o.page==null?null:o.page,tableId:o.tableId==null?0:o.tableId,orientation:{exif:1,rotation180:!!o.retournee}}});
   return m.st.enregistrer(Object.assign(p,{id:'pl-'+(o.sha||SHA_A).slice(0,12)+'-t'+(o.tableId||0)+'-'+o.debut}))}
 /* cas réel reproduit (libellés de la ligne de l'utilisateur sur les deux plannings papier du 06/10/2026) */
@@ -104,7 +104,7 @@ t('17. aucune donnée non validée n’apparaît comme prévue (planning 2 d’u
   m.V.valider(a,{store:m.st,record:rec,tables:[0]});assert.equal(m.C.entree(m.st,'2026-11-10').etat,'prévu');
   assert.equal(m.C.entree(m.st,'2026-12-10').etat,'aucun','le tableau de décembre n’est pas validé')});
 t('18. aucune donnée de collègue dans le calendrier',async()=>{const m=load();await ocrValide(m);const j=JSON.stringify([...m.C.index(m.st).values()])+JSON.stringify(m.C.mois(m.st,'2026-11'));
-  assert.ok(!/DUPONT|MARTIN|LEROY|GARNIER|Alice|Paul|Inès|Hugo/.test(j));assert.ok(/ROTH Mickael/.test(j))});
+  assert.ok(!/DUPONT|MARTIN|LEROY|GARNIER|Alice|Paul|Inès|Hugo/.test(j));assert.ok(/MOREAU Jean/.test(j))});
 t('23. sauvegarde puis restauration : le calendrier prévisionnel est identique',()=>{const m=load();casReel(m);const avant=JSON.stringify(m.C.mois(m.st,'2026-11').semaines.flat().map(c=>[c.date,c.entree.etat,c.entree.libelle]));
   const dump=JSON.parse(JSON.stringify(m.st.exporter())),n=load();n.st.importer(dump);
   assert.equal(JSON.stringify(n.C.mois(n.st,'2026-11').semaines.flat().map(c=>[c.date,c.entree.etat,c.entree.libelle])),avant)});
@@ -113,16 +113,16 @@ t('date sans valeur prévue : « aucun » (jamais « non travaillé ») ; mois i
   assert.equal(m.C.moisInitial(m.st,'2026-10-09'),'2026-10');assert.equal(m.C.moisInitial(m.st,'2026-08-01'),'2026-10');assert.equal(m.C.moisInitial(m.st,'2027-03-01'),'2026-12')});
 
 /* ---- parcours OCR simulés (noms inventés) ---- */
-const NOMS=['DUPONT Alice','MARTIN Paul','ROTH Mickael','LEROY Inès'];const CYCLE=['Jour 7h','Repos','Samu','Condo\nm','Jour 7h','Jour 7h','Repos'];
+const NOMS=['DUPONT Alice','MARTIN Paul','MOREAU Jean','LEROY Inès'];const CYCLE=['Jour 7h','Repos','Samu','Condo\nm','Jour 7h','Jour 7h','Repos'];
 function imp(m,sha,fmt){const rec=m.P.creerImport({sourceType:'fichier',format:fmt||'jpeg',sha256:sha,localRef:'android:'+sha+(fmt==='pdf'?'.pdf':'.jpg'),size:1000,originalFileName:'p.'+(fmt==='pdf'?'pdf':'jpg'),importedAt:NOW});m.st.importEnregistrer(rec);return rec}
 function planningSynth(debut,n){const cols=S.semaine(debut,n),tf=k=>k.slice(8)+'/'+k.slice(5,7)+'/'+k.slice(0,4);
   return S.generer({W:1400,tables:[{titre:'Planning du '+tf(cols[0])+' au '+tf(cols[n-1]),colonnes:cols,lignes:NOMS.map((nom,i)=>({nom,cellules:cols.map((_,j)=>CYCLE[(i+j)%CYCLE.length])}))}]})}
-async function ocrNonValide(m){const sc=planningSynth('2026-11-02',31),rec=imp(m,SHA_A);const a=await m.A.analyser({image:sc.image,sourceSha256:SHA_A,ocr:S.ocrSimule(sc.zones),nomRef:'ROTH Mickael',maintenant:NOW});
+async function ocrNonValide(m){const sc=planningSynth('2026-11-02',31),rec=imp(m,SHA_A);const a=await m.A.analyser({image:sc.image,sourceSha256:SHA_A,ocr:S.ocrSimule(sc.zones),nomRef:'MOREAU Jean',maintenant:NOW});
   assert.equal(a.status,'à_valider');m.st.analyseEnregistrer(rec.id,m.A.serialiser(a));return {a,rec}}
-async function ocrValide(m){const sc=planningSynth('2026-11-02',31),rec=imp(m,SHA_A);let a=await m.A.analyser({image:sc.image,sourceSha256:SHA_A,ocr:S.ocrSimule(sc.zones),nomRef:'ROTH Mickael',maintenant:NOW});
+async function ocrValide(m){const sc=planningSynth('2026-11-02',31),rec=imp(m,SHA_A);let a=await m.A.analyser({image:sc.image,sourceSha256:SHA_A,ocr:S.ocrSimule(sc.zones),nomRef:'MOREAU Jean',maintenant:NOW});
   a.cells.forEach((c,i)=>{if(c.status!=='interprété')a=m.V.confirmer(a,i)});m.V.valider(a,{store:m.st,record:rec});return {a,rec}}
 async function ocrDeuxPages(m){const s1=planningSynth('2026-11-02',14),s2=planningSynth('2026-12-01',14),o1=S.ocrSimule(s1.zones),o2=S.ocrSimule(s2.zones),rec=imp(m,SHA_B,'pdf');
-  let a=await m.A.analyser({pages:[{image:s1.image,page:1},{image:s2.image,page:2}],sourceSha256:SHA_B,ocr:{lire:(i,r,mo)=>(i===s1.image?o1:o2).lire(i,r,mo)},nomRef:'ROTH Mickael',maintenant:NOW});
+  let a=await m.A.analyser({pages:[{image:s1.image,page:1},{image:s2.image,page:2}],sourceSha256:SHA_B,ocr:{lire:(i,r,mo)=>(i===s1.image?o1:o2).lire(i,r,mo)},nomRef:'MOREAU Jean',maintenant:NOW});
   a.cells.forEach((c,i)=>{if(c.status!=='interprété')a=m.V.confirmer(a,i)});return {a,rec}}
 
 console.log('Séparation Prévu / Réel');

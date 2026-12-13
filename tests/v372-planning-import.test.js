@@ -23,7 +23,7 @@ function fakeAndroid(){const files=new Map();let cur=null;const NAME=/^[0-9a-f]{
     planningSourceFinish(){if(!cur)return false;const buf=Buffer.concat(cur.parts),ok=!this.failFinish&&sha(buf)===cur.s&&buf.length<=20*1024*1024;if(ok)files.set(cur.n,buf);cur=null;return ok},
     planningSourceExists(n){return NAME.test(n)&&files.has(n)},planningSourceDelete(n){return files.delete(n)},planningLastPickStatus(){return ''}}}
 function fakePdf(pagesFor){return {getDocument:({data})=>({promise:Promise.resolve({numPages:pagesFor(data).length,getPage:async i=>({getTextContent:async()=>({items:[{str:pagesFor(data)[i-1]}]})}),destroy(){}})}),GlobalWorkerOptions:{}}}
-const PDF_TEXTES={['planning-texte.pdf']:['Planning du 02/11/2026 au 02/12/2026 Edite le 06/10/2026 Employe L 02/11 DUPONT Alice Jour 7h Repos Samu ROTH Mickael Jour 7h'],['planning-scan-image.pdf']:['']};
+const PDF_TEXTES={['planning-texte.pdf']:['Planning du 02/11/2026 au 02/12/2026 Edite le 06/10/2026 Employe L 02/11 DUPONT Alice Jour 7h Repos Samu MOREAU Jean Jour 7h'],['planning-scan-image.pdf']:['']};
 function load(opts){
   opts=opts||{};const S=fakeStorage(),A=opts.natif===false?null:fakeAndroid();
   const win={localStorage:S,crypto:globalThis.crypto,btoa:s=>Buffer.from(s,'binary').toString('base64')};

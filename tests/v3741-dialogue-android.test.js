@@ -18,7 +18,7 @@ fs.cpSync(path.join(J,'diagnostic'),path.join(src,'com/mesheures/app/diagnostic'
 fs.copyFileSync(path.join(J,'LegacyWebViewActivity.java'),path.join(src,'com/mesheures/app/LegacyWebViewActivity.java'));
 fs.copyFileSync(path.join(J,'core/HybridCore.java'),path.join(src,'com/mesheures/app/core/HybridCore.java'));
 /* V37.4.1 : classes utilisées par LegacyWebViewActivity (dialogues, bouton Retour) */
-['DialogueRetour.java','DialogueTheme.java'].forEach(f=>fs.copyFileSync(path.join(J,f),path.join(src,'com/mesheures/app',f)));
+['DialogueRetour.java','DialogueTheme.java','SortieConfirmee.java','CouleursSysteme.java'].forEach(f=>fs.copyFileSync(path.join(J,f),path.join(src,'com/mesheures/app',f)));
 fs.copyFileSync(path.join(__dirname,'android/DialogueAndroidTest.java'),path.join(src,'DialogueAndroidTest.java'));
 const list=[];(function walk(d){fs.readdirSync(d,{withFileTypes:true}).forEach(e=>{const p=path.join(d,e.name);e.isDirectory()?walk(p):p.endsWith('.java')&&list.push(p)})})(src);
 fs.mkdirSync(out);

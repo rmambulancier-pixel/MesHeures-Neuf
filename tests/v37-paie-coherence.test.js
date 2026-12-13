@@ -48,7 +48,7 @@ const L1=load({start:'2026-08-24'}),h1=L1.A.html(OPT),d1=L1.A.data(OPT);
 
 console.log('1-3. Période et bulletin de référence');
 t('1. relevé en cours au 08/10/2026 : 21/09 → 18/10/2026 (mhQuatorzaine) ; 24/08 → 20/09 « antérieur »',()=>{
-  assert.deepEqual(L.P.courante(NOW),{debut:'2026-09-21',fin:'2026-10-18'});assert.equal(L.P.statut('2026-09-21','2026-10-18',NOW),'en cours');
+  assert.deepEqual(L.P.courante(NOW),{debut:'2026-09-21',fin:'2026-10-18',nb:2,source:'regle'});   /* V39.3.3 : nb et origine du découpage */assert.equal(L.P.statut('2026-09-21','2026-10-18',NOW),'en cours');
   assert.equal(L.P.statut('2026-08-24','2026-09-20',NOW),'antérieur');assert.equal(L.P.libelle('2026-09-21','2026-10-18',NOW),'Relevé en cours · 21/09 → 18/10/2026');
   assert.deepEqual(L.P.paie(),{debut:'2026-09-21',fin:'2026-10-18',nb:2},'période de l’écran Paie lue via mhCurrentPaySummary')});
 t('1b. chaque zone qualifie sa période : Assistant « Relevé en cours », période antérieure signalée avec le relevé en cours',()=>{

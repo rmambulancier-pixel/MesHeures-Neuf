@@ -59,6 +59,8 @@ srv.listen(0,async()=>{
   const sc=await pg.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));
     const before=localStorage.getItem('mesheures_v3');
     tab('home');await w(400);const s=MHControl.analyze();MH31.renderHome();await w(200);
+    /* V38 : Smart Control est dans « Tout le détail », replié : on l'ouvre comme l'utilisateur */
+    {const td=document.querySelector('[data-k="tout-le-detail"]');if(td)td.open=true;await w(100)}
     const card=document.querySelector('#s-home .mh37-card');const txt=card?card.innerText:'';
     const after=localStorage.getItem('mesheures_v3');
     const det=card&&card.querySelector('details.mh37-g');if(det)det.open=true;await w(100);
@@ -88,10 +90,10 @@ srv.listen(0,async()=>{
   ok(rm==='s-romi','action « ouvrir ROMI1 » : onglet ROMI1');
   /* V37.0-C — calendrier des quatorzaines dans l'application réelle */
   const qz=await pg.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));
-    mhOpenDay('2026-08-30');await w(300);const dq=document.getElementById('dQuat')?.innerText||'';
+    mhOpenDay('2026-08-30');await w(300);const dq=document.getElementById('dQuat')?.textContent||''; /* V39.5.0 : carte repliée dans Saisie, innerText vide */
     tab('reg');await w(300);const inp=[...document.querySelectorAll('#rg2 input')].find(i=>i.type==='date');
     tab('paie');const el=document.getElementById('pS');el.value='2026-08-24';el.dispatchEvent(new Event('change'));await w(300);
-    const align=document.getElementById('pAlign').innerText;
+    const align=document.getElementById('pAlign').textContent; /* groupe « Documents et période » replié (V39) */
     const sep=mhV30MonthEvidence().find(r=>r.mois==='2026-09');
     return {dq,anchorVal:inp&&inp.value,anchorDisabled:inp&&inp.disabled,align,sep:sep&&{q:sep.quatorzaines,tte:F(sep.tteMin),du:F(sep.calcMin)},api:typeof mhQuatorzaine}});
   ok(qz.api==='object','mhQuatorzaine disponible dans l\'application');

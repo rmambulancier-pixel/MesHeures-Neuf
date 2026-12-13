@@ -24,7 +24,7 @@ const SHA='c6'.repeat(32),SHA2='d7'.repeat(32);
 function creerFiches(d){const P=MHPlanning,st=P.store(),add=(k,n)=>new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
   const imp=P.creerImport({sourceType:'fichier',format:'pdf',sha256:d.sha,localRef:'idb:'+d.sha+'.pdf',size:4321,originalFileName:'planning-scan.pdf',importedAt:'2026-10-09T09:00:00Z'});st.importEnregistrer(imp);
   const f=(o)=>{const p=P.creer({importeLe:imp.importedAt,source:{nom:o.nom||'planning-scan.pdf',mime:'application/pdf',taille:4321,sha256:o.sha||d.sha},periode:{debut:o.debut,fin:add(o.debut,o.labels.length-1),origine:'ocr'},
-    salarie:{nom:'ROTH Mickael',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'ROTH Mickael',nomConf:95,cellules:o.labels.map((x,i)=>({colonne:i,texte:x,conf:95,couleur:x==='Repos'?'#8f8f96':x==='Samu'?'#8c3c96':x==='Condo m'?'#0f3c37':x==='Congés 35'?'#e0a83a':'#1f7a3d'}))},
+    salarie:{nom:'MOREAU Jean',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'MOREAU Jean',nomConf:95,cellules:o.labels.map((x,i)=>({colonne:i,texte:x,conf:95,couleur:x==='Repos'?'#8f8f96':x==='Samu'?'#8c3c96':x==='Condo m'?'#0f3c37':x==='Congés 35'?'#e0a83a':'#1f7a3d'}))},
     ocr:{moteur:'tesseract.js',statut:'complet'},origine:{importId:o.importId===null?null:imp.id,sourceSha256:o.sha||d.sha,page:o.page,tableId:o.tableId,orientation:{exif:1,rotation180:!!o.ret}}});
     return st.enregistrer(Object.assign(p,{id:'pl-'+(o.sha||d.sha).slice(0,12)+'-t'+o.tableId+'-'+o.debut}))};
   const B=f({debut:'2026-11-02',labels:d.B,page:1,tableId:0}),A=f({debut:'2026-10-05',labels:d.A,page:2,tableId:1,ret:true});
@@ -89,7 +89,7 @@ srv.listen(0,async()=>{
       ok(await pg.locator('#s-prevu [data-k="mois-titre"]').innerText()==='Octobre 2026'&&/Vendredi 09\/10\/2026/.test(await txt(pg)),'Aujourd’hui : retour en octobre, détail du 09/10');
       /* conflit : un autre fichier prévoit « Samu » le 20/11 alors que B prévoit « Jour 7h » */
       await pg.evaluate(d=>{const P=MHPlanning,st=P.store();const p=P.creer({source:{nom:'autre.jpg',mime:'image/jpeg',taille:1,sha256:d},periode:{debut:'2026-11-20',fin:'2026-11-20',origine:'ocr'},
-        salarie:{nom:'ROTH Mickael',ligne:0,confirme:true},ligne:{ligne:0,nomLu:'ROTH Mickael',cellules:[{colonne:0,texte:'Samu',conf:90}]},origine:{sourceSha256:d,page:null,tableId:0}});st.enregistrer(Object.assign(p,{id:'pl-autre'}))},SHA2);
+        salarie:{nom:'MOREAU Jean',ligne:0,confirme:true},ligne:{ligne:0,nomLu:'MOREAU Jean',cellules:[{colonne:0,texte:'Samu',conf:90}]},origine:{sourceSha256:d,page:null,tableId:0}});st.enregistrer(Object.assign(p,{id:'pl-autre'}))},SHA2);
       await pg.evaluate(()=>MHPrevu.jour('2026-11-20'));await pg.waitForTimeout(100);
       const c20=await cellule(pg,'2026-11-20'),d20=await pg.locator('#s-prevu [data-k="jour-detail"]').innerText();
       ok(c20.etat==='conflit'&&/⚠ Conflit/.test(c20.texte),'20/11 : ⚠ Conflit prévisionnel dans la case');

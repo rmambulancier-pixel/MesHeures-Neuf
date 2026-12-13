@@ -3,7 +3,7 @@
  * V37.2.0-A — Planning prévu : cœur du module (logique pure). Tests Node, AVANT toute intégration dans l'application.
  * Lancer : node tests/v372-planning.test.js
  * Fixture : fixtures/planning-collectif-synthetique.json (17 lignes ; collègues aux noms inventés ;
- * ligne « ROTH Mickael » transcrite à la main depuis la photo du planning du 02/11 au 02/12/2026).
+ * ligne « MOREAU Jean » transcrite à la main depuis la photo du planning du 02/11 au 02/12/2026).
  */
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert'),cp=require('child_process');
 const REPO=path.join(__dirname,'..'),WEB=path.join(REPO,'app/src/main/assets/web/scripts');
@@ -21,10 +21,10 @@ function loadP(){const ctx={window:{},console,crypto:globalThis.crypto,TextEncod
 const P=loadP();
 /* Grille collective au format attendu de l'analyse d'image (lot C) : noms + cellules par ligne, avec confiance OCR */
 const grille={noms:PC.lignes.map((l,i)=>({ligne:i,texte:l.nom,conf:88})),cellules:PC.lignes.map(l=>l.cellules.map(x=>({texte:x,conf:90})))};
-const LROTH=PC.lignes.findIndex(l=>l.nom==='ROTH Mickael');
+const LROTH=PC.lignes.findIndex(l=>l.nom==='MOREAU Jean');
 const SHA='a'.repeat(64);
 const base=(extra)=>Object.assign({importeLe:'2026-10-08T21:00:00.000Z',source:{nom:'planning.jpg',mime:'image/jpeg',taille:123456,sha256:SHA},
-  periode:{debut:'2026-11-02',fin:'2026-12-02',origine:'ocr'},salarie:{nom:'ROTH Mickael',ligne:LROTH,confirme:true},ligne:P.extraireLigne(grille,LROTH),
+  periode:{debut:'2026-11-02',fin:'2026-12-02',origine:'ocr'},salarie:{nom:'MOREAU Jean',ligne:LROTH,confirme:true},ligne:P.extraireLigne(grille,LROTH),
   ocr:{moteur:'tesseract.js fra',statut:'complet',titre:PC.titre}},extra||{});
 
 console.log('Dictionnaire des libellés');
@@ -82,23 +82,23 @@ t('colonnes : 31 en-têtes conformes → OK ; colonne perdue (cas réel du 05/10
   const v=P.verifierColonnes(PC.entetes.slice(1),per);assert.equal(v.ok,false);assert.ok(v.anomalies.some(a=>a.code==='COLONNES'));assert.ok(v.anomalies.some(a=>a.code==='ENTETE_DECALEE'))});
 
 console.log('Salarié (planning collectif)');
-t('17 lignes ; noms lus, « ROTH Mickael » présélectionné (score 1), confirmation toujours requise',()=>{
-  const c=P.candidats(grille.noms,'ROTH Mickael');assert.equal(c.candidats.length,17);assert.equal(c.preselection,LROTH);assert.equal(c.confirmationRequise,true)});
-t('OCR bruité « ROTH Mickae) » (cas réel) → présélection possible ; « ROTH Micican! » → aucune présélection',()=>{
-  const n=clone(grille.noms);n[LROTH].texte='ROTH Mickae)';assert.equal(P.candidats(n,'ROTH Mickael').preselection,LROTH);
-  n[LROTH].texte='ROTH Micican!';assert.equal(P.candidats(n,'ROTH Mickael').preselection,null)});
+t('17 lignes ; noms lus, « MOREAU Jean » présélectionné (score 1), confirmation toujours requise',()=>{
+  const c=P.candidats(grille.noms,'MOREAU Jean');assert.equal(c.candidats.length,17);assert.equal(c.preselection,LROTH);assert.equal(c.confirmationRequise,true)});
+t('OCR bruité « MOREAU Jea) » (cas réel) → présélection possible ; « MOREAU Jxcq! » → aucune présélection',()=>{
+  const n=clone(grille.noms);n[LROTH].texte='MOREAU Jea)';assert.equal(P.candidats(n,'MOREAU Jean').preselection,LROTH);
+  n[LROTH].texte='MOREAU Jxcq!';assert.equal(P.candidats(n,'MOREAU Jean').preselection,null)});
 t('homonyme exact sur deux lignes → aucune présélection ; sans nom de référence → aucune présélection',()=>{
-  const n=clone(grille.noms);n[0].texte='ROTH Mickael';assert.equal(P.candidats(n,'ROTH Mickael').preselection,null);assert.equal(P.candidats(grille.noms,'').preselection,null)});
+  const n=clone(grille.noms);n[0].texte='MOREAU Jean';assert.equal(P.candidats(n,'MOREAU Jean').preselection,null);assert.equal(P.candidats(grille.noms,'').preselection,null)});
 t('création refusée sans confirmation explicite du salarié',()=>{
-  assert.throws(()=>P.creer(base({salarie:{nom:'ROTH Mickael',ligne:LROTH}})),/non confirmé/);assert.throws(()=>P.creer(base({salarie:{nom:'ROTH Mickael',ligne:LROTH,confirme:'oui'}})),/non confirmé/)});
+  assert.throws(()=>P.creer(base({salarie:{nom:'MOREAU Jean',ligne:LROTH}})),/non confirmé/);assert.throws(()=>P.creer(base({salarie:{nom:'MOREAU Jean',ligne:LROTH,confirme:'oui'}})),/non confirmé/)});
 t('extraction d’une ligne : uniquement la ligne choisie (31 cellules), ligne absente → erreur',()=>{
-  const l=P.extraireLigne(grille,LROTH);assert.equal(l.cellules.length,31);assert.equal(l.nomLu,'ROTH Mickael');assert.equal(l.cellules[5].texte,'Condo\nm');
+  const l=P.extraireLigne(grille,LROTH);assert.equal(l.cellules.length,31);assert.equal(l.nomLu,'MOREAU Jean');assert.equal(l.cellules[5].texte,'Condo\nm');
   assert.throws(()=>P.extraireLigne(grille,40),/absente/)});
 t('confidentialité : le planning enregistré ne contient AUCUN nom ni libellé propre aux collègues',()=>{
   const j=JSON.stringify(P.creer(base()));PC.lignes.filter((l,i)=>i!==LROTH).forEach(l=>assert.ok(!j.includes(l.nom.split(' ')[0]),l.nom));
-  ['Astreinte','Récup','Samu','Congés','Formation'].forEach(x=>assert.ok(!j.includes(x),x+' (absent de la ligne de ROTH)'))});
+  ['Astreinte','Récup','Samu','Congés','Formation'].forEach(x=>assert.ok(!j.includes(x),x+' (absent de la ligne de MOREAU)'))});
 
-console.log('Planning de la ligne ROTH (02/11 → 02/12/2026)');
+console.log('Planning de la ligne MOREAU (02/11 → 02/12/2026)');
 const PL=P.creer(base());
 t('31 journées interprétées, dates du 02/11 au 02/12, nature « prévisionnel », statut brouillon',()=>{
   assert.equal(PL.interpretation.length,31);assert.equal(PL.interpretation[0].date,'2026-11-02');assert.equal(PL.interpretation[30].date,'2026-12-02');
@@ -133,7 +133,7 @@ t('correction du type, de la durée, de la date et du salarié ; refus des valeu
   assert.throws(()=>P.corriger(c,{date:'2026-11-07',champ:'date',valeur:'2026-11-08'}),/existe déjà/);
   assert.throws(()=>P.corriger(c,{date:'2026-11-07',champ:'date',valeur:'2026-12-25'}),/hors période/);
   assert.throws(()=>P.corriger(c,{date:'2026-11-07',champ:'heure',valeur:1}),/inconnu/);
-  c=P.corriger(c,{champ:'salarie',valeur:'ROTH Mickaël'});assert.equal(c.salarie.nom,'ROTH Mickaël');assert.equal(c.corrections.length,3)});
+  c=P.corriger(c,{champ:'salarie',valeur:'MOREAU Jean'});assert.equal(c.salarie.nom,'MOREAU Jean');assert.equal(c.corrections.length,3)});
 
 console.log('Empreinte SHA-256');
 t('vecteur connu : SHA-256("abc")',async()=>{assert.equal(await P.sha256(new TextEncoder().encode('abc')),'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')});

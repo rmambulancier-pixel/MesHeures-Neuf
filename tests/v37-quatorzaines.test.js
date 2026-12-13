@@ -64,9 +64,11 @@ t('journées saisies différentes : calendrier inchangé',()=>{
   const L=load({'2026-09-10':{t:'T',deb:'08:00',fin:'16:00',p:[],mealV:3}});assert.equal(L.X.Q.start('2026-09-10'),'2026-09-07')});
 
 console.log('Rattachement mensuel (paie)');
+/* V39.3.3 : payPeriod renvoie aussi nb et source ; seules les dates sont comparées ici */
+const pp=k=>{const p=Q.payPeriod(k);return {start:p.start,end:p.end}};
 t('relevés ROMI1 connus : 27/07 → 23/08 = août ; 24/08 → 20/09 = septembre',()=>{
-  assert.deepEqual(Q.payPeriod('2026-07-27'),{start:'2026-07-27',end:'2026-08-23'});assert.deepEqual(Q.payPeriod('2026-08-15'),{start:'2026-07-27',end:'2026-08-23'});
-  assert.deepEqual(Q.payPeriod('2026-08-24'),{start:'2026-08-24',end:'2026-09-20'});assert.deepEqual(Q.payPeriod('2026-09-20'),{start:'2026-08-24',end:'2026-09-20'});
+  assert.deepEqual(pp('2026-07-27'),{start:'2026-07-27',end:'2026-08-23'});assert.deepEqual(pp('2026-08-15'),{start:'2026-07-27',end:'2026-08-23'});
+  assert.deepEqual(pp('2026-08-24'),{start:'2026-08-24',end:'2026-09-20'});assert.deepEqual(pp('2026-09-20'),{start:'2026-08-24',end:'2026-09-20'});
   assert.equal(Q.payMonth('2026-07-27'),'2026-08');assert.equal(Q.payMonth('2026-08-10'),'2026-08');
   assert.equal(Q.payMonth('2026-08-24'),'2026-09');assert.equal(Q.payMonth('2026-09-07'),'2026-09')});
 t('une quatorzaine à cheval sur deux mois n\'est jamais coupée ni rattachée au mois de son début',()=>{

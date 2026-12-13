@@ -150,11 +150,28 @@ const mhQuatorzaine=Object.freeze({
   between:(from,to)=>{const out=[];if(!from||!to||from>to)return out;for(let q=mhQuatorzaine.start(from);q<=to;q=addD(q,14))out.push(q);return out},
   index:k=>Math.round(nDays(MH_QZ_ANCHOR,mhQuatorzaine.start(k))/14),
   // Période de relevé ROMI1 (4 semaines) contenant la date k
-  payPeriod:k=>{const i=mhQuatorzaine.index(k),p=(i%2!==0)?i:i-1,start=addD(MH_QZ_ANCHOR,p*14);return {start,end:addD(start,27)}},
+  /* V39.3.3 : les périodes réelles de l'employeur font foi (ROMI1 importés, périodes déclarées : window.mhPeriodesConnues,
+     app-v3933-periodes.js) ; après la dernière, relevés de 2 quatorzaines à la suite ; avant la première, règle d'origine.
+     Ex. : ROMI1 « Novembre 2026 » du 19/10 au 29/11 (3 quatorzaines) → relevé suivant du 30/11 au 27/12. */
+  payPeriod:k=>mhPeriodeDans(typeof window!=='undefined'&&typeof window.mhPeriodesConnues==='function'?window.mhPeriodesConnues():[],k),
   // Mois de paie d'une quatorzaine = mois de fin de son relevé de 4 semaines
   payMonth:qs=>mhQuatorzaine.payPeriod(qs).end.slice(0,7)
 });
 if(typeof window!=='undefined')window.mhQuatorzaine=mhQuatorzaine;
+/* V39.3.3 : relevé contenant k d'après les périodes connues L ([{start,end}], triées, sans chevauchement, alignées sur les
+   quatorzaines). nb = nombre de quatorzaines. Règle d'origine : relevés de 4 semaines aux quatorzaines d'indice impair. */
+function mhPeriodeOrigine(k){const i=mhQuatorzaine.index(k),p=(i%2!==0)?i:i-1,start=addD(MH_QZ_ANCHOR,p*14);return {start,end:addD(start,27)}}
+function mhPeriodeDans(L,k){
+  const nb=r=>Object.assign(r,{nb:Math.max(1,Math.round((nDays(r.start,r.end)+1)/14))});
+  L=Array.isArray(L)?L:[];
+  for(const p of L)if(p.start<=k&&k<=p.end)return nb({start:p.start,end:p.end,source:p.source||'connue'});
+  let prev=null,next=null;for(const p of L){if(p.end<k)prev=p;else if(p.start>k&&!next)next=p}
+  let r;
+  if(prev){const s0=addD(prev.end,1),n=Math.floor(nDays(s0,k)/28),start=addD(s0,28*n);r={start,end:addD(start,27),source:'suite'}}
+  else{r=mhPeriodeOrigine(k);r.source='regle'}
+  if(next&&r.end>=next.start)r.end=addD(next.start,-1);
+  return nb(r);
+}
 
 function easterOf(y){
   const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,

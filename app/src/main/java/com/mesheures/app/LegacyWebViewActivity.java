@@ -68,6 +68,9 @@ public final class LegacyWebViewActivity extends ComponentActivity {
     /* V37.4.1 — fenêtres de dialogue intégrées (MHDialogue) : le bouton Retour les ferme comme « Annuler » (garde-fous
      * dans DialogueRetour : le Retour n'est jamais bloqué). Thème transmis par le web pour les fenêtres natives. */
     private final DialogueRetour dialogueRetour = new DialogueRetour();
+    /* V39.4.0 : l'application ne se ferme qu'au deuxième geste Retour */
+    private final SortieConfirmee sortie = new SortieConfirmee();
+    private OnBackPressedCallback retourQuitter;
     private OnBackPressedCallback retourDialogue;
     private volatile String dialogueThemeJson;
 
@@ -299,6 +302,28 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                 dialogueRetour.etat(ouvert);
                 if (retourDialogue != null) retourDialogue.setEnabled(ouvert);
             });
+        }
+
+        /* V39.5.0 — couleurs Material You du téléphone (fond d'écran), Android 14 et plus ; "" sinon. */
+        @JavascriptInterface
+        public String couleursSysteme() {
+            try {
+                final android.content.res.Resources res = getResources();
+                return CouleursSysteme.json(android.os.Build.VERSION.SDK_INT, nom -> {
+                    int id = res.getIdentifier(nom, "color", "android");
+                    return id == 0 ? null : getColor(id);
+                });
+            } catch (Throwable e) {
+                return "";
+            }
+        }
+
+        /* V39.4.0 — onglet affiché (déjà envoyé par app-v30.js à chaque changement d'écran) : hors de l'Accueil, le geste
+           Retour ramène à l'écran précédent ; sur l'Accueil, il propose la fermeture. */
+        @JavascriptInterface
+        public void setCurrentTab(String onglet) {
+            final boolean ailleurs = onglet != null && !onglet.isEmpty() && !"home".equals(onglet);
+            runOnUiThread(() -> sortie.navigation(ailleurs));
         }
 
         /* V37.4.1 — couleurs du thème courant (clair / sombre) pour les fenêtres natives restantes. */
@@ -578,6 +603,20 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             }
         }
 
+        /* V39.3.2 : feuille de route enregistrée directement dans Téléchargements › amplitude semaine (sans impression).
+         * Réponse : window.MHRoadmap.retour(id, ok, texte). */
+        @JavascriptInterface
+        public void pdfEnregistrer(String id, String html, String nom) {
+            runOnUiThread(() -> {
+                try {
+                    com.mesheures.app.pdf.PdfSemaine.enregistrer(LegacyWebViewActivity.this, html, nom, (ok, texte) -> rendrePdf(id, ok, texte));
+                } catch (Exception e) {
+                    com.mesheures.app.diagnostic.Journal.e("MesHeuresPdf", "pdfEnregistrer", e);
+                    rendrePdf(id, false, String.valueOf(e.getMessage()));
+                }
+            });
+        }
+
         @JavascriptInterface
         public void programmationDemanderNotifications() {
             runOnUiThread(() -> {
@@ -588,6 +627,30 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                 }
             });
         }
+    }
+
+    /** Chaîne JavaScript entre guillemets (échappement des guillemets, barres, fins de ligne et séparateurs Unicode). */
+    static String texteJs(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (char c : String.valueOf(s).toCharArray()) {
+            switch (c) {
+                case '"': b.append("\\\""); break;
+                case '\\': b.append("\\\\"); break;
+                case '\n': b.append("\\n"); break;
+                case '\r': b.append("\\r"); break;
+                case '\u2028': b.append("\\u2028"); break;
+                case '\u2029': b.append("\\u2029"); break;
+                default: if (c < 0x20) b.append(String.format("\\u%04x", (int) c)); else b.append(c);
+            }
+        }
+        return b.append('"').toString();
+    }
+
+    private void rendrePdf(String id, boolean ok, String texte) {
+        if (web == null) return;
+        String js = "(function(){try{window.MHRoadmap&&window.MHRoadmap.retour(" + texteJs(id) + "," + ok + ","
+                + texteJs(texte) + ")}catch(e){}})()";
+        runOnUiThread(() -> web.evaluateJavascript(js, null));
     }
 
     private WebView printWebView;
@@ -683,6 +746,8 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 dialogueRetour.pageChargee();
                 if (retourDialogue != null) retourDialogue.setEnabled(false);
+                sortie.navigation(false);
+                sortie.annuler();
             }
         });
 
@@ -817,6 +882,16 @@ public final class LegacyWebViewActivity extends ComponentActivity {
         setContentView(root);
         ViewCompat.requestApplyInsets(root);
 
+        /* V39.4.0 — Retour hors fenêtre : écran précédent, puis avis, puis fermeture au deuxième geste (toujours actif,
+           enregistré avant celui des fenêtres, qui passe donc en premier quand une fenêtre est ouverte). */
+        retourQuitter = new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                gererRetourQuitter();
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(retourQuitter);
+
         /* V37.4.1 — Retour pendant une fenêtre MHDialogue : actif seulement quand le web en déclare une ouverte. */
         retourDialogue = new OnBackPressedCallback(false) {
             @Override
@@ -840,6 +915,24 @@ public final class LegacyWebViewActivity extends ComponentActivity {
                     web.removeCallbacks(delai);
                     if (dialogueRetour.reponseWeb(reponse)) rendreRetour();
                     else if (retourDialogue != null) retourDialogue.setEnabled(dialogueRetour.ouvert());
+                });
+    }
+
+    /* ---------- V39.4.0 : Retour sans fenêtre ouverte ---------- */
+    private void gererRetourQuitter() {
+        if (sortie.peutRevenir()) {
+            sortie.annuler();
+            web.evaluateJavascript("(function(){try{return !!(window.MHGestes&&window.MHGestes.retour())}catch(e){return false}})()", null);
+            return;
+        }
+        if (sortie.surRetour(android.os.SystemClock.uptimeMillis()) == SortieConfirmee.Decision.QUITTER) {
+            finish();
+            return;
+        }
+        web.evaluateJavascript("(function(){try{return !!(window.MHGestes&&window.MHGestes.avisQuitter())}catch(e){return false}})()",
+                reponse -> {
+                    if (!"true".equals(reponse) && !isFinishing())
+                        Toast.makeText(LegacyWebViewActivity.this, "Glisse encore pour quitter MesHeures", Toast.LENGTH_SHORT).show();
                 });
     }
 

@@ -27,7 +27,7 @@
       {id:'documents',titre:'Documents et période',sous:'feuille de route, synthèse, choix de la période, audit'}],
       regles:[
         [e=>e.id==='mh33PayCard','points'],[e=>/^Anomalies/.test(titre(e)),'points'],
-        [e=>/^KPIs$/.test(titre(e)),'calcul'],[e=>/^Détail quatorzaines/.test(titre(e)),'calcul'],[e=>/^Brut estimé/.test(titre(e)),'calcul'],[e=>/^Repos compensateur/.test(titre(e)),'calcul'],
+        [e=>/^KPIs$/.test(titre(e)),'calcul'],[e=>e.id==='pSimCard','calcul']/* V39.5.2 : Simulation (heures faites) dans le détail ; la carte Paie donne les deux nets */,[e=>/^Détail quatorzaines/.test(titre(e)),'calcul'],[e=>/^Brut estimé/.test(titre(e)),'calcul'],[e=>/^Repos compensateur/.test(titre(e)),'calcul'],
         [e=>/^Comparaison TTE bulletin/.test(titre(e)),'bulletin'],[e=>e.id==='mhRomiReconciliation','bulletin'],[e=>e.id==='mhV35PaieRomSource','bulletin'],[e=>e.id==='mhRcSuivi','bulletin'],
         [e=>e.id==='mhRoadmapCard','documents'],[e=>e.id==='pProSummary','documents'],[e=>!!e.querySelector('#pS'),'documents']]},
     'reg':{groupes:[
@@ -39,7 +39,7 @@
         [e=>/^Import AmbuTrack/.test(titre(e)),'imports'],
         [e=>/^Sauvegarde JSON/.test(titre(e)),'archives'],[e=>/^Archive PDF/.test(titre(e)),'archives']],
       /* cartes à remonter sous l'en-tête (ajoutées en tête par leur module, avant le titre de l'écran) */
-      apres:[e=>e.dataset&&e.dataset.k==='reglages-bulletin',e=>/^Identité & contrat/.test(titre(e)),e=>/^Tarifs$/.test(titre(e)),e=>e.dataset&&e.dataset.k==='texte-taille']}
+      apres:[e=>e.dataset&&e.dataset.k==='apparence'/* V39.5.1 : couleurs et thème, en premier */,e=>e.dataset&&e.dataset.k==='reglages-bulletin',e=>/^Identité & contrat/.test(titre(e)),e=>/^Tarifs$/.test(titre(e)),e=>e.dataset&&e.dataset.k==='texte-taille']}
   };
 
   function etats(){return safe(()=>JSON.parse(localStorage.getItem(CLE)||'{}'),{})||{}}

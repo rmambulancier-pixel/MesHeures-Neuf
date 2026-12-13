@@ -21,7 +21,7 @@ const S_LAB=['Jour 7h','Jour 7h','Congés 35','Repos','Samu','Formation','Repos'
 const A_LAB='JJJJJRRJJJJJRRJJJJJRRJJJJJRRJJJ'.split('').map(x=>x==='J'?'Jour 7h':'Repos');
 function creerFiches(d){const P=MHPlanning,st=P.store(),add=(k,n)=>new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
   const f=o=>{const p=P.creer({importeLe:'2026-10-09T09:00:00Z',source:{nom:o.nom,mime:'application/pdf',taille:1000,sha256:o.sha},periode:{debut:o.debut,fin:add(o.debut,o.labels.length-1),origine:'ocr'},
-    salarie:{nom:'ROTH Mickael',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'ROTH Mickael',cellules:o.labels.map((x,i)=>({colonne:i,texte:x,conf:95}))},ocr:{moteur:'tesseract.js',statut:'complet'},
+    salarie:{nom:'MOREAU Jean',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'MOREAU Jean',cellules:o.labels.map((x,i)=>({colonne:i,texte:x,conf:95}))},ocr:{moteur:'tesseract.js',statut:'complet'},
     origine:{importId:null,sourceSha256:o.sha,page:o.page,tableId:o.tableId||0,orientation:{exif:1,rotation180:false}}});return st.enregistrer(Object.assign(p,{id:'pl-'+o.sha.slice(0,12)+'-'+o.debut}))};
   f({debut:'2026-09-07',labels:d.S,sha:'5a'.repeat(32),nom:'septembre.pdf',page:1});f({debut:'2026-09-19',labels:['Repos','Jour 7h'],sha:'7c'.repeat(32),nom:'rectificatif.jpg',page:null});
   f({debut:'2026-10-05',labels:d.A,sha:'a1'.repeat(32),nom:'octobre.pdf',page:2,tableId:1})}

@@ -25,7 +25,7 @@ const SHA='5a'.repeat(32);
 function fichePrevu(d){const P=MHPlanning,st=P.store();
   const imp=P.creerImport({sourceType:'fichier',format:'pdf',sha256:d.sha,localRef:'idb:'+d.sha+'.pdf',size:4321,originalFileName:'planning.pdf',importedAt:'2026-10-12T09:00:00Z'});st.importEnregistrer(imp);
   const p=P.creer({importeLe:imp.importedAt,source:{nom:'planning.pdf',mime:'application/pdf',taille:4321,sha256:d.sha},periode:{debut:'2026-10-13',fin:'2026-10-14',origine:'ocr'},
-    salarie:{nom:'ROTH Mickael',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'ROTH Mickael',nomConf:95,cellules:['Samu','Jour 7h'].map((x,i)=>({colonne:i,texte:x,conf:95,couleur:'#1f7a3d'}))},
+    salarie:{nom:'MOREAU Jean',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'MOREAU Jean',nomConf:95,cellules:['Samu','Jour 7h'].map((x,i)=>({colonne:i,texte:x,conf:95,couleur:'#1f7a3d'}))},
     ocr:{moteur:'tesseract.js',statut:'complet'},origine:{importId:imp.id,sourceSha256:d.sha,page:1,tableId:0,orientation:{exif:1,rotation180:false}}});
   const r=st.enregistrer(Object.assign(p,{id:'pl-'+d.sha.slice(0,12)+'-t0-2026-10-13'}));st.importMaj(imp.id,{planningIds:[r.id],planningId:r.id});return r.id}
 
@@ -46,7 +46,7 @@ const relancer=async(pg)=>{await pg.reload();await pg.clock.runFor(1200)};
   try{
     console.log('Programmer depuis l’écran de la journée (12/10 à 22:00, pour le 13/10 07:00 → 15:00)');
     let {ctx,pg,errs}=await ouvrir(b,{at:'2026-10-12T22:00:00'});
-    await pg.evaluate(k=>mhOpenDay(k),J);await pg.clock.runFor(300);
+    await pg.evaluate(k=>mhOpenDay(k),J);await pg.clock.runFor(300);await pg.evaluate(()=>{const d=document.querySelector('[data-k="programmer"]');if(d)d.open=true}); /* V39.5.2 : repliée le jour même */
     ok(await pg.locator('[data-k="prog-carte"]').count()===1,'carte « Programmer le service » affichée pour une journée future');
     await pg.fill('[data-k="prog-deb"]','07:00');await pg.fill('[data-k="prog-fin"]','15:00');await pg.click('[data-k="prog-valider"]');await pg.clock.runFor(300);
     let d=await jour(pg);ok(d&&d.prog&&d.prog.deb==='07:00'&&d.prog.fin==='15:00'&&d.prog.etat==='programme','programmation enregistrée (07:00 → 15:00)');

@@ -34,7 +34,8 @@ async function ouvrir(heure,days){
 const jour=(pg,k)=>pg.evaluate(k=>{const d=DB.days[k]||null;return d&&JSON.parse(JSON.stringify(d))},k||J);
 const tte=(pg,k)=>pg.evaluate(k=>cd(k).tte,k||J);
 const kpi=async pg=>{const t=(await pg.locator('#dKpi').innerText()).replace(/\s+/g,' ');return (t.match(/(\S+) TTE/)||[])[1]};
-async function ouvrirJour(pg,k){await pg.evaluate(k=>mhOpenDay(k),k||J);await pg.clock.runFor(300)}
+/* V39.5.2 : le jour même, la programmation est repliée sous « Programmer un service » : on l'ouvre comme l'utilisateur */
+async function ouvrirJour(pg,k){await pg.evaluate(k=>mhOpenDay(k),k||J);await pg.clock.runFor(300);await pg.evaluate(()=>{const d=document.querySelector('[data-k="programmer"]');if(d)d.open=true})}
 async function choisirType(pg,lib){await pg.locator('#dType button',{hasText:new RegExp('^'+lib+'$')}).click();await pg.clock.runFor(300)}
 async function saisir(pg,rang,valeur){const c=pg.locator('#dWork .g2 input[type=time]').nth(rang);await c.fill(valeur);await c.dispatchEvent('change');await pg.clock.runFor(300)}
 /* aller : l'horloge avance AVEC les minuteries (application ouverte, écran allumé) ; sauter : l'horloge murale avance SANS les

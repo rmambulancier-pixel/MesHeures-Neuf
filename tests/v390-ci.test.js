@@ -18,13 +18,18 @@ let fails=0;const t=(n,f)=>{try{f();console.log('  ok  '+n)}catch(e){fails++;con
 console.log('1. Compilation GitHub');
 const wf=read('.github/workflows/apk-candidate.yml');
 t('V38.0.0 : jobs parallèles ; APK publié seulement si tous les tests (Node, navigateur) et la compilation réussissent',()=>{
-  assert.ok(/\n  node:\n    runs-on: ubuntu-24\.04\n/.test(wf)&&/\n  navigateur:\n    runs-on: ubuntu-24\.04\n/.test(wf),'tests sur Ubuntu 24.04 (Playwright)');
+  assert.ok(/\n  node:\n    runs-on: ubuntu-24\.04\n/.test(wf)&&/\n  navigateur:\n(    if: .*\n)?    runs-on: ubuntu-24\.04\n/.test(wf),'tests sur Ubuntu 24.04 (Playwright)');
   assert.ok(/for t in tests\/\*\.test\.js/.test(wf),'suites Node');
   assert.ok(/part: \[1, 2, 3, 4, 5, 6\]/.test(wf)&&/for t in \$\(node tests\/outils\/repartir\.js \$\{\{ matrix\.part \}\} 6\)/.test(wf)&&/fail-fast: false/.test(wf),'navigateur en 6 parts');
   assert.ok(/\n  publier:\n(    #.*\n)*    needs: \[node, navigateur, apk\]\n/.test(wf),'publication après tous les jobs');
   const pub=wf.slice(wf.indexOf('\n  publier:'));assert.ok(/gh release create/.test(pub)&&!/gh release create/.test(wf.slice(0,wf.indexOf('\n  publier:'))),'seul « publier » publie');
   assert.ok(/exit \$echec/.test(wf)&&!/upload-artifact/.test(wf),'plus d’artefact (quota) : APK passé par le cache d’Actions');
   assert.ok(/actions\/cache\/save@v5/.test(wf)&&/actions\/cache\/restore@v5/.test(wf)&&/fail-on-cache-miss: true/.test(wf))});
+t('V39.6.0 : budget Actions : navigateur seulement à la demande, publication si Node et compilation réussissent (navigateur réussi ou non lancé)',()=>{
+  assert.ok(/\n  navigateur:\n    if: github\.event_name == 'workflow_dispatch' && inputs\.navigateur\n/.test(wf),'navigateur à la demande');
+  assert.ok(/navigateur:\n        description: .*\n        type: boolean\n        default: false/.test(wf),'case « navigateur » décochée par défaut');
+  const pub=wf.slice(wf.indexOf('\n  publier:'));
+  assert.ok(/needs\.node\.result == 'success' && needs\.apk\.result == 'success' && \(needs\.navigateur\.result == 'success' \|\| needs\.navigateur\.result == 'skipped'\)/.test(pub),'jamais publié si un test lancé échoue')});
 t('V38.0.0 : répartition des séries navigateur : chacune dans une part et une seule, parts équilibrées',()=>{
   const R=require('./outils/repartir.js'),{fichiers,durees}=R.tout(),P=R.parts(6,fichiers,durees);
   const tous=P.flatMap(p=>p.liste).sort();assert.deepEqual(tous,fichiers,'toutes une fois');

@@ -28,12 +28,13 @@
   /* Relevé de 4 semaines affiché par l'écran Paie (celui qui contient le début de la période choisie). */
   function periode(debut){
     const k=iso(debut)?debut:safe(()=>DB.per.start,null)||today();
-    const p=mhQuatorzaine.payPeriod(k);return {debut:p.start,fin:p.end};
+    const p=mhQuatorzaine.payPeriod(k);return {debut:p.start,fin:p.end,nb:p.nb||2};
   }
   function decompte(p){return safe(()=>root.MHRomiJournalier.stock.tous()[p.debut+'_'+p.fin],null)||null}
 
   function analyser(debut){
-    const p=periode(debut),G=calcPer(p.debut,2).G,B=brutOf(G),s=S();
+    /* V39.5.0 : brut comparé « comme le bulletin » (salaire de base mensuel + HS), MHPaieBulletin (app-v395-paie.js) */
+    const p=periode(debut),G=calcPer(p.debut,p.nb||2).G,B=root.MHPaieBulletin?root.MHPaieBulletin.brut(G):brutOf(G),s=S();
     const ref=safe(()=>root.MHPeriode.bulletinReference(p.debut),null),bul=ref&&ref.statut==='rattache'?ref.bulletin:null;
     const R=safe(()=>root.MHRomiRecon.analyze({start:p.debut,end:p.fin}),null),romi=R&&(R.statut==='comparable')?R:null;
     const dec=decompte(p);
@@ -138,6 +139,8 @@
     '.mh38c .mh38c-b button{margin-top:8px;width:100%;min-height:44px}'+
     '.mh38c .mh38c-j{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}'+
     '.mh38c .mh38c-j:first-of-type{border-top:none}.mh38c .mh38c-j button{min-height:40px;padding:6px 10px;font-size:12.5px;margin:0}'+
+    /* V39.5.2 : rien à comparer = une seule ligne (pas de tableau de tirets) */
+    '.mh38c[data-niveau="nc"] table,.mh38c[data-niveau="nc"] .mh38c-src{display:none}.mh38c[data-niveau="nc"] h2{font-size:16px}'+
     '.mh38c .mh38c-j span{color:var(--dim);font-size:12px}.mh38c .mh38c-src{font-size:12px;color:var(--dim);margin:8px 0 0}';
     document.head.appendChild(s)}
   const val=(l,v)=>!num(v)?'—':l.unite==='min'?hm(v):l.unite==='eur'?eur(v):String(v);
@@ -170,7 +173,7 @@
     try{
       const host=document.getElementById('s-paie');if(!host||typeof calcPer!=='function'||typeof DB==='undefined')return;
       css();let el=document.getElementById('mh38Controle');
-      if(!el){el=document.createElement('div');el.id='mh38Controle';const nav=host.querySelector('.nav');host.insertBefore(el,nav?nav.nextSibling:host.firstChild)}
+      if(!el){el=document.createElement('div');el.id='mh38Controle';const nav=host.querySelector('.nav');(nav&&nav.parentNode?nav.after(el):host.insertBefore(el,host.firstChild))/* V39.3.4-B : dans le parent réel de .nav */}
       const x=html();if(x!==dernier){el.innerHTML=x;dernier=x}
     }catch(e){console.warn('MesHeures Contrôle du mois',e)}
   }

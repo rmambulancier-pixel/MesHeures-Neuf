@@ -26,7 +26,8 @@ const base=()=>({s:R2.s,days:JSON.parse(JSON.stringify(R2.days)),periods:[],per:
 /* bulletin et décompte fictifs, dérivés du moteur : HS 25 % payées 50 min de moins, 1 panier IR de moins, taux 14.02 ;
    décompte ROMI1 = journées saisies, sauf le 03/10 qui finit 90 min plus tôt */
 const semer=(pg,o)=>pg.evaluate(([DEB,FIN,JOUR,o])=>{
-  const G=calcPer(DEB,2).G,B=brutOf(G),m=t=>{const [h,x]=t.split(':').map(Number);return h*60+x};
+  /* V39.5.0 : bulletin fictif cohérent avec son hNorm 151,67 h : brut « comme le bulletin » (base mensuelle) */
+  const G=calcPer(DEB,2).G,B=window.MHPaieBulletin?MHPaieBulletin.brut(G):brutOf(G),m=t=>{const [h,x]=t.split(':').map(Number);return h*60+x};
   if(o.bulletin)DB.bulletins=[{mois:mhQuatorzaine.payMonth(DEB),brut:Math.round(B.tot*100)/100,net:Math.round(B.netEst*100)/100,hNorm:151.67,hs25H:(G.h25-50)/60,hs50H:G.h50/60,habH:G.hab/60,irN:G.ir-1,iruN:G.iru,taux:14.02}];
   if(o.decompte){const jours=[];let tte=0;
     for(let k=DEB;k<=FIN;k=addD(k,1)){const d=DB.days[k];if(!d||(d.t!=='T'&&d.t!=='NUIT')||!d.deb||!d.fin)continue;
@@ -40,7 +41,8 @@ const carte=pg=>pg.evaluate(()=>{const c=document.querySelector('#s-paie [data-k
   const L={};c.querySelectorAll('tr[data-cle]').forEach(r=>{L[r.dataset.cle]={s:r.dataset.s,t:r.innerText.replace(/\s+/g,' ').trim()}});
   return {niveau:c.dataset.niveau,texte:c.innerText,L,taux:!!c.querySelector('[data-k="taux-appliquer"]'),
     jours:[...c.querySelectorAll('.mh38c-j')].map(j=>({date:j.dataset.date,reprendre:!!j.querySelector('[data-k="jour-reprendre"]'),retablir:!!j.querySelector('[data-k="jour-retablir"]')})),
-    premier:document.querySelector('#s-paie .nav').nextElementSibling.id}});
+    /* V39.5.0 : la carte « Paie de <mois> » (maquette) vient juste au-dessus du Contrôle du mois */
+    premier:(e=>e&&e.dataset.k==='paie-simple'?e.nextElementSibling.id:e&&e.id)(document.querySelector('#s-paie .nav').nextElementSibling)}});
 const repondre=async(pg,oui)=>{await pg.waitForSelector('[data-k="mh-dialogue"]');const t=await pg.locator('[data-k="mh-dialogue"]').innerText();
   await pg.locator(oui?'[data-k="mh-dialogue-ok"]':'[data-k="mh-dialogue-annuler"]').click();await pg.waitForTimeout(400);return t};
 
