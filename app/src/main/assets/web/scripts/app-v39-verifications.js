@@ -34,7 +34,7 @@
     const ISO=/^\d{4}-\d{2}-\d{2}$/;
     (sc&&sc.alerts||[]).forEach(a=>{const act=(a.actions||[]).find(x=>x.kind==='day'&&ISO.test(x.target)),k=act?act.target:ISO.test(a.key)?a.key:null;
       if(a.code==='ROMI_TTE'&&ecartReleve)return; /* V39.5.2 : déjà dans la carte « écarts » du relevé */
-      add({source:'journees',cle:'SC|'+a.id,id:a.id,ctx:a.code==='ROMI_TTE'?a.result:undefined,code:a.code,jour:k,niveau:a.level==='bad'?'b':'w',titre:SIMPLE[a.code]||a.title,quand:a.dateLabel||'',detail:a.result==null?'':String(a.result),
+      add({source:'journees',cle:'SC|'+a.id,id:a.id,ctx:a.code==='ROMI_TTE'?a.result:undefined,code:a.code,jour:k,niveau:a.code==='PAUSE'&&a.level!=='bad'?'i':a.level==='bad'?'b':'w',/* V39.9.7 : pause courte = information, jamais orange */titre:SIMPLE[a.code]||a.title,quand:a.dateLabel||'',detail:a.result==null?'':String(a.result),
         action:k?{libelle:act?'Ouvrir la journée':'Ouvrir la semaine',js:"mhOpenDay('"+k+"')"}:null})});
     /* V39.0.1 : service resté ouvert (arrêt oublié) : à corriger avant tout le reste */
     safe(()=>root.MH30Live.oublies(),[]).forEach(o=>add({source:'journees',cle:'OUBLI|'+o.k,niveau:'b',titre:'Service non arrêté',quand:dFr(o.k),
@@ -115,7 +115,9 @@
 
   /* V39.5.2 : le résumé compte les lignes affichées (une famille regroupée sur N jours = 1 ligne), comme la liste */
   function lignesAffichees(l){const vus=new Set();return l.filter(v=>{if(v.source==='journees'&&v.code&&v.id){const g=v.niveau+'|'+v.code;if(vus.has(g))return false;vus.add(g)}return true})}
-  function resume(l){l=lignesAffichees(l||collecter());const b=l.filter(x=>x.niveau==='b').length,w=l.filter(x=>x.niveau==='w').length;
+  /* V39.9.7 (refonte) : un écart employeur chiffré se traite dans l'écran Écarts (statuts nommés), pas ici en double */
+  const affichable=v=>!(root.MHEcarts&&v.source==='employeur'&&v.euros!=null&&v.euros>0);
+  function resume(l){l=lignesAffichees((l||collecter()).filter(affichable));const b=l.filter(x=>x.niveau==='b').length,w=l.filter(x=>x.niveau==='w').length;
     return {total:l.length,b,w,i:l.length-b-w,texte:!l.length?'Rien à vérifier':(b?b+' à corriger':'')+(b&&w?', ':'')+(w?w+' à vérifier':'')+(!b&&!w?l.length+' pour information':'')}}
 
   const SOURCES={journees:'Journées',releve:'Dernier relevé',planning:'14 prochains jours',donnees:'Données',regles:'Règles du transport sanitaire'};
@@ -142,9 +144,9 @@
     return res.map(b=>Array.isArray(b)?(b.length>1?groupe(b):ligne(b[0])):ligne(b));
   }
   function html(){
-    const l=collecter(),r=resume(l);
+    const l=collecter().filter(affichable),r=resume(l);
     let h='<div class="card mh39v" data-k="verifications"><h2>À regarder</h2><p class="mh39v-r" data-k="resume" data-n="'+(r.b?'b':r.w?'w':'ok')+'">'+
-      (r.total?esc(r.texte)+'. Corrige ou dis que c’est bon.':'✅ Rien à regarder : journées, dernier relevé, planning et données en ordre.')+'</p>';
+      (r.total?esc(r.texte)+'. Corrige ou dis que c’est bon.':'Rien à regarder : journées, dernier relevé, planning et données en ordre.')+'</p>';
     if(l.length){
       [['b','À corriger'],['w','À vérifier'],['i','Pour information']].forEach(([n,t])=>{const x=l.filter(y=>y.niveau===n);if(!x.length)return;
         const b=blocs(x);
@@ -181,7 +183,8 @@
     try{
       const sec=document.getElementById('s-analyse');if(!sec)return;css();
       const t=document.createElement('div');t.innerHTML=html();const neuf=t.firstChild,ancien=sec.querySelector('[data-k="verifications"]');
-      if(ancien){if(ancien.innerHTML!==neuf.innerHTML)ancien.replaceWith(neuf)}else sec.insertBefore(neuf,sec.firstChild);
+      const ec=sec.querySelector('[data-k="ecarts-employeur"]');   /* V39.9.7 : sous le panneau Écarts s'il existe */
+      if(ancien){if(ancien.innerHTML!==neuf.innerHTML)ancien.replaceWith(neuf)}else if(ec)ec.after(neuf);else sec.insertBefore(neuf,sec.firstChild);
     }catch(e){console.warn('MesHeures vérifications',e)}
   }
   if(root.document&&root.document.addEventListener){

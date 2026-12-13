@@ -31,11 +31,12 @@ srv.listen(0,async()=>{
       const carte=()=>pg.evaluate(()=>{const c=document.querySelector('#s-reg [data-k="apparence"]');if(!c)return null;const r=c.getBoundingClientRect();
         return {visible:!!c.offsetParent&&r.height>0,hors:!c.closest('details'),tete:[...c.parentNode.children].filter(e=>e.classList.contains('card')||e.tagName==='DETAILS')[0]===c,choix:[...c.querySelectorAll('[data-mh-couleurs]')].map(x=>x.dataset.mhCouleurs+(x.classList.contains('on')?'*':'')+(x.disabled?'!':'')),
           perso:!c.querySelector('[data-k="couleur-perso"]').hidden,modes:c.querySelectorAll('[data-mh-theme]').length}});
-      ok(await pg.evaluate(()=>MHCouleurs.choix())==='mesheures'&&await v('p')==='#7ddb97','par défaut : couleurs MesHeures (vert d’origine), même si le téléphone fournit les siennes');
+      /* V39.9.7 (refonte) : par défaut, palette neutre à accent bleu ; le vert d'origine reste au choix */
+      ok(await pg.evaluate(()=>MHCouleurs.choix())==='instrument'&&await v('p')==='#9db8ff','par défaut : MesHeures neutre, accent bleu (sombre : #9db8ff), même si le téléphone fournit les siennes');
       await pg.evaluate(()=>tab('reg'));await pg.waitForTimeout(800);
       const c1=await carte();
       ok(c1&&c1.visible&&c1.hors&&c1.tete&&c1.modes===3,'Réglages : carte « Apparence » en tête, visible tout de suite (hors groupe replié), Auto / Clair / Sombre');
-      ok(c1&&c1.choix.join(',')===(avecSys?'mesheures*,sobre,ardoise,nuit,violet,bleu,orange,systeme,perso':'mesheures*,sobre,ardoise,nuit,violet,bleu,orange,systeme!,perso'),'9 choix de couleurs ('+(c1&&c1.choix.join(','))+')');
+      ok(c1&&c1.choix.join(',')===(avecSys?'instrument*,mesheures,sobre,ardoise,nuit,violet,bleu,orange,systeme,perso':'instrument*,mesheures,sobre,ardoise,nuit,violet,bleu,orange,systeme!,perso'),'10 choix de couleurs ('+(c1&&c1.choix.join(','))+')');
       ok(await pg.evaluate(()=>getComputedStyle(document.getElementById('mhThemeSettings')||document.body).display)!=='block'||!await pg.evaluate(()=>!!document.getElementById('mhThemeSettings')),'ancienne carte Apparence masquée (pas de doublon)');
       await pg.locator('#s-reg [data-mh-couleurs="sobre"]').click();await pg.waitForTimeout(200);
       const ps=await pg.evaluate(()=>'#'+MHCouleurs.PALETTES.sobre.d.p);
@@ -57,7 +58,7 @@ srv.listen(0,async()=>{
         ok(await fond()==='rgb(14, 20, 21)','fond de page = surface du téléphone');
       }else{
         await pg.evaluate(()=>MHCouleurs.regler('systeme'));
-        ok(await v('p')==='#7ddb97','téléphone sans couleurs : « Fond d’écran » garde MesHeures');
+        ok(await v('p')==='#7ddb97','téléphone sans couleurs : « Fond d’écran » garde le vert MesHeures (repli inchangé)');
       }
       await pg.evaluate(()=>MHCouleurs.regler('mesheures'));
       ok(await v('p')==='#7ddb97','retour à MesHeures');

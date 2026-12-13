@@ -31,7 +31,8 @@ srv.listen(0,async()=>{
       const o=await pg.evaluate(()=>{const h=document.querySelector('#s-home .mh31-home');return [...h.children].filter(e=>e.dataset.k!=='bandeau'/* V39.5.0 : bandeau dessiné en tête (v395-dessins) */).map(e=>e.dataset.k||(e.querySelector('.mh31-eyebrow')||{}).textContent||e.className.split(' ')[0])});
       /* V39.5.2 : « Prochaine action » retirée (doublon de la ligne Vérifications de « Ma paie ») */
       const sv=o.indexOf('prochain-service'),od=o.filter(x=>x!=='prochain-service');
-      ok(od[1]==='ma-quatorzaine'&&od[2]==='ma-paie'&&od[3]==='tout-le-detail'&&(sv<0||sv===3),'ordre : journée, ma quatorzaine, ma paie, (prochain service), tout le détail : '+JSON.stringify(o));
+      const od2=od.filter(x=>x!=='ecarts-accueil'&&x!=='verifications');   /* V39.9.7 : écarts et points à corriger, seulement s'il y en a */
+      ok(od2[1]==='ma-quatorzaine'&&od2[2]==='ma-paie'&&od2[3]==='tout-le-detail','ordre : journée, ma quatorzaine, ma paie, (écarts, vérifications, prochain service), détail du calcul : '+JSON.stringify(o));
       const det=await pg.evaluate(()=>{const d=document.querySelector('[data-k="tout-le-detail"]');return {open:d.open,txt:d.textContent}});
       ok(!det.open&&/SMART CONTROL/i.test(det.txt)&&/PILOTAGE/.test(det.txt)&&/INTELLIGENCE/.test(det.txt)&&/Compteur heures/i.test(det.txt),'« Tout le détail » replié, avec Smart Control, Pilotage, Intelligence, Compteur heures (rien de supprimé)');
       const q=await pg.evaluate(()=>{const q=MH31.quatorzaine(),t=document.querySelector('[data-k="ma-quatorzaine"]').innerText;return {q,t}});
@@ -39,21 +40,23 @@ srv.listen(0,async()=>{
       /* V39.5.2 : relevé en cours = deux chiffres distincts : « fin prévue » en grand, « À ce jour » (= widget) dessous */
       const p=await pg.evaluate(()=>{const r=MHWidget.donnees().releve,E=MHPaieBulletin.estimations(r.debut),t=document.querySelector('[data-k="ma-paie"]').innerText;
         return {r,t:t.replace(/[  ]/g,' '),fin:E.fin.net,al:MHPlanningAvenir.alertes().length}});
-      const fr=c=>Math.round(c).toLocaleString('fr-FR').replace(/[  ]/g,' ');
+      /* V39.9.7 (refonte) : net à ce jour en grand (= widget), fin de relevé prévue dessous, au centime ; plus de ligne de contrôle
+         ni d'alertes dans la carte (contrôle : écran Paie ; alertes du planning : bloc de la journée) */
+      const fr=n=>n.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,' ');   /* p.t : espaces insécables déjà ramenés à des espaces */
       const net=fr(p.r.totalCents/100),fin=fr(p.fin);
-      ok(p.r.debut==='2026-09-21'&&p.t.includes(fin+' €')&&/fin prévue/.test(p.t),'ma paie : en grand, net de fin de relevé prévue ('+fin+' €)');
-      ok(p.t.includes('À ce jour : '+net+' €'),'ma paie : « À ce jour » = net du widget pour les heures faites ('+net+' €)');
-      ok(/Dernier relevé 24\/08 → 20\/09/.test(p.t)&&(p.al?/prochains jours/.test(p.t):!/14 prochains jours/.test(p.t)),'ma paie : contrôle du dernier relevé ; ligne des 14 prochains jours seulement s’il y a une alerte');
+      ok(p.r.debut==='2026-09-21'&&p.t.includes(net+' €')&&/net à ce jour/.test(p.t),'ma paie : en grand, net à ce jour = widget ('+net+' €)');
+      ok(p.t.includes(fin+' € net')&&/Fin du relevé prévue/.test(p.t),'ma paie : fin du relevé prévue ('+fin+' €)');
+      ok(!/Dernier relevé/.test(p.t)&&!/prochains jours/.test(p.t),'ma paie : un seul sujet (ni contrôle, ni alertes)');
       await pg.locator('[data-k="tout-le-detail"] > summary').click();await pg.waitForTimeout(200);
       ok(await pg.evaluate(()=>localStorage.getItem('mh38_accueil_detail')==='1'),'détail ouvert : état retenu');
       await pg.evaluate(()=>MH31.renderHome&&MH31.renderHome());await pg.evaluate(()=>{mhRefresh&&mhRefresh('test')});await pg.waitForTimeout(300);
       ok(await pg.evaluate(()=>document.querySelector('[data-k="tout-le-detail"]').open),'après un nouveau rendu : toujours ouvert');
-      await pg.locator('[data-k="ma-paie"] [data-k="controle"]').click();await pg.waitForTimeout(500);
-      ok(await pg.evaluate(()=>DB.per.start==='2026-08-24'&&document.getElementById('s-paie').classList.contains('on')),'lien du contrôle : écran Paie sur le relevé 24/08');
+      await pg.evaluate(()=>MHAccueil38.controle('2026-08-24'));await pg.waitForTimeout(500);
+      ok(await pg.evaluate(()=>DB.per.start==='2026-08-24'&&document.getElementById('s-paie').classList.contains('on')),'contrôle du relevé : écran Paie sur le relevé 24/08');
       await pg.evaluate(()=>tab('home'));await pg.waitForTimeout(300);
-      /* V39.5.2 : la ligne des 14 prochains jours n'existe que s'il y a une alerte */
-      if(await pg.evaluate(()=>!!document.querySelector('[data-k="ma-paie"] [data-k="alertes"]'))){
-        await pg.locator('[data-k="ma-paie"] [data-k="alertes"]').click();await pg.waitForTimeout(900);
+      /* V39.9.7 : les alertes des 14 prochains jours sont dans le bloc de la journée (E5), seulement s'il y en a */
+      if(await pg.evaluate(()=>!!document.querySelector('#s-home [data-k="limites"] [data-k="alertes"]'))){
+        await pg.locator('#s-home [data-k="alertes"]').click();await pg.waitForTimeout(900);
         ok(await pg.evaluate(()=>!!document.querySelector('#s-prevu [data-k="planning-avenir"]')||!!document.querySelector('#s-prevu')),'lien des alertes : Planning, vue Prévu');
       }else ok(await pg.evaluate(()=>MHPlanningAvenir.alertes().length===0),'pas d’alerte sur 14 jours : pas de ligne');
       ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}

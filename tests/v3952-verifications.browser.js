@@ -48,7 +48,8 @@ srv.listen(0,async()=>{
     ok(!r.l.some(x=>/^ROMI_TTE/.test(x.id||'')),'« Heures différentes du ROMI1 » (Smart Control) pas répétée');
     const cf=r.l.filter(x=>x.src==='regles');
     ok(cf.length===1&&cf[0].d.startsWith('récent'),'règles : la période du 01/12/2025 (déjà payée) n’est plus listée, celle du 16/11/2026 oui');
-    ok(r.res.total===3&&r.res.w===3&&r.res.texte==='3 à vérifier','résumé = lignes affichées : relevé, pause (2 jours = 1 ligne), règle ('+r.res.texte+')');
+    /* V39.9.7 : une pause courte est une information (jamais orange) */
+    ok(r.res.total===3&&r.res.w===2&&r.res.i===1&&r.res.texte==='2 à vérifier','résumé = lignes affichées : relevé et règle à vérifier, pause (2 jours = 1 ligne) pour information ('+r.res.texte+')');
     ok(!errs.length,'aucune erreur JavaScript'+(errs.length?' : '+errs.join(' | '):''));
     await ctx.close();
   }catch(e){console.log('FAIL  exception : '+e.stack);fails++}

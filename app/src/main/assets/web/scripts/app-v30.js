@@ -5,7 +5,7 @@
 (function(){
   'use strict';
 
-  const V='39.9.6';
+  const V='39.9.7';
   const SECTIONS=['home','jour','mois','paie','analyse','audit','bul','romi','reg','prevu'];   // V37.2 : « prevu » = planning prévisionnel
   const q=s=>document.querySelector(s);
   const el=id=>document.getElementById(id);
@@ -109,7 +109,7 @@
       document.querySelectorAll('[data-live-pause]').forEach(x=>x.textContent=fmt(r?.pz||0));
       document.querySelectorAll('[data-live-start]').forEach(x=>x.textContent=d.deb||'—');
       document.querySelectorAll('[data-live-end]').forEach(x=>x.textContent=d.fin||(live?'En cours':'—'));
-      document.querySelectorAll('[data-live-action]').forEach(x=>{x.textContent=live?'■ Arrêter le service':'▶ Démarrer le service';x.classList.toggle('stop',live)});
+      document.querySelectorAll('[data-live-action]').forEach(x=>{x.textContent=live?'Arrêter le service':'Démarrer le service';x.classList.toggle('stop',live)});
       document.querySelectorAll('[data-live-action]').forEach(x=>{x.onclick=()=>this.toggle();});
       const note=live&&r?.pz===0&&r?.tte>=360?'Pause de 20 min à prévoir':'Calcul automatique · synchronisé avec la journée';
       document.querySelectorAll('[data-live-note]').forEach(x=>x.textContent=note);
@@ -149,7 +149,7 @@
   /* ---------- Shared compact components ---------- */
   function liveCard(compact=false){
     return `<div class="mh30-live ${compact?'compact':''}">
-      <div class="mh30-live-top"><div><span class="mh30-kicker">SERVICE · TEMPS RÉEL</span><div class="mh30-live-state" data-live-state>—</div></div><button class="mh30-live-btn" data-live-action>▶ Démarrer le service</button></div>
+      <div class="mh30-live-top"><div><span class="mh30-kicker">SERVICE · TEMPS RÉEL</span><div class="mh30-live-state" data-live-state>—</div></div><button class="mh30-live-btn" data-live-action>Démarrer le service</button></div>
       <div class="mh30-live-main"><strong data-live-clock>0h00</strong><div class="mh30-live-meta"><span>TTE <b data-live-tte>0h00</b></span><span>Amplitude <b data-live-amp>0h00</b></span><span>Pause <b data-live-pause>0h00</b></span></div></div>
       <div class="mh30-live-foot"><span>Début <b data-live-start>—</b> · Fin <b data-live-end>En cours</b></span><span data-live-note>Calcul automatique · synchronisé avec la journée</span></div>
     </div>`;
@@ -202,7 +202,7 @@
   function buildAnalysis(){
     if(el('s-analyse'))return;
     const sec=document.createElement('section');sec.id='s-analyse';
-    sec.innerHTML=`<div class="mh30-shell"><header class="mh30-pagehead"><div><span class="mh30-kicker">MESHEURES · ANALYSE</span><h2>Centre de pilotage</h2><p>Une seule vue pour les tendances, risques et droits à vérifier.</p></div></header><div id="mh30Analysis"></div><div class="mh30-tools"><button onclick="tab('audit')">🛡️ Contrôle légal · Dossier</button><button onclick="tab('bul')">📄 Bulletin</button><button onclick="tab('romi')">📋 ROMI1</button><button onclick="tab('reg')">⚙ Réglages</button></div></div>`;
+    sec.innerHTML=`<div class="mh30-shell"><header class="mh30-pagehead"><div><span class="mh30-kicker">MESHEURES · ANALYSE</span><h2>Centre de pilotage</h2><p>Une seule vue pour les tendances, risques et droits à vérifier.</p></div></header><div id="mh30Analysis"></div><div class="mh30-tools"><button onclick="tab('audit')">Contrôle légal · Dossier</button><button onclick="tab('bul')">Bulletin</button><button onclick="tab('romi')">ROMI1</button><button onclick="tab('reg')">Réglages</button></div></div>`;
     const main=document.querySelector('main');const pay=el('s-paie');main.insertBefore(sec,pay?.nextSibling||null);
   }
   function renderAnalysis(){
@@ -235,7 +235,7 @@
     /* V37.7.0 : 5 onglets (Material 3) ; Prévu est dans Planning (bascule Réel / Prévu en haut des deux écrans). */
     const ic=(n,o)=>window.MHIcone?window.MHIcone(n,o):'';
     const b=(t,n,l)=>'<button data-nav-tab="'+t+'" onclick="tab(\''+t+'\')"><span class="mh377-pill">'+ic(n)+'</span><span>'+l+'</span></button>';
-    nav.innerHTML=b('home','home','Accueil')+b('jour','edit','Saisie')+b('mois','calendar_month','Planning')+b('paie','euro','Paie')+b('analyse','monitoring','Analyse');
+    nav.innerHTML=b('home','home','Accueil')+b('jour','edit','Saisie')+b('mois','calendar_month','Planning')+b('paie','euro','Paie')+b('analyse','monitoring','Écarts');
     syncNav30();
   }
 
@@ -287,7 +287,7 @@
   }
 
   function liveCard(){return `<div class="mh30-live" id="mh30Live">
-    <div class="mh30-live-top"><div><span class="mh30-kicker">SERVICE · TEMPS RÉEL</span><div class="mh30-live-state" data-live-state>—</div></div><button class="mh30-live-btn" data-live-action>▶ Démarrer le service</button></div>
+    <div class="mh30-live-top"><div><span class="mh30-kicker">SERVICE · TEMPS RÉEL</span><div class="mh30-live-state" data-live-state>—</div></div><button class="mh30-live-btn" data-live-action>Démarrer le service</button></div>
     <div class="mh30-live-main"><strong data-live-clock>0h00</strong><div class="mh30-live-meta"><span>TTE <b data-live-tte>0h00</b></span><span>Amplitude <b data-live-amp>0h00</b></span><span>Pause <b data-live-pause>0h00</b></span></div></div>
     <div class="mh30-live-foot"><span>Début <b data-live-start>—</b> · Fin <b data-live-end>En cours</b></span><span data-live-note>Calcul automatique · synchronisé avec la journée</span></div>
   </div>`}
@@ -415,8 +415,8 @@
   function boot(){
     if(booted)return; booted=true;
     document.documentElement.dataset.mhVersion=V;
-    if($('mhVersion'))$('mhVersion').textContent='V39.9.6';
-    document.title='MesHeures V39.9.6';
+    if($('mhVersion'))$('mhVersion').textContent='V39.9.7';
+    document.title='MesHeures V39.9.7';
     patchSave();
     if(window.__mh30PendingRefresh){ const pending=window.__mh30PendingRefresh; delete window.__mh30PendingRefresh; schedule(pending); }
     /* V30 est l’unique propriétaire du runtime. */
@@ -474,7 +474,7 @@
    (3) l'enregistrement passait par <a download>, ignoré par le WebView Android : aucun fichier.
    Désormais : données et mise en page par MHDossier (app-v37-dossier.js, lecture seule, moteur existant),
    enregistrement par le pont natif binaire (mhDownloadBinary). window.DB n'est pas réactivé. */
-const PDF_V='39.9.6';
+const PDF_V='39.9.7';
 async function sha(bytes){const h=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function keypair(){const k='mh30-signing-key';return new Promise((resolve,reject)=>{const r=indexedDB.open('mesheures-v30-keys',1);r.onupgradeneeded=()=>{try{r.result.createObjectStore('keys')}catch(e){}};r.onerror=()=>reject(r.error);r.onsuccess=async()=>{try{const db=r.result,tx=db.transaction('keys','readonly'),st=tx.objectStore('keys'),g=st.get(k);g.onsuccess=async()=>{if(g.result){resolve(g.result);return}const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);const pub=await crypto.subtle.exportKey('jwk',kp.publicKey),priv=await crypto.subtle.exportKey('jwk',kp.privateKey);const w=db.transaction('keys','readwrite');w.objectStore('keys').put({pub,priv},k);resolve({pub,priv})}}catch(e){reject(e)}}})}
 async function sign(hash){const kp=await keypair();const priv=await crypto.subtle.importKey('jwk',kp.priv,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},priv,new TextEncoder().encode(hash));return {algorithm:'ECDSA-P256-SHA256',hashAlgorithm:'SHA-256',hash,signature:btoa(String.fromCharCode(...new Uint8Array(sig))),publicKeyJwk:kp.pub,signedAt:new Date().toISOString(),note:'Signature detachee du PDF; verifier avec la cle publique et l empreinte SHA-256.'}}

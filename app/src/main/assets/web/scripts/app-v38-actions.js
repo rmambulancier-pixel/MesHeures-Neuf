@@ -127,8 +127,8 @@
   function barre(st){
     if(!st.actif)return '';
     return st.enPause
-      ?'<button type="button" data-k="reprendre" onclick="MHActions.reprendre()">▶ Reprendre</button><span><b>En pause depuis '+esc(st.depuis)+'</b><br>Elle sera déduite du temps de travail à la reprise.</span>'
-      :'<button type="button" class="g" data-k="pause" onclick="MHActions.pause()">⏸ Pause</button>'+(dernierResume?'<span data-k="resume">Repris : '+esc(dernierResume)+'.</span>':'');
+      ?'<button type="button" data-k="reprendre" onclick="MHActions.reprendre()">Reprendre</button><span><b>En pause depuis '+esc(st.depuis)+'</b><br>Elle sera déduite du temps de travail à la reprise.</span>'
+      :'<button type="button" class="g" data-k="pause" onclick="MHActions.pause()">Pause</button>'+(dernierResume?'<span data-k="resume">Repris : '+esc(dernierResume)+'.</span>':'');
   }
   function rendre(){
     try{
