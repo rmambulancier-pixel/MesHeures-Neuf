@@ -139,6 +139,8 @@
     '.mh38c .mh38c-b button{margin-top:8px;width:100%;min-height:44px}'+
     '.mh38c .mh38c-j{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}'+
     '.mh38c .mh38c-j:first-of-type{border-top:none}.mh38c .mh38c-j button{min-height:40px;padding:6px 10px;font-size:12.5px;margin:0}'+
+    /* V39.5.2 : rien à comparer = une seule ligne (pas de tableau de tirets) */
+    '.mh38c[data-niveau="nc"] table,.mh38c[data-niveau="nc"] .mh38c-src{display:none}.mh38c[data-niveau="nc"] h2{font-size:16px}'+
     '.mh38c .mh38c-j span{color:var(--dim);font-size:12px}.mh38c .mh38c-src{font-size:12px;color:var(--dim);margin:8px 0 0}';
     document.head.appendChild(s)}
   const val=(l,v)=>!num(v)?'—':l.unite==='min'?hm(v):l.unite==='eur'?eur(v):String(v);

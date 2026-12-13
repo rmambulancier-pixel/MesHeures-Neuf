@@ -27,7 +27,7 @@
       '<span class="mh38h-big">'+hm(q.actual)+' <small>/ '+hm(q.objective)+'</small></span></div>'+
       '<div class="mh31-bar"><i style="width:'+pct.toFixed(1)+'%"></i></div>'+
       '<div class="mh31-bar-cap"><span>'+(hs>0?'HS 25'+NB+'% '+hm(q.h25)+' · HS 50'+NB+'% '+hm(q.h50):'Restant '+hm(q.gap)+' avant HS')+'</span>'+
-      (q.brut!=null&&Number.isFinite(Number(q.brut))?'<span>'+eur(Number(q.brut)*100)+' brut</span>':'')+'</div></div>';
+      '</div></div>'; /* V39.5.2 : brut retiré (doublon de la carte Ma paie) */
   }
 
   function paie(){
@@ -37,10 +37,13 @@
     if(!r&&!c&&!al.length)return '';
     let h='<div class="mh31-card mh38h" data-k="ma-paie"><div class="mh31-card-head"><div><span class="mh31-eyebrow">MA PAIE</span><b>'+
       (r?dC(r.debut)+' → '+dC(r.fin):'Relevé en cours')+'</b></div>';
+    /* V39.5.2 : deux chiffres bien distincts, mêmes que l'écran Paie (MHPaieBulletin.estimations) */
+    const E=r?safe(()=>root.MHPaieBulletin.estimations(r.debut),null):null;
     if(r&&r.bulletinNetCents!=null)h+='<span class="mh38h-big" data-k="net">'+eur(r.bulletinNetCents)+'<small> net payé</small></span>';
+    else if(E&&E.fin.net!=null)h+='<span class="mh38h-big" data-k="net">'+eur(Math.round(E.fin.net*100))+'<small> '+(E.termine?'net estimé':'fin prévue')+'</small></span>';
     else if(r&&r.totalCents!=null)h+='<span class="mh38h-big" data-k="net">'+eur(r.totalCents)+'<small> net estimé</small></span>';
     h+='</div>';
-    if(r&&r.brutCents!=null)h+='<div class="mh31-bar-cap"><span>Brut estimé '+eur(r.brutCents)+(r.provisoire?' · relevé en cours':'')+'</span><span>TTE '+hm(r.tteMin)+'</span></div>';
+    if(E&&!E.termine&&r.bulletinNetCents==null&&E.aCeJour.net!=null)h+='<div class="mh31-bar-cap" data-k="a-ce-jour"><span>À ce jour : <b>'+eur(Math.round(E.aCeJour.net*100))+'</b> net pour '+hm(E.aCeJour.tte)+' faites</span><span>fin prévue le '+dC(r.fin)+'</span></div>';
     if(r&&r.totalCents==null&&r.bulletinNetCents==null)h+='<div class="mh31-note">Net : règle le coefficient du net dans Réglages.</div>';
     const ligne=(ton,txt,go,k)=>'<button type="button" class="mh38h-l" data-ton="'+ton+'" data-k="'+k+'" onclick="'+go+'"><span>'+txt+'</span><em>›</em></button>';
     if(c){
@@ -50,7 +53,7 @@
       h+=ligne(c.niveau==='ecart'?'warn':c.niveau==='ok'?'ok':'info',esc(t),"MHAccueil38.controle('"+c.periode.debut+"')",'controle');
     }
     const rouges=al.filter(a=>a.niveau==='b').length;
-    h+=ligne(rouges?'bad':al.length?'warn':'ok',al.length?(rouges?'🔴 ':'🟠 ')+al.length+' alerte'+(al.length>1?'s':'')+' sur les 14 prochains jours : '+esc(al[0].texte):'✅ 14 prochains jours : repos, amplitude et 48 h respectés',
+    if(al.length)h+=ligne(rouges?'bad':al.length?'warn':'ok',al.length?(rouges?'🔴 ':'🟠 ')+al.length+' alerte'+(al.length>1?'s':'')+' sur les 14 prochains jours : '+esc(al[0].texte):'✅ 14 prochains jours : repos, amplitude et 48 h respectés',
       'MHAccueil38.planning()','alertes');
     /* V39 : une ligne vers la liste unique des Vérifications (onglet Analyse) */
     const v=safe(()=>root.MHVerifications.resume(),null);

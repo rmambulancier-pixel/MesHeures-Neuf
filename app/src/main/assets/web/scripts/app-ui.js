@@ -125,8 +125,10 @@ function dupliConfirm(){
 function renderDay(){
   const k=curDate,d=gd(k),r=cd(k);
   const isF=isFerie(k),isD=dowN(k)===0;
-  $('dLbl').textContent=dow(k).toUpperCase()+' '+k.slice(8)+' '+MON[+k.slice(5,7)-1]+' '+k.slice(0,4)
-    +(isF?' ☀️':'')+(isD&&!isF?' 🔵':'')+(k===today()?' • auj.':'');
+  /* V39.5.2 : « Dimanche 13 décembre », année seulement si ce n'est pas l'année en cours ; férié et aujourd'hui en mots, sans émoji */
+  {const _j=new Date(k+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long'}),_y=k.slice(0,4)!==today().slice(0,4)?' '+k.slice(0,4):'';
+    $('dLbl').innerHTML=esc(_j.charAt(0).toUpperCase()+_j.slice(1)+' '+(+k.slice(8))+' '+MON[+k.slice(5,7)-1]+_y)+
+      ((isF||k===today())?'<small class="mh395-dl">'+[k===today()?'aujourd’hui':'',isF?'férié':''].filter(Boolean).join(' · ')+'</small>':'');}
   const TYPES={
   T:'Travail',
   REPOS:'Repos',
@@ -175,7 +177,10 @@ function renderDay(){
   const stateClass=d.t==='T'?'ok':d.t==='REPOS'?'mut':d.t==='NUIT'?'pur':'warn';
   /* V37.6.0 : service programmé (journée future ou programmation existante), module app-v376-programmation.js */
   let progCarte='';try{progCarte=(window.MHProgrammation&&window.MHProgrammation.carte(k))||''}catch(e){console.warn('MesHeures programmation',e)}
-  $('dWork').innerHTML=`${progCarte}<div class="day-state ${stateClass}"><span>${stateLabel}</span>${r.al.length?`<b>⚠️ ${r.al.length} alerte${r.al.length>1?'s':''}</b>`:''}</div>${h}`;
+  /* V39.5.2 : sans programmation en cours, un jour non travaillé replie la programmation ; ouverte d'office pour un jour à venir
+     (c'est là qu'elle sert), repliée aujourd'hui (« Démarrer le service » sur l'Accueil) */
+  if(progCarte&&!d.prog&&d.t!=='T'&&d.t!=='NUIT')progCarte='<details class="mh395-prog" data-k="programmer"'+(k>today()?' open':'')+'><summary>Programmer un service</summary>'+progCarte+'</details>';
+  $('dWork').innerHTML=`${progCarte}${(d.t==='T'||d.t==='NUIT'||r.al.length)?`<div class="day-state ${stateClass}"><span>${stateLabel}</span>${r.al.length?`<b>⚠️ ${r.al.length} alerte${r.al.length>1?'s':''}</b>`:''}</div>`:''}${h}`;
   $('dNote').value=d.note||'';
   $('dKpi').innerHTML=[
     ['Amplitude',F(r.amp)],['TTE',F(r.tte)],['Pauses',F(r.pz)],

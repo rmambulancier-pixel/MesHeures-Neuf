@@ -12,7 +12,7 @@
  */
 (function(root){
   'use strict';
-  const V='1.0.0';
+  const V='1.1.0';
   const safe=(f,d)=>{try{return f()}catch(e){return d}};
   const num=v=>v!==null&&v!==''&&v!==undefined&&Number.isFinite(Number(v));
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -30,6 +30,38 @@
   function brut(G){
     if(!G)return null;
     return brutOf(Object.assign({},G,{nor:baseMensuelleMin()}));
+  }
+
+  /* ---------- 1 bis. deux estimations, bien séparées (V39.5.2) ----------
+     À ce jour : ce que valent les heures déjà faites (moteur brutOf, heures normales = heures faites).
+     Fin de relevé prévue : comme le bulletin (salaire de base mensuel) avec les heures sup. projetées : par quatorzaine,
+     heures déjà comptées + services prévus restants (calendrier Prévu : durée connue), même règle que le moteur
+     (base × 2 semaines, HS 25 % jusqu'à S.pl heures, HS 50 % au-delà). Lecture seule. */
+  const vide=d=>!!d&&d.t==='REPOS'&&!d.deb&&!d.fin&&!d.note&&!(Array.isArray(d.p)&&d.p.length);
+  function prevu(k){
+    if(safe(()=>root.MHProgrammation&&root.MHProgrammation.service(k),null))return {tte:0};
+    const d=DB.days[k];if(d&&!vide(d))return null;
+    const idx=safe(()=>root.MHPrevuCalendrier.index(),null),e=idx&&idx.get(k);
+    if(!e||e.etat==='conflit'||!Array.isArray(e.valeurs)||!e.valeurs.length)return null;
+    const v=e.valeurs[0];if(safe(()=>root.MHComparaison.naturePrevu(v).nature,null)!=='travail')return null;
+    const t=Number(v.dureeMin);return {tte:t>0?t:0};
+  }
+  function estimations(start,nb){
+    const p=start?{start,nb:nb||2,end:addD(start,(nb||2)*14-1)}:pp(DB.per.start);
+    const R=safe(()=>calcPer(p.start,p.nb||2),null);if(!R)return null;
+    const G=R.G,S=DB.s,auj=today(),termine=p.end<auj,coef=Number(S.net)>0;
+    const ajd=brutOf(G);
+    let jours=0,inconnus=0,minutes=0;
+    const Q=R.Q.map((o,i)=>{let plus=0;const a=addD(p.start,i*14);
+      for(let j=0;j<14;j++){const k=addD(a,j);if(k<=auj)continue;const f=prevu(k);if(!f)continue;jours++;if(f.tte>0){plus+=f.tte;minutes+=f.tte}else inconnus++}
+      const N=S.base*120,seuil=o.seuil+plus;
+      return {h25:Math.min(Math.max(seuil-N,0),S.pl*60),h50:Math.max(seuil-N-S.pl*60,0)}});
+    const Gp=Object.assign({},G,{h25:Q.reduce((t,q)=>t+q.h25,0),h50:Q.reduce((t,q)=>t+q.h50,0),trav:G.trav+jours});
+    Gp.hab=Gp.trav*S.hab;
+    const fin=brut(Gp);
+    return {periode:p,termine,coef,
+      aCeJour:{brut:ajd.tot,net:coef?ajd.netEst:null,tte:G.tte,trav:G.trav},
+      fin:{brut:fin.tot,net:coef?fin.netEst:null,jours,inconnus,minutes,h25:Gp.h25,h50:Gp.h50}};
   }
 
   /* ---------- 2. relevés réels ---------- */
@@ -75,18 +107,30 @@
     const d=donnees(),p=d.p,net=d.net,b=d.brut;
     const bulNet=net&&num(net.ref)?net.ref:null,mhNet=d.B&&Number(safe(()=>DB.s.net,0))>0?d.B.netEst:null;
     const segs=[];for(let i=0;i<(p.nb||2);i++){const a=addD(p.start,14*i),z=addD(a,13);segs.push('<span>'+dC(a)+' → '+dC(z)+'</span>')}
+    const E=safe(()=>estimations(p.start,p.nb),null);
     let h='<div class="card mh395p" data-k="paie-simple">'+
-      '<div class="mh395p-seg" data-n="'+(p.nb||2)+'">'+segs.join('')+'</div>'+
-      '<div class="mh395p-hero"><div><small>'+(bulNet!=null?'Net payé, selon le bulletin':'Net estimé par MesHeures')+'</small>'+
-        '<b data-k="net">'+eur(bulNet!=null?bulNet:mhNet)+'</b>'+
-        (bulNet!=null?'<small>MesHeures : '+eur(mhNet)+'</small>':'<small>Calculé comme le bulletin</small>')+'</div>'+fiche()+'</div>';
+      '<div class="mh395p-seg" data-n="'+(p.nb||2)+'">'+segs.join('')+'</div>';
+    if(bulNet!=null){
+      h+='<div class="mh395p-hero" data-k="bulletin"><div><small>Net payé, selon le bulletin</small><b data-k="net">'+eur(bulNet)+'</b>'+
+        '<small>MesHeures : '+eur(E&&E.fin.net)+'</small></div>'+fiche()+'</div>';
+    }else if(E&&E.termine){
+      h+='<div class="mh395p-hero" data-k="termine"><div><small>Relevé terminé · net estimé</small><b data-k="net">'+eur(E.fin.net)+'</b>'+
+        '<small>Calculé comme le bulletin, en attente du bulletin</small></div>'+fiche()+'</div>';
+    }else if(E){
+      const auj=today();
+      h+='<div class="mh395p-hero" data-k="fin-prevue"><div><small>Fin de relevé prévue · '+dC(p.end)+'</small><b data-k="net">'+eur(E.fin.net)+'</b>'+
+        '<small>net, si le planning est tenu : salaire de base + heures sup. prévues</small></div>'+fiche()+'</div>'+
+        '<div class="mh395p-ajd" data-k="a-ce-jour"><div><small>À ce jour · '+dC(auj)+'</small><b>'+eur(E.aCeJour.net)+'</b></div>'+
+        '<p>net pour les '+hm(E.aCeJour.tte)+' déjà faites ('+E.aCeJour.trav+' jour'+(E.aCeJour.trav>1?'s':'')+')'+
+        (E.fin.jours?' · '+E.fin.jours+' service'+(E.fin.jours>1?'s':'')+' prévu'+(E.fin.jours>1?'s':'')+' d’ici le '+dC(p.end)+(E.fin.inconnus?' (dont '+E.fin.inconnus+' sans durée)':''):' · aucun service prévu d’ici le '+dC(p.end))+'</p></div>';
+      if(!E.coef)h+='<p class="mh395p-n">Net : règle le coefficient du net dans Réglages.</p>';
+    }
     const m=(x,f)=>x&&num(x.mh)?f(x.mh):'—',r=(x,f)=>x&&num(x.ref)?f(x.ref):'—';
-    h+='<div class="mh395p-t"><div class="mh395p-l mh395p-th"><span></span><span>Bulletin</span><span>MesHeures</span></div>'+
+    if(bulNet!=null||(b&&num(b.ref)))h+='<div class="mh395p-t"><div class="mh395p-l mh395p-th"><span></span><span>Bulletin</span><span>MesHeures</span></div>'+
       ligne('Brut',r(b,eur),d.B?eur(Math.round(d.B.tot*100)/100):'—','h')+
       ligne('Salaire de base','—'!==r(b,eur)?h100(baseMensuelleMin()):'—',h100(baseMensuelleMin()),'m')+
       ligne('Heures sup. 25'+NB+'%',r(d.hs25,hm),m(d.hs25,hm),'m')+
-      ligne('Heures sup. 50'+NB+'%',r(d.hs50,hm),m(d.hs50,hm),'b')+'</div>'+
-      '<p class="mh395p-n">Calcul comme le bulletin : salaire de base de '+h100(baseMensuelleMin())+', plus les heures sup. de chaque quatorzaine.</p>';
+      ligne('Heures sup. 50'+NB+'%',r(d.hs50,hm),m(d.hs50,hm),'b')+'</div>';
     /* ce qui ne colle pas : TTE MesHeures / ROMI1 */
     const t=d.tte,id='PAIE_TTE|'+p.start,ctx=t?t.mh+'/'+t.ref:'';
     if(t&&num(t.mh)&&num(t.ref)&&t.statut==='ecart'&&!safe(()=>root.MHVu.vu(id,ctx),false)){
@@ -99,6 +143,7 @@
     }
     /* documents */
     const romi=d.c&&d.c.sources&&d.c.sources.romi&&d.c.sources.romi.statut!=='absent',bul=d.c&&d.c.sources&&d.c.sources.bulletin;
+    if(E&&!E.termine&&!romi&&!bul)return h+'</div>'; /* relevé en cours : ROMI1 et bulletin viendront à la fin */
     h+='<div class="mh395p-docs">'+
       '<div data-ok="'+(romi?1:0)+'"><span>ROMI1 du '+dC(p.start)+' au '+dC(p.end)+'</span><em>'+(romi?'enregistré':'à ajouter')+'</em></div>'+
       '<div data-ok="'+(bul?1:0)+'"><span>Bulletin de '+esc(d.mois)+'</span><em>'+(bul?'enregistré':'à ajouter')+'</em></div></div>';
@@ -122,8 +167,10 @@
     '.mh395p-seg span{background:var(--m-sec);color:var(--m-onsec);border-radius:6px;padding:8px 0;text-align:center;font-size:12.5px;font-weight:600}'+
     '.mh395p-seg span:first-child{border-radius:14px 6px 6px 14px}.mh395p-seg span:last-child{border-radius:6px 14px 14px 6px}.mh395p-seg span:only-child{border-radius:14px}'+
     '.mh395p-hero{display:flex;align-items:center;gap:8px;background:var(--m-pc);color:var(--m-onpc);border-radius:28px;padding:16px 16px 16px 20px}'+
-    '.mh395p-hero>div{flex:1;min-width:0}.mh395p-hero small{display:block;font-size:13px;font-weight:600}.mh395p-hero b{display:block;font-size:36px;font-weight:800;letter-spacing:-1px;line-height:1.1;margin:2px 0 4px}'+
-    '.mh395p-fiche{width:96px;height:88px;flex:none}'+
+    '.mh395p-hero>div{flex:1;min-width:0}.mh395p-hero small{display:block;font-size:13px;font-weight:600}.mh395p-hero b{display:block;font-size:clamp(22px,7.6vw,32px);font-weight:800;letter-spacing:-1px;line-height:1.1;margin:2px 0 4px}'+
+    '.mh395p-fiche{width:clamp(56px,18vw,84px);height:auto;flex:none}.mh395p-hero b{white-space:nowrap}'+
+    '.mh395p-ajd{background:var(--m-s2);border-radius:24px;padding:14px 18px}.mh395p-ajd small{display:block;font-size:13px;font-weight:700;color:var(--m-onv)}'+
+    '.mh395p-ajd b{display:block;font-size:clamp(20px,6.4vw,26px);white-space:nowrap;font-weight:800;margin:2px 0}.mh395p-ajd p{margin:0;font-size:13px;color:var(--m-onv);line-height:1.4}'+
     '.mh395p-t{display:flex;flex-direction:column;gap:3px}.mh395p-l{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:baseline;background:var(--m-s1);padding:12px 14px;border-radius:6px;font-size:14px}'+
     '.mh395p-l>span:not(:first-child){text-align:right}.mh395p-l>span:first-child{font-weight:600}.mh395p-l[data-pos="h"]{border-radius:22px 22px 6px 6px}.mh395p-l[data-pos="b"]{border-radius:6px 6px 22px 22px}'+
     '.mh395p-th{background:none;padding:0 14px;font-size:11px;font-weight:700;color:var(--m-onv);text-transform:uppercase}'+
@@ -136,7 +183,7 @@
     '.mh395p-docs>div:first-child{border-radius:20px 20px 6px 6px}.mh395p-docs>div:last-child{border-radius:6px 6px 20px 20px}.mh395p-docs em{font-style:normal;font-weight:700;color:var(--m-onv)}.mh395p-docs [data-ok="1"] em{color:var(--m-p)}';
     document.head.appendChild(s)}
 
-  root.MHPaieBulletin={version:V,brut,baseMensuelleMin,aligner,allerA,html,poser,cestBon,voirJours};
+  root.MHPaieBulletin={version:V,brut,estimations,baseMensuelleMin,aligner,allerA,html,poser,cestBon,voirJours};
   function brancher(){css();envelopper();if((root.curTab||'')==='paie')safe(()=>renderPay())}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',brancher,{once:true});else brancher();
 })(window);

@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const V = '39.5.1';
+  const V = '39.5.2';
   const WORK = ['T', 'NUIT'];
   const WINDOW_DAYS = 28;
   const NB = '\u00a0';
@@ -485,7 +485,7 @@
       main = { tone: 'ok', icon: '✓', title: 'Aucune action nécessaire', text: 'Dossier à jour, aucun service planifié à venir.', go: goTab('mois') };
     }
 
-    return { main, then: main !== service ? service : null };
+    return { main, then: main !== service ? service : null, service };
   }
 
   /* ------------------------------------------------------------------ */
@@ -630,6 +630,14 @@
     '</div>';
   }
 
+  /* V39.5.2 : Accueil allégé : seul le prochain service (programmé, prévu ou saisi) ; les alertes sont dans Vérifications */
+  function serviceBlock(c) {
+    const { service } = buildNextAction(c);
+    if (!service) return '';
+    return '<button type="button" class="mh31-card mh395-next" data-k="prochain-service" onclick="' + service.go + '">' +
+      '<span class="mh31-eyebrow">' + esc(service.title) + '</span><b>' + esc(service.text) + '</b><em>›</em></button>';
+  }
+
   function footerBlock() {
     const add = typeof window.mh302OpenQuickAdd === 'function' ? 'mh302OpenQuickAdd()' : goTab('jour');
     return '<div class="mh31-foot">' +
@@ -648,7 +656,9 @@
       (window.MHAccueil38
         ? block('Ma quatorzaine', () => window.MHAccueil38.quatorzaine()) +
           block('Ma paie', () => window.MHAccueil38.paie()) +
-          block('Prochaine action', () => nextBlock(c)) +
+          block('Prochain service', () => serviceBlock(c)) +
+          /* V39.5.2 : « Prochaine action » remplacée par le seul prochain service : ses alertes répétaient la ligne Vérifications.
+             Intelligence reste dans le détail replié (services planifiés de la quatorzaine). */
           window.MHAccueil38.detail(
             block('Smart Control', () => dossierBlock(c)) +
             block('Pilotage', () => pilotBlock(c)) +

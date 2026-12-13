@@ -55,9 +55,33 @@ srv.listen(0,async()=>{
       return {apres:nav.nextElementSibling===c,segs:[...c.querySelectorAll('.mh395p-seg span')].map(s=>s.textContent),net:c.querySelector('[data-k="net"]').textContent,
         t:c.innerText.replace(/\s+/g,' '),docs:[...c.querySelectorAll('.mh395p-docs>div')].map(d=>d.dataset.ok)}});
     ok(k.apres&&k.segs.join('|')==='19/10 → 01/11|02/11 → 15/11|16/11 → 29/11','carte sous la navigation, 3 quatorzaines ('+k.segs.join(' | ')+')');
-    ok(/€$/.test(k.net)&&/Net estimé par MesHeures/.test(k.t)&&/Calculé comme le bulletin/.test(k.t),'sans bulletin : net estimé, « Calculé comme le bulletin » ('+k.net+')');
-    ok(/Salaire de base — 151,67 h/.test(k.t.replace(/ /g,' '))&&/Heures sup. 25 %/.test(k.t.replace(/ /g,' ')),'tableau Bulletin / MesHeures : salaire de base 151,67 h, HS 25 % et 50 %');
+    ok(/€$/.test(k.net)&&/Relevé terminé · net estimé/.test(k.t)&&/en attente du bulletin/.test(k.t),'relevé terminé, sans bulletin : « Relevé terminé · net estimé » ('+k.net+')');
+    ok(!/BULLETIN/.test(k.t)&&!/Salaire de base/.test(k.t),'sans bulletin : pas de tableau de tirets');
     ok(k.docs.join('')==='10'&&/ROMI1 du 19\/10 au 29\/11 enregistré/.test(k.t)&&/Bulletin de novembre à ajouter/.test(k.t),'documents : ROMI1 enregistré, bulletin à ajouter');
+
+    /* 3 bis. relevé en cours : deux chiffres distincts */
+    await pg.evaluate(()=>goPer(1));await pg.waitForTimeout(500);
+    const c2=await pg.evaluate(()=>{const c=document.querySelector('[data-k="paie-simple"]'),E=MHPaieBulletin.estimations(DB.per.start,DB.per.nb);
+      const f=x=>x==null?'—':Number(x).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}).replace(/[\u00a0\u202f]/g,' ')+' €';
+      return {fin:!!c.querySelector('[data-k="fin-prevue"]'),ajd:!!c.querySelector('[data-k="a-ce-jour"]'),t:c.innerText.replace(/[\u00a0\u202f]/g,' ').replace(/\s+/g,' '),
+        efin:f(E.fin.net),eajd:f(E.aCeJour.net),termine:E.termine,docs:!!c.querySelector('.mh395p-docs'),
+        ord:E.fin.brut>=E.aCeJour.brut}});
+    ok(!c2.termine&&c2.fin&&c2.ajd,'relevé en cours (30/11 → 27/12) : « Fin de relevé prévue » et « À ce jour » séparés');
+    ok(c2.t.includes('Fin de relevé prévue · 27/12 '+c2.efin)&&c2.t.includes('À ce jour · 12/12 '+c2.eajd),'valeurs = MHPaieBulletin.estimations ('+c2.efin+' / '+c2.eajd+')');
+    ok(/net pour les \d+h\d\d déjà faites/.test(c2.t)&&/si le planning est tenu/.test(c2.t),'chaque chiffre dit ce qu’il compte');
+    ok(c2.ord&&!c2.docs,'fin prévue ≥ à ce jour ; pas de « à ajouter » pendant le relevé');
+    /* projection : 3 services prévus de 10 h dans la 2e quatorzaine (14/12 → 27/12) */
+    const pj=await pg.evaluate(()=>{const E1=MHPaieBulletin.estimations('2026-11-30',2);
+      const oI=window.MHPrevuCalendrier,oN=window.MHComparaison&&MHComparaison.naturePrevu;
+      window.MHPrevuCalendrier={index:()=>new Map(['2026-12-15','2026-12-16','2026-12-17'].map(k=>[k,{etat:'ok',valeurs:[{libelle:'Jour',dureeMin:600}]}]))};
+      window.MHComparaison=window.MHComparaison||{};MHComparaison.naturePrevu=()=>({nature:'travail'});
+      const E2=MHPaieBulletin.estimations('2026-11-30',2);window.MHPrevuCalendrier=oI;if(oN)MHComparaison.naturePrevu=oN;
+      const R=calcPer('2026-11-30',2),q2=R.Q[1].seuil+1800,N=DB.s.base*120,h25=Math.min(Math.max(q2-N,0),DB.s.pl*60)+R.Q[0].h25,h50=Math.max(q2-N-DB.s.pl*60,0)+R.Q[0].h50;
+      return {j:E2.fin.jours,m:E2.fin.minutes,h25:E2.fin.h25===h25,h50:E2.fin.h50===h50,plus:E2.fin.brut>=E1.fin.brut,ajd:E2.aCeJour.brut===E1.aCeJour.brut,jours:JSON.stringify(DB.days)}});
+    ok(pj.j===3&&pj.m===1800&&pj.h25&&pj.h50,'fin prévue : 3 services prévus (30 h) ajoutés à la 2e quatorzaine, HS 25/50 selon la règle du moteur');
+    ok(pj.plus&&pj.ajd,'les services prévus changent la fin prévue, jamais « À ce jour »');
+    ok(pj.jours===jours0,'projection en lecture seule (DB.days inchangé)');
+    await pg.evaluate(()=>goPer(-1));await pg.waitForTimeout(500);
 
     /* 4. écart TTE avec C'est bon (Contrôle simulé) */
     const e=await pg.evaluate(()=>{const o=MHControle.analyser;MHControle.analyser=d=>{const r=o(d);r.lignes=r.lignes.map(l=>l.cle==='tte'?Object.assign({},l,{mh:15685,ref:13445,statut:'ecart'}):l);return r};

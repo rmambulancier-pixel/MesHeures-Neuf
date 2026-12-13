@@ -19,14 +19,21 @@
   const dFr=k=>k&&/^\d{4}-\d{2}-\d{2}$/.test(k)?k.slice(8)+'/'+k.slice(5,7)+'/'+k.slice(0,4):'';
   const eur=v=>(Math.round(v*100)/100).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
   const NIV={b:0,w:1,i:2};
+  const hm=m=>{m=Math.round(Number(m)||0);return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')};
 
   function collecter(){
     const out=[];
     const add=o=>out.push(Object.assign({niveau:'w',quand:'',detail:'',euros:null,action:null},o));
     /* 1. journées : Smart Control (période glissante habituelle) */
     const sc=safe(()=>root.MHControl.analyze({end:today()}),null);
+    /* V39.5.2 : contrôle du dernier relevé, calculé d'abord (doublon ROMI_TTE et ancienneté des règles) */
+    const r0=safe(()=>root.MHWidget.donnees().releve,null),c0=r0?safe(()=>root.MHControle.analyser(addD(r0.debut,-28)),null):null;
+    const ecartReleve=!!(c0&&c0.niveau==='ecart'&&c0.lignes.some(l=>l.cle==='tte'&&l.statut==='ecart'));
+    /* rien de plus vieux que le dernier relevé : les périodes déjà payées ne remontent plus */
+    const limite=c0?c0.periode.debut:addD(today(),-56);
     const ISO=/^\d{4}-\d{2}-\d{2}$/;
     (sc&&sc.alerts||[]).forEach(a=>{const act=(a.actions||[]).find(x=>x.kind==='day'&&ISO.test(x.target)),k=act?act.target:ISO.test(a.key)?a.key:null;
+      if(a.code==='ROMI_TTE'&&ecartReleve)return; /* V39.5.2 : déjà dans la carte « écarts » du relevé */
       add({source:'journees',cle:'SC|'+a.id,id:a.id,ctx:a.code==='ROMI_TTE'?a.result:undefined,code:a.code,jour:k,niveau:a.level==='bad'?'b':'w',titre:SIMPLE[a.code]||a.title,quand:a.dateLabel||'',detail:a.result==null?'':String(a.result),
         action:k?{libelle:act?'Ouvrir la journée':'Ouvrir la semaine',js:"mhOpenDay('"+k+"')"}:null})});
     /* V39.0.1 : service resté ouvert (arrêt oublié) : à corriger avant tout le reste */
@@ -37,8 +44,13 @@
     const c=prec?safe(()=>root.MHControle.analyser(prec),null):null;
     if(c&&c.niveau==='ecart'){
       const per='relevé '+dFr(c.periode.debut).slice(0,5)+' → '+dFr(c.periode.fin).slice(0,5),go={libelle:'Voir le contrôle',js:"MHAccueil38.controle('"+c.periode.debut+"')"};
-      c.lignes.filter(l=>l.statut==='ecart').forEach(l=>add({source:'releve',cle:'CM|'+l.cle,id:'RELEVE_'+l.cle+'|'+c.periode.debut,ctx:JSON.stringify([l.mh,l.ref,l.euros]),niveau:'w',titre:'Écart '+l.libelle+' avec le '+(l.source||'document'),quand:per,
-        detail:'MesHeures et '+(l.source||'la référence')+' ne donnent pas la même valeur.',euros:l.euros,action:go}));
+      /* V39.5.2 : les écarts d'un relevé = une seule carte (une même cause donnait 3 ou 4 lignes) */
+      const E=c.lignes.filter(l=>l.statut==='ecart');
+      if(E.length){const v=l=>l.unite==='min'?(l.ecart>0?'+':'−')+hm(Math.abs(l.ecart)):l.unite==='eur'?(l.ecart>0?'+':'−')+eur(Math.abs(l.ecart)):(l.ecart>0?'+':'')+l.ecart;
+        const src=[...new Set(E.map(l=>l.source).filter(Boolean))].join(' et ')||'la référence';
+        add({source:'releve',cle:'CM|ecarts',id:'RELEVE|'+c.periode.debut,ctx:JSON.stringify(E.map(l=>[l.cle,l.mh,l.ref])),niveau:'w',
+          titre:E.length+' écart'+(E.length>1?'s':'')+' avec '+(src==='la référence'?src:'le '+src),quand:per,
+          detail:E.map(l=>l.libelle+' '+v(l)).join(' · '),euros:E.reduce((t,l)=>t+(Number.isFinite(Number(l.euros))&&l.cle!=='brut'&&l.cle!=='net'?Number(l.euros):0),0)||null,action:go});}
       if(c.taux&&c.taux.ecart)add({source:'releve',cle:'CM|taux',id:'RELEVE_TAUX|'+c.periode.debut,ctx:c.taux.bulletin+'/'+c.taux.reglages,niveau:'w',titre:'Taux horaire différent du bulletin',quand:per,
         detail:'Bulletin '+eur(c.taux.bulletin)+'/h, Réglages '+eur(c.taux.reglages)+'/h.',action:go});
       (c.jours||[]).filter(j=>!j.repris).forEach(j=>add({source:'releve',cle:'CM|j|'+j.date,id:'ROMI_JOUR|'+j.date,niveau:'w',titre:'Journée différente du ROMI1',quand:dFr(j.date),
@@ -49,7 +61,7 @@
       quand:'ROMI1 '+dFr(x.debut).slice(0,5)+' → '+dFr(x.fin).slice(0,5),detail:'HS converties : '+x.converties+' h ; RC crédité '+x.rc.acquis+' h pour '+x.rc.attendu+' h attendues (majorations comprises).',
       action:{libelle:'Voir dans Paie',js:"tab('paie');setTimeout(()=>{const e=document.getElementById('mhRcSuivi');if(e)e.scrollIntoView({block:'start'})},300)"}}));
     /* V39.2.0 : règles du transport sanitaire non couvertes par le Smart Control (MHConformite, lecture seule) */
-    safe(()=>root.MHConformite.controles(),[]).forEach(c=>add({source:'regles',cle:'CF|'+c.cle,id:'REGLE|'+c.cle,ctx:c.detail,niveau:c.niveau,titre:c.titre,quand:c.quand,
+    safe(()=>root.MHConformite.controles(),[]).filter(c=>!(c.data&&(c.data.fin||c.data.debut)&&String(c.data.fin||addD(c.data.debut,13))<limite)&&!(c.jour&&c.jour<limite)).forEach(c=>add({source:'regles',cle:'CF|'+c.cle,id:'REGLE|'+c.cle,ctx:c.detail,niveau:c.niveau,titre:c.titre,quand:c.quand,
       detail:c.detail+(c.source?' ('+c.source+')':''),euros:c.euros==null?null:c.euros,
       action:c.action||(c.jour?{libelle:'Ouvrir la journée',js:"mhOpenDay('"+c.jour+"')"}:c.data&&c.data.debut?{libelle:'Ouvrir la quatorzaine',js:"mhOpenDay('"+c.data.debut+"')"}:null)}));
     /* 3. 14 prochains jours */
@@ -93,7 +105,9 @@
   /* état de la sauvegarde (asynchrone) : lu à part, pris au rendu suivant */
   function lireSauvegarde(){safe(()=>root.MHSauvegardeAuto.etat().then(e=>{const avant=JSON.stringify(root.__mh39sauvegarde||null);root.__mh39sauvegarde=e;if(avant!==JSON.stringify(e))rendre()}),null)}
 
-  function resume(l){l=l||collecter();const b=l.filter(x=>x.niveau==='b').length,w=l.filter(x=>x.niveau==='w').length;
+  /* V39.5.2 : le résumé compte les lignes affichées (une famille regroupée sur N jours = 1 ligne), comme la liste */
+  function lignesAffichees(l){const vus=new Set();return l.filter(v=>{if(v.source==='journees'&&v.code&&v.id){const g=v.niveau+'|'+v.code;if(vus.has(g))return false;vus.add(g)}return true})}
+  function resume(l){l=lignesAffichees(l||collecter());const b=l.filter(x=>x.niveau==='b').length,w=l.filter(x=>x.niveau==='w').length;
     return {total:l.length,b,w,i:l.length-b-w,texte:!l.length?'Rien à vérifier':(b?b+' à corriger':'')+(b&&w?', ':'')+(w?w+' à vérifier':'')+(!b&&!w?l.length+' pour information':'')}}
 
   const SOURCES={journees:'Journées',releve:'Dernier relevé',planning:'14 prochains jours',donnees:'Données',regles:'Règles du transport sanitaire'};

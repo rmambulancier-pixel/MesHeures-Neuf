@@ -419,7 +419,7 @@ document.addEventListener('touchend',e=>{
   else if(ong==='mois'){dx<0?goMonth(1):goMonth(-1)}
 });
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js?v=39.5.1-A',{scope:'./'}).then(reg=>{
+  navigator.serviceWorker.register('./sw.js?v=39.5.2-A',{scope:'./'}).then(reg=>{
     try{
       window.mhServiceWorkerReady=!!reg;
       if(typeof reg.update==='function') reg.update().catch(()=>{});
@@ -431,7 +431,7 @@ if('serviceWorker' in navigator){
    V15 — INTELLIGENCE / SÉCURITÉ / MODE PRO
    Couche additive : ne modifie pas les règles de calcul historiques.
 ═══════════════════════════════════════════════ */
-const MH_V='39.5.1';
+const MH_V='39.5.2';
 
 function mhMonthStatsRaw(ym){
   const [y,m]=ym.split('-').map(Number), last=isoOf(new Date(y,m+1,0));
@@ -546,7 +546,7 @@ function renderPay(){
   const host=$('pKpi'); if(!host)return;
   const anc=calcAnc(DB.s.emb||DEF.emb), ancPct=DB.s.anc||anc.pct;
   const netEst=br.netEst,netSal=br.netSal;
-  const sim=$('pSim'); if(sim){sim.innerHTML=`<div class="pay-sim-total"><strong>${EUR(tot)}</strong><span>BRUT ESTIMÉ</span></div><div class="pay-sim-grid"><div><span>Heures normales</span><b>${F(G.nor)}</b></div><div><span>HS 25 %</span><b>${F(G.h25)}</b></div><div><span>HS 50 %</span><b>${F(G.h50)}</b></div><div><span>Heures de nuit</span><b>${C2(G.nuit)} h</b></div><div><span>Dimanches</span><b>${G.dim}</b></div><div><span>Ancienneté</span><b>${ancPct}%</b></div></div><div class="pay-sim-net"><span>Net estimé (salaire)</span><strong>${EUR(netSal)}</strong></div><div class="pay-sim-net"><span>Total versé estimé (+ repas non soumis)</span><strong>${EUR(netEst)}</strong></div>`;}
+  const sim=$('pSim'); if(sim){sim.innerHTML=`<div class="pay-sim-total"><strong>${EUR(tot)}</strong><span>BRUT ESTIMÉ</span></div><div class="pay-sim-grid"><div><span>Heures normales</span><b>${F(G.nor)}</b></div><div><span>HS 25 %</span><b>${F(G.h25)}</b></div><div><span>HS 50 %</span><b>${F(G.h50)}</b></div><div><span>Heures de nuit</span><b>${F(G.nuit)}</b></div><div><span>Dimanches</span><b>${G.dim}</b></div><div><span>Ancienneté</span><b>${ancPct}%</b></div></div><div class="pay-sim-net"><span>Net estimé (salaire)</span><strong>${EUR(netSal)}</strong></div><div class="pay-sim-net"><span>Total versé estimé (+ repas non soumis)</span><strong>${EUR(netEst)}</strong></div>`;}
   const old=host.parentElement;
   if(old&&!document.getElementById('pProSummary')){
     const c=document.createElement('div');c.className='card pro-summary';c.id='pProSummary';c.innerHTML=`<h2>💼 Synthèse professionnelle</h2><div class="pro-grid"><div><span>Brut estimé</span><b id="proBrut">${EUR(tot)}</b></div><div><span>Net salaire estimé</span><b id="proNet">${EUR(netSal)}</b></div><div><span>Heures sup. calculées</span><b id="proHours">${F(G.h25+G.h50)}</b></div><div><span>Bulletin de référence</span><b id="proGap">Bulletin non renseigné</b></div></div><div class="pro-period" id="proPeriod"></div>`;old.parentNode.insertBefore(c,old);}
@@ -674,7 +674,7 @@ function mhDecoratePages(){
   });
 }
 
-if($('mhVersion'))$('mhVersion').textContent='V39.5.1';
+if($('mhVersion'))$('mhVersion').textContent='V39.5.2';
 mhDecoratePages();
 mhAutoBackup();
 setTimeout(()=>{try{if(typeof mhRefresh==='function')mhRefresh('boot-legacy');else window.__mh30PendingRefresh='boot-legacy'}catch(e){console.error('V15 render',e)}},0);

@@ -54,6 +54,13 @@ srv.listen(0,async()=>{
     /* régression : afficher un jour sans saisie ne crée pas de journée (gd créait {t:'REPOS'}) */
     const cree=await pg.evaluate(()=>{delete DB.days['2026-10-20'];const avant=JSON.stringify(DB.days);MHDessins.cadran('2026-10-20');const el=document.getElementById('dKpi');el.appendChild(document.createElement('i'));return new Promise(r=>setTimeout(()=>r(JSON.stringify(DB.days)===avant&&!('2026-10-20' in DB.days)),200))});
     ok(cree,'cadran d’un jour sans saisie : DB.days inchangé (aucune journée créée)');
+    /* V39.5.2 : émoji de tête des titres masqué, texte intact ; aucun attribut ajouté (la carte Muse ne se redessine plus) */
+    const em=await pg.evaluate(()=>{tab('paie');const h=document.querySelector('#pSimCard h2');const g=h.closest('details');if(g)g.open=true;return {txt:h.textContent,vis:h.innerText,attr:h.getAttribute('data-mh395e')}});
+    ok(/💶/.test(em.txt)&&!/💶/.test(em.vis)&&/Fiche de paie estimative/.test(em.vis)&&em.attr===null,'titre « 💶 Fiche de paie estimative » : émoji masqué, texte intact, aucun attribut');
+    await pg.evaluate(()=>tab('reg'));await pg.waitForTimeout(300);
+    const stable=await pg.evaluate(()=>new Promise(r=>{const a=document.querySelector('#s-reg [data-k="muse"]');setTimeout(()=>r(!!a&&a===document.querySelector('#s-reg [data-k="muse"]')),5600)}));
+    ok(stable,'carte Muse : pas redessinée toutes les 5 s');
+    await pg.evaluate(()=>{curDate='2026-09-30';tab('jour')});
     const deb=await pg.evaluate(()=>{const o=[];document.querySelectorAll('#s-home [data-k="bandeau"] *,#s-home [data-k="ma-quatorzaine"] *,#mh395Cadran *').forEach(e=>{const r=e.getBoundingClientRect();if(r.width&&r.right>innerWidth+1)o.push(e.tagName)});return o});
     ok(!deb.length,'rien ne déborde à 360 px'+(deb.length?' : '+deb.join(','):''));
     ok(!errs.length,'aucune erreur JavaScript'+(errs.length?' : '+errs.join(' | '):''));

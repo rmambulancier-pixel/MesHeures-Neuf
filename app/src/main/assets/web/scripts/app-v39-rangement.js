@@ -27,7 +27,7 @@
       {id:'documents',titre:'Documents et période',sous:'feuille de route, synthèse, choix de la période, audit'}],
       regles:[
         [e=>e.id==='mh33PayCard','points'],[e=>/^Anomalies/.test(titre(e)),'points'],
-        [e=>/^KPIs$/.test(titre(e)),'calcul'],[e=>/^Détail quatorzaines/.test(titre(e)),'calcul'],[e=>/^Brut estimé/.test(titre(e)),'calcul'],[e=>/^Repos compensateur/.test(titre(e)),'calcul'],
+        [e=>/^KPIs$/.test(titre(e)),'calcul'],[e=>e.id==='pSimCard','calcul']/* V39.5.2 : Simulation (heures faites) dans le détail ; la carte Paie donne les deux nets */,[e=>/^Détail quatorzaines/.test(titre(e)),'calcul'],[e=>/^Brut estimé/.test(titre(e)),'calcul'],[e=>/^Repos compensateur/.test(titre(e)),'calcul'],
         [e=>/^Comparaison TTE bulletin/.test(titre(e)),'bulletin'],[e=>e.id==='mhRomiReconciliation','bulletin'],[e=>e.id==='mhV35PaieRomSource','bulletin'],[e=>e.id==='mhRcSuivi','bulletin'],
         [e=>e.id==='mhRoadmapCard','documents'],[e=>e.id==='pProSummary','documents'],[e=>!!e.querySelector('#pS'),'documents']]},
     'reg':{groupes:[

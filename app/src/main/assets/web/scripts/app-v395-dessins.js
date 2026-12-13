@@ -117,6 +117,9 @@
     let el=document.getElementById('mh395Cadran');
     if(!el){el=document.createElement('div');el.id='mh395Cadran';kpi.parentNode.insertBefore(el,kpi)}
     if(el.innerHTML!==h)el.innerHTML=h;
+    /* V39.5.2 : un jour de repos (ou CP, RC…) sans heures : « Ma journée » (six cases à 0h00) masquée */
+    const d=k?safe(()=>DB.days[k],null):null,carte=kpi.closest('.card');
+    if(carte){const rien=!d||((d.t!=='T'&&d.t!=='NUIT')&&!d.deb&&!d.fin);carte.hidden=rien;carte.dataset.k='ma-journee'}
   }
   /* Saisie : quatorzaine et projection repliées (elles sont sur l'Accueil) */
   function replier(){
@@ -144,13 +147,40 @@
     '.mh395-plus{padding:0!important;overflow:hidden}.mh395-plus>summary{cursor:pointer;list-style:none;min-height:56px;display:flex;align-items:center;padding:0 20px;font-weight:700;font-size:16px}'+
     '.mh395-plus>summary::-webkit-details-marker{display:none}.mh395-plus>summary::after{content:"";margin-left:auto;width:10px;height:10px;border-right:2px solid var(--m-onv);border-bottom:2px solid var(--m-onv);transform:rotate(45deg);transition:transform .3s cubic-bezier(.2,0,0,1)}'+
     '.mh395-plus[open]>summary::after{transform:rotate(225deg)}.mh395-plus>.card{margin:0!important;border-radius:0!important;box-shadow:none!important}'+
-    /* Expressive : les boutons se déforment à l'appui (ressort) */
+    '#dLbl .mh395-dl{display:block;font-size:12.5px;font-weight:600;color:var(--m-p);letter-spacing:.2px}'+
+    '.mh395-prog{margin:0 0 10px}.mh395-prog>summary{cursor:pointer;list-style:none;min-height:48px;display:flex;align-items:center;gap:8px;padding:0 14px;border:1px dashed var(--m-outv);border-radius:24px;font-weight:600;color:var(--m-p)}'+
+    '.mh395-prog>summary::-webkit-details-marker{display:none}.mh395-prog>summary::before{content:"+";font-size:20px;font-weight:700}.mh395-prog[open]>summary{margin-bottom:8px}'+
+    ':root:not(#_):not(#__) body button.mh395-eff{background:transparent!important;color:var(--m-e)!important;border:1px solid var(--m-outv)!important;box-shadow:none!important}'+
+    '[data-k="ma-journee"][hidden]{display:none!important}'+
+    '.mh395-emo{display:none}'+
+    ':root:not(#_) body .mh31-home .mh395-next{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;text-align:left;width:100%;padding:16px 20px;cursor:pointer}'+
+    '.mh395-next .mh31-eyebrow{grid-column:1}.mh395-next b{grid-column:1;font-size:16px}.mh395-next em{grid-column:2;grid-row:1/span 2;font-style:normal;font-size:22px;color:var(--m-onv)}'+
+        /* Expressive : les boutons se déforment à l'appui (ressort) */
     ':root:not(#_) body button.g,:root:not(#_) body .mh39v-ok{transition:border-radius .35s cubic-bezier(.34,1.56,.64,1),transform .2s cubic-bezier(.34,1.56,.64,1),background-color .2s}'+
     ':root:not(#_) body button.g:active,:root:not(#_) body .mh39v-ok:active{border-radius:12px!important}';
     document.head.appendChild(s)}
 
+  /* V39.5.2 : émoji en tête d'un titre (« 💶 Fiche de paie… ») : masqué à l'affichage (Material 3, icônes ailleurs).
+     Le texte n'est pas modifié (rangement des cartes, recherches, lecteurs d'écran : aria-hidden sur l'émoji seul). */
+  const EMO=/^(\s*(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u200d\ufe0f\u20e3])+\s*)/u;
+  const VUS=new WeakSet();
+  function emojis(racine){
+    (racine||document).querySelectorAll('h2,h3').forEach(h=>{
+      if(VUS.has(h))return;VUS.add(h); /* mémoire, pas d'attribut : la page compare parfois son HTML (carte Muse) */
+      const t=h.firstChild;if(!t||t.nodeType!==3)return;const m=EMO.exec(t.nodeValue);if(!m||m[1].trim()===t.nodeValue.trim())return;
+      const sp=document.createElement('span');sp.className='mh395-emo';sp.setAttribute('aria-hidden','true');sp.textContent=m[1];
+      t.nodeValue=t.nodeValue.slice(m[1].length);h.insertBefore(sp,t);
+    });
+  }
+  let attente=0;
+  function surveillerEmojis(){
+    emojis();if(!root.MutationObserver)return;
+    new MutationObserver(()=>{if(attente)return;attente=requestAnimationFrame(()=>{attente=0;safe(()=>emojis())})}).observe(document.body,{childList:true,subtree:true});
+  }
+
   function brancher(){
     css();envelopperAccueil();
+    surveillerEmojis();
     const home=document.getElementById('s-home');
     if(home&&root.MutationObserver)new MutationObserver(()=>poserBandeau()).observe(home,{childList:true});
     const kpi=document.getElementById('dKpi');

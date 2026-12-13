@@ -100,7 +100,7 @@ srv.listen(0,async()=>{
     /* Accueil : compteur sans les points validés */
     const acc=await pg.evaluate(()=>MHVerifications.resume().total);
     const e7=await etat();
-    ok(acc===e7.lignes.reduce((t,l)=>t+l.n,0),'compteur = points encore à regarder ('+acc+')');
+    ok(acc===e7.lignes.length/* V39.5.2 : une ligne regroupée compte pour 1, comme à l'écran */,'compteur = points encore à regarder ('+acc+')');
     ok(!errs.length,'aucune erreur JavaScript'+(errs.length?' : '+errs.join(' | '):''));
     await ctx.close();
   }catch(e){console.log('FAIL  exception : '+e.stack);fails++}

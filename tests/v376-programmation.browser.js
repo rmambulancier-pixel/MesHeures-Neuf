@@ -46,7 +46,7 @@ const relancer=async(pg)=>{await pg.reload();await pg.clock.runFor(1200)};
   try{
     console.log('Programmer depuis l’écran de la journée (12/10 à 22:00, pour le 13/10 07:00 → 15:00)');
     let {ctx,pg,errs}=await ouvrir(b,{at:'2026-10-12T22:00:00'});
-    await pg.evaluate(k=>mhOpenDay(k),J);await pg.clock.runFor(300);
+    await pg.evaluate(k=>mhOpenDay(k),J);await pg.clock.runFor(300);await pg.evaluate(()=>{const d=document.querySelector('[data-k="programmer"]');if(d)d.open=true}); /* V39.5.2 : repliée le jour même */
     ok(await pg.locator('[data-k="prog-carte"]').count()===1,'carte « Programmer le service » affichée pour une journée future');
     await pg.fill('[data-k="prog-deb"]','07:00');await pg.fill('[data-k="prog-fin"]','15:00');await pg.click('[data-k="prog-valider"]');await pg.clock.runFor(300);
     let d=await jour(pg);ok(d&&d.prog&&d.prog.deb==='07:00'&&d.prog.fin==='15:00'&&d.prog.etat==='programme','programmation enregistrée (07:00 → 15:00)');
