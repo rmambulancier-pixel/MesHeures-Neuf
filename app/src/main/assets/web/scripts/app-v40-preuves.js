@@ -209,6 +209,7 @@
     document.addEventListener('mh40:preuves',()=>{const sec2=document.getElementById('s-reg');if(sec2&&sec2.classList.contains('on'))rendre()});
   }
   root.MHPreuves={version:V,FORMAT,sha256,canon,vide,avec,inscrire,verifier,historique,etat,ancrer,charge,verifierUI,ancrerUI,rendre,
+    journal:async()=>(await toutes()).map(l=>Object.assign({},l))/* V40 E2 : copie du journal pour le dossier opposable */,
     _test:{empreinteLigne,differences,toutes,attendre:()=>file,oublierMemoire:()=>{mem=null}}};
   if(root.document&&root.document.addEventListener){
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(demarrer,900),{once:true});else setTimeout(demarrer,900);

@@ -29,7 +29,7 @@
         [e=>e.id==='mh33PayCard','points'],[e=>/^Anomalies/.test(titre(e)),'points'],
         [e=>/^KPIs$/.test(titre(e)),'calcul'],[e=>e.id==='pSimCard','calcul']/* V39.5.2 : Simulation (heures faites) dans le détail ; la carte Paie donne les deux nets */,[e=>/^Détail quatorzaines/.test(titre(e)),'calcul'],[e=>/^Brut estimé/.test(titre(e)),'calcul'],[e=>/^Repos compensateur/.test(titre(e)),'calcul'],
         [e=>/^Comparaison TTE bulletin/.test(titre(e)),'bulletin'],[e=>e.id==='mhRomiReconciliation','bulletin'],[e=>e.id==='mhV35PaieRomSource','bulletin'],[e=>e.id==='mhRcSuivi','bulletin'],
-        [e=>e.id==='mhRoadmapCard','documents'],[e=>e.id==='pProSummary','documents'],[e=>!!e.querySelector('#pS'),'documents']]},
+        [e=>e.dataset&&e.dataset.k==='dossier-opposable','documents']/* V39.8.0 : dossier opposable (V40 E2) */,[e=>e.id==='mhRoadmapCard','documents'],[e=>e.id==='pProSummary','documents'],[e=>!!e.querySelector('#pS'),'documents']]},
     'reg':{groupes:[
       {id:'avances',titre:'Réglages avancés',sous:'quatorzaines, durées, paniers, habillage, nuit, seuils'},
       {id:'imports',titre:'Imports AmbuTrack',sous:'PDF et Excel'},
