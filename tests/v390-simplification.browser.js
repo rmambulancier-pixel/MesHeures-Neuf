@@ -49,7 +49,8 @@ srv.listen(0,async()=>{
       ok(!pres.length,'Paie : aucune carte perdue ('+ids.join(', ')+') '+(pres.length?'manquantes '+pres:''));
       const tit=await pg.evaluate(()=>[...document.querySelectorAll('#s-paie details.mh39-g h2')].map(h=>h.textContent.trim()));
       ok(['KPIs','Détail quatorzaines','Brut estimé','Repos compensateur'].every(t=>tit.some(x=>x.startsWith(t))),'Paie : KPI, quatorzaines, brut, repos compensateur dans « Détail du calcul »');
-      const premier=await pg.evaluate(()=>document.querySelector('#s-paie .nav').nextElementSibling.id);
+      /* V39.5.0 : la carte « Paie de <mois> » (maquette) vient juste au-dessus du Contrôle du mois */
+      const premier=await pg.evaluate(()=>(e=>e&&e.dataset.k==='paie-simple'?e.nextElementSibling.id:e&&e.id)(document.querySelector('#s-paie .nav').nextElementSibling));
       ok(premier==='mh38Controle','Paie : le Contrôle du mois reste en tête, visible ('+premier+')');
       /* pas de boucle : sans action, plus aucun déplacement dans l'écran */
       const mut=await pg.evaluate(()=>new Promise(r=>{let n=0;const o=new MutationObserver(m=>{n+=m.length});['s-paie','s-reg'].forEach(i=>o.observe(document.getElementById(i),{childList:true}));

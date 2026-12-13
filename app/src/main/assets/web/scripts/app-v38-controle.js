@@ -33,7 +33,8 @@
   function decompte(p){return safe(()=>root.MHRomiJournalier.stock.tous()[p.debut+'_'+p.fin],null)||null}
 
   function analyser(debut){
-    const p=periode(debut),G=calcPer(p.debut,p.nb||2).G,B=brutOf(G),s=S();
+    /* V39.5.0 : brut comparé « comme le bulletin » (salaire de base mensuel + HS), MHPaieBulletin (app-v395-paie.js) */
+    const p=periode(debut),G=calcPer(p.debut,p.nb||2).G,B=root.MHPaieBulletin?root.MHPaieBulletin.brut(G):brutOf(G),s=S();
     const ref=safe(()=>root.MHPeriode.bulletinReference(p.debut),null),bul=ref&&ref.statut==='rattache'?ref.bulletin:null;
     const R=safe(()=>root.MHRomiRecon.analyze({start:p.debut,end:p.fin}),null),romi=R&&(R.statut==='comparable')?R:null;
     const dec=decompte(p);
