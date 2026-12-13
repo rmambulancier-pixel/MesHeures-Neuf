@@ -23,10 +23,10 @@ let fails=0;const ok=(c,m)=>{console.log((c?'  ok  ':'FAIL  ')+m);if(!c)fails++}
 const srv=http.createServer((q,r)=>{const p=decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/,'/index.html');
   fs.readFile(path.join(WEB,p),(e,b)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':types[path.extname(p)]||'application/octet-stream'});r.end(b)})});
 const seed=()=>({s:R1.s,days:{...R1.days,...R2.days},periods:[],per:{start:'2026-09-21',nb:2},bul:{},bulletins:[],romi:{},cmp:{}});
-const NOMS=['DUPONT Alice','MARTIN Paul','ROTH Mickael','LEROY Inès','GARNIER Hugo'];
+const NOMS=['DUPONT Alice','MARTIN Paul','MOREAU Jean','LEROY Inès','GARNIER Hugo'];
 const CYCLE=['Jour 7h','Repos','Samu','Jour 7h','Jour 7h','Repos','Condom'];
 const COUL={'Jour 7h':'#1f7a3d','Repos':'#6e6e75','Samu':'#8c3c96','Condom':'#0f3c37'};
-/* dessin du planning (exécuté dans la page) ; retourne un PNG en base64 et la vérité terrain de la ligne de ROTH */
+/* dessin du planning (exécuté dans la page) ; retourne un PNG en base64 et la vérité terrain de la ligne de MOREAU */
 function dessiner(o){
   const LT=['D','L','M','M','J','V','S'],add=(k,n)=>new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
   const cw=58,ch=38,g=4,nomW=230,x0=40+nomW,cols=o.n,W=x0+cols*(cw+g)+40,H=180+o.noms.length*(ch+g)+60;
@@ -104,13 +104,13 @@ srv.listen(0,async()=>{
       const avant=await moteur(pg);
       await importerPng(pg,png,'planning-synthetique.png');
       ok(/Analyse du planning/.test(await txt(pg))&&await pg.locator('#s-prevu [data-k="lancer"]:not([disabled])').count()===1,'fiche : « Analyser le planning » actif');
-      await pg.locator('#mh372Nom').fill('ROTH Mickael');
+      await pg.locator('#mh372Nom').fill('MOREAU Jean');
       const ms=await analyser(pg);const t=await txt(pg);
       info('durée de l’analyse (Chromium, '+n+' colonnes × '+NOMS.length+' lignes) : '+(ms/1000).toFixed(1)+' s');
       ok(/ANALYSE DU PLANNING/.test(t)&&/Salarié détecté/.test(t)&&/Période/.test(t)&&/Confiance/.test(t),'écran « ANALYSE DU PLANNING » : source, salarié détecté, période, confiance');
       const st=await stockees(pg),imp=Object.values(st.imports)[0],a=st.analyses&&st.analyses[imp.id];
       ok(a&&a.sourceSha256===imp.source.sha256,'analyse enregistrée, liée à l’import par le SHA-256 de l’original');
-      ok(a&&a.selectedEmployee&&a.selectedEmployee.parTableau[0].ligne===2,'ligne de « ROTH Mickael » trouvée par l’OCR réel ('+(a&&a.selectedEmployee?'lue « '+a.selectedEmployee.parTableau[0].nomLu+' »':'aucune')+')');
+      ok(a&&a.selectedEmployee&&a.selectedEmployee.parTableau[0].ligne===2,'ligne de « MOREAU Jean » trouvée par l’OCR réel ('+(a&&a.selectedEmployee?'lue « '+a.selectedEmployee.parTableau[0].nomLu+' »':'aucune')+')');
       ok(a&&a.period&&a.period.debut===debut&&a.period.fin==='2026-12-02','période lue : 02/11/2026 → 02/12/2026');
       const heads=await pg.evaluate(()=>[...document.querySelectorAll('#s-prevu table[data-k="cellules"] th')].map(x=>x.textContent.replace(/\u00ad/g,'')));
       ok(JSON.stringify(heads)===JSON.stringify(['Date','Lecture','Interprétation','Confiance','Statut']),'tableau : Date | Lecture | Interprétation | Confiance | Statut'+(JSON.stringify(heads)===JSON.stringify(['Date','Lecture','Interprétation','Confiance','Statut'])?'':' '+JSON.stringify(heads)));
@@ -142,7 +142,7 @@ srv.listen(0,async()=>{
       pg.__answers.push(true);await pg.locator('#s-prevu [data-k="valider"]').click();await pg.waitForTimeout(300);
       const t2=await txt(pg),st2=await stockees(pg),pl=Object.values(st2.plannings);
       ok(/Planning prévisionnel enregistré/.test(t2)&&/Analyse validée/.test(t2),'Valider cette analyse : planning prévisionnel enregistré');
-      ok(pl.length===1&&pl[0].nature==='prévisionnel'&&pl[0].interpretation.length===n&&pl[0].salarie.nom==='ROTH Mickael','planning : 31 journées prévues, ta ligne, nature prévisionnelle');
+      ok(pl.length===1&&pl[0].nature==='prévisionnel'&&pl[0].interpretation.length===n&&pl[0].salarie.nom==='MOREAU Jean','planning : 31 journées prévues, ta ligne, nature prévisionnelle');
       ok(pl.length===1&&pl[0].interpretation.every(x=>{const v=verite.find(y=>y.date===x.date);return v&&x.regle===typ[v.lab]}),'planning validé conforme au planning dessiné (après tes corrections)');
       ok(await moteur(pg)===avant,'journées réelles (DB.days), cd(), TTE, HS, Smart Control : inchangés');
       ok(Object.keys(await pg.evaluate(()=>({...localStorage}))).filter(k=>!['mesheures_v3','mesheures_theme'].includes(k)).every(k=>k==='mh_planning_v372'||!/planning/i.test(k)),'seule la clé Planning est écrite');
@@ -161,7 +161,7 @@ srv.listen(0,async()=>{
       await tabPrevu(pg);await pg.locator('#mh372Open').click();
       await pg.locator('#mh372Imp input[data-src="fichier"]').setInputFiles({name:'planning-scan.pdf',mimeType:'application/pdf',buffer:pdf});
       await pg.waitForFunction(()=>!/Import en cours/.test(document.getElementById('s-prevu').innerText),null,{timeout:20000});await pg.waitForTimeout(150);
-      await pg.locator('#mh372Nom').fill('ROTH Mickael');const ms=await analyser(pg);
+      await pg.locator('#mh372Nom').fill('MOREAU Jean');const ms=await analyser(pg);
       const st=await stockees(pg),imp=Object.values(st.imports)[0],a=st.analyses&&st.analyses[imp.id];
       info('PDF 2 pages : '+(ms/1000).toFixed(1)+' s');
       ok(a&&a.tableCandidates.length===2&&a.tableCandidates.map(t=>t.page).join()==='1,2','deux pages, un tableau par page');
@@ -178,7 +178,7 @@ srv.listen(0,async()=>{
       console.log('C3 · deux plannings indépendants issus du même PDF');
       const avant=await moteur(pg),t0=await txt(pg);etatPdf=await pg.evaluate(()=>localStorage.getItem('mh_planning_v372'));
       ok(/2 plannings détectés dans ce PDF/.test(t0)&&await pg.locator('#s-prevu [data-k="unite"]').count()===2,'« 2 plannings détectés dans ce PDF » : une ligne par planning');
-      ok(/Planning 1 — page 1[\s\S]*02\/11\/2026 → 02\/12\/2026[\s\S]*ROTH Mickael[\s\S]*confiance \d+ %/.test(t0)&&/Planning 2 — page 2[\s\S]*05\/10\/2026 → 04\/11\/2026[\s\S]*ROTH Mickael/.test(t0),'chaque planning : page, période, salarié, confiance');
+      ok(/Planning 1 — page 1[\s\S]*02\/11\/2026 → 02\/12\/2026[\s\S]*MOREAU Jean[\s\S]*confiance \d+ %/.test(t0)&&/Planning 2 — page 2[\s\S]*05\/10\/2026 → 04\/11\/2026[\s\S]*MOREAU Jean/.test(t0),'chaque planning : page, période, salarié, confiance');
       ok(a.unites&&a.unites.length===2&&a.unites[0].sourceSha256===a.unites[1].sourceSha256&&a.unites[0].page===1&&a.unites[1].page===2&&a.unites[0].orientation.rotation180===false&&a.unites[1].orientation.rotation180===true,'unités : même SHA, pages 1 et 2, orientations différentes');
       ok(a.unites[0].cellules.every(i=>a.cells[i].table===0)&&a.unites[1].cellules.every(i=>a.cells[i].table===1)&&a.unites[0].cellules.length===31&&a.unites[1].cellules.length===31,'cellules propres à chaque planning (31 + 31, jamais mélangées)');
       /* P2 désélectionné : la validation groupée ne vise que P1 */
@@ -196,7 +196,7 @@ srv.listen(0,async()=>{
       S=await stockees(pg);pls=Object.values(S.plannings).sort((x,y)=>x.origine.page-y.origine.page);
       ok(pls.length===2&&pls[1].origine.page===2&&pls[1].origine.orientation.rotation180===true&&pls[1].periode.debut==='2026-10-05'&&pls[1].periode.fin==='2026-11-04'&&pls[0].periode.fin==='2026-12-02','P2 validé : deuxième fiche, page 2 retournée, période propre (jamais fusionnée)');
       etatPdf2=await pg.evaluate(()=>localStorage.getItem('mh_planning_v372'));
-      ok(pls.every(p=>p.source.sha256===imp.source.sha256&&p.salarie.nom==='ROTH Mickael'&&p.interpretation.length===31),'deux fiches : même source SHA, même salarié, 31 jours chacune');
+      ok(pls.every(p=>p.source.sha256===imp.source.sha256&&p.salarie.nom==='MOREAU Jean'&&p.interpretation.length===31),'deux fiches : même source SHA, même salarié, 31 jours chacune');
       ok(pls.every(p=>p.interpretation.every(x=>{const v=(p.origine.page===1?verite:verO).find(y=>y.date===x.date);return v&&x.regle===typ[v.lab]})),'chaque fiche conforme à son planning dessiné');
       await pg.evaluate(()=>MHPrevu.retour());await pg.waitForTimeout(100);
       ok(await pg.locator('#s-prevu .mh372-row[data-planning]').count()===2&&await pg.locator('#s-prevu .mh372-row[data-id]').count()===0,'📋 Prévu : deux fiches issues du même PDF');
@@ -214,9 +214,9 @@ srv.listen(0,async()=>{
 
     console.log('Homonyme : choix manuel de la ligne, puis rejet');
     {const {ctx,pg,errs}=await open(b,360,'dark');
-      const noms=['DUPONT Alice','ROTH Mickael','ROTH Mickaël','LEROY Inès'],l=noms.map((_,i)=>lignes[i+1]);
+      const noms=['DUPONT Alice','MOREAU Jean','MOREAU Jean','LEROY Inès'],l=noms.map((_,i)=>lignes[i+1]);
       const png=await pg.evaluate(dessiner,{debut,n:14,titre:'Planning du 02/11/2026 au 15/11/2026',noms,lignes:l.map(x=>x.slice(0,14)),coul:COUL});
-      await importerPng(pg,png,'planning-homonyme.png');await pg.locator('#mh372Nom').fill('ROTH Mickael');await analyser(pg);
+      await importerPng(pg,png,'planning-homonyme.png');await pg.locator('#mh372Nom').fill('MOREAU Jean');await analyser(pg);
       const t=await txt(pg),a=Object.values((await stockees(pg)).analyses)[0];
       ok(a.status==='analyse_incomplète'&&a.selectedEmployee===null&&a.warnings.some(w=>w.code==='LIGNE_AMBIGUE'),'homonyme : aucune ligne choisie automatiquement (LIGNE_AMBIGUE)'+(a.selectedEmployee===null&&a.status==='analyse_incomplète'?'':' '+JSON.stringify(a.selectedEmployee)+' '+a.status)+' ['+[...new Set(a.warnings.map(w=>w.code))].join(',')+']');
       ok(await pg.locator('#s-prevu [data-k="candidats"] button[data-ligne]').count()===4&&/Choisis TA ligne/.test(t),'sélection manuelle proposée (4 lignes, à l’écran seulement)');

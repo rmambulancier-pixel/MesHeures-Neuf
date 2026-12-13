@@ -68,7 +68,7 @@ t('trois fiches validées restituées (A, B, C), triées par période ; la fiche
   assert.deepEqual(pl.fiches.map(f=>f.id),[prep.ids.A,prep.ids.B,prep.ids.C]);assert.ok(!F(prep.ids.D))});
 t('A : fichier, type, taille, SHA-256 de l’original, période, salarié, page/tableau, import, validation, OCR, source',()=>{const f=F(prep.ids.A);
   assert.deepEqual(f.fichier,{nom:'planning-novembre.jpg',type:'image/jpeg',taille:2048,sha256:SHA_A});assert.deepEqual(f.periode,{debut:'2026-11-02',fin:'2026-11-15'});
-  assert.equal(f.salarie,'ROTH Mickael');assert.equal(f.ligneChoisiePar,'utilisateur');assert.equal(f.tableau,1);assert.equal(f.importeLe,NOW);assert.ok(/^\d{4}-\d{2}-\d{2}T/.test(f.valideLe));
+  assert.equal(f.salarie,'MOREAU Jean');assert.equal(f.ligneChoisiePar,'utilisateur');assert.equal(f.tableau,1);assert.equal(f.importeLe,NOW);assert.ok(/^\d{4}-\d{2}-\d{2}T/.test(f.valideLe));
   assert.equal(f.ocr.statut,'complet');assert.equal(f.ocr.moteur,JSON.parse(prep.store).plannings[prep.ids.A].ocr.moteur);assert.deepEqual(f.source,{etat:'disponible',importId:prep.imports.A});assert.equal(f.jours,14);assert.equal(f.journalLecture,'analyse')});
 t('SHA-256 : celui de l’original, jamais recalculé ; affiché en entier dans le PDF et le HTML',()=>{[SHA_A,SHA_B,SHA_C].forEach(h=>{assert.ok(T.replace(/ /g,'').includes(h),'PDF '+h);assert.ok(H.includes(h),'HTML '+h)})});
 t('B (sans analyse liée) : champs absents « non renseigné », lecture d’origine indisponible (aucune analyse liée)',()=>{const f=F(prep.ids.B);

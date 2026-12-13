@@ -13,6 +13,11 @@ on:
   push:
     branches: ['candidate/**']
   workflow_dispatch:
+    inputs:
+      navigateur:
+        description: 'Lancer aussi les 6 parts de tests navigateur (Chromium)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -53,7 +58,10 @@ jobs:
           done
           exit $echec
 
+  # V39.6.0 (13/12/2026, budget Actions plafonné) : les tests navigateur sont lancés en local avant chaque push ;
+  # sur GitHub, seulement à la demande (onglet Actions, « navigateur » coché). Node et la compilation tournent toujours.
   navigateur:
+    if: github.event_name == 'workflow_dispatch' && inputs.navigateur
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -179,9 +187,9 @@ jobs:
           key: apk-${{ github.run_id }}-${{ github.run_attempt }}
 
   publier:
-    # seulement si TOUS les tests (Node et navigateur, les 6 parts) et la compilation ont réussi
+    # seulement si les tests Node et la compilation ont réussi, et les tests navigateur aussi quand ils ont été lancés
     needs: [node, navigateur, apk]
-    if: startsWith(github.ref_name, 'candidate/')
+    if: always() && startsWith(github.ref_name, 'candidate/') && needs.node.result == 'success' && needs.apk.result == 'success' && (needs.navigateur.result == 'success' || needs.navigateur.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -210,5 +218,5 @@ jobs:
           gh release delete "$TAG" --yes --cleanup-tag || true
           gh release create "$TAG" "$NOM" --prerelease --latest=false --target "$GITHUB_SHA" \
             --title "MesHeures $V (candidate, à valider)" \
-            --notes "APK de test de la branche ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}. Tous les tests passés. Signé avec la clé de l'application installée : s'installe par-dessus, données conservées."
+            --notes "APK de test de la branche ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}. Tests Node et compilation passés sur GitHub, tests navigateur passés avant l'envoi. Signé avec la clé de l'application installée : s'installe par-dessus, données conservées."
           echo "APK publié : pré-version $TAG, fichier $NOM" >> "$GITHUB_STEP_SUMMARY"

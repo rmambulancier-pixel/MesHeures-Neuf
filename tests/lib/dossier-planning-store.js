@@ -17,7 +17,7 @@ const KEY='mh_planning_v372',NOW='2026-10-09T10:00:00Z';
 const SHA_A='a1'.repeat(32),SHA_B='b2'.repeat(32),SHA_C='c3'.repeat(32),SHA_D='d4'.repeat(32),SHA_E='e5'.repeat(32);
 const addJ=(k,n)=>new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
 const COLLEGUES=['DUPONT Alice','MARTIN Paul','LEROY Inès','GARNIER Hugo'];
-const NOMS=['DUPONT Alice','MARTIN Paul','ROTH Mickael','LEROY Inès'];
+const NOMS=['DUPONT Alice','MARTIN Paul','MOREAU Jean','LEROY Inès'];
 const CYCLE=['Jour 7h','Repos','Samu','Condo\nm','Jour 7h','Jour 7h','Repos'];
 function memoire(){const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>{m.set(k,String(v))},removeItem:k=>{m.delete(k)},map:m}}
 function modules(){const ls=memoire(),win={localStorage:ls,crypto:globalThis.crypto};PL.forEach(f=>vm.compileFunction(SRC[f],['window'],{filename:f})(win));
@@ -26,10 +26,10 @@ function imp(m,sha,nom,fmt){const r=m.P.creerImport({sourceType:'fichier',format
 /* planning collectif synthétique ; le titre lu contient volontairement le nom d'un collègue (il ne doit jamais sortir) */
 function synth(debut,n){const cols=S.semaine(debut,n),tf=k=>k.slice(8)+'/'+k.slice(5,7)+'/'+k.slice(0,4);
   return S.generer({W:1400,tables:[{titre:'Planning du '+tf(cols[0])+' au '+tf(cols[n-1])+' équipe GARNIER Hugo',colonnes:cols,lignes:NOMS.map((nom,i)=>({nom,cellules:cols.map((_,j)=>CYCLE[(i+j)%CYCLE.length])}))}]})}
-async function analyser(m,sha,debut,n){const sc=synth(debut,n);return m.A.analyser({image:sc.image,sourceSha256:sha,ocr:S.ocrSimule(sc.zones),nomRef:'ROTH Mickael',maintenant:NOW})}
+async function analyser(m,sha,debut,n){const sc=synth(debut,n);return m.A.analyser({image:sc.image,sourceSha256:sha,ocr:S.ocrSimule(sc.zones),nomRef:'MOREAU Jean',maintenant:NOW})}
 function fiche(m,o){const fin=addJ(o.debut,o.labels.length-1);
   const p=m.P.creer({importeLe:NOW,source:{nom:o.nom,mime:'application/pdf',taille:1000,sha256:o.sha},periode:{debut:o.debut,fin,origine:'ocr'},
-    salarie:{nom:'ROTH Mickael',ligne:2,confirme:true},ligne:{ligne:2,nomLu:'ROTH Mickael',nomConf:95,cellules:o.labels.map((x,i)=>({colonne:i,texte:x,conf:95}))},
+    salarie:{nom:'MOREAU Jean',ligne:2,confirme:true},ligne:{ligne:2,nomLu:'MOREAU Jean',nomConf:95,cellules:o.labels.map((x,i)=>({colonne:i,texte:x,conf:95}))},
     ocr:{moteur:'tesseract.js',statut:'complet',titre:o.titre||null},origine:o.origine===undefined?null:o.origine});
   return m.st.enregistrer(Object.assign(p,{id:'pl-'+o.sha.slice(0,12)+'-'+o.debut}))}
 

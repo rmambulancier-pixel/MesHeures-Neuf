@@ -20,7 +20,7 @@ function jours(){
     d[k]=w===0||w===6?{t:'REPOS',p:[]}:{t:'T',deb:'07:00',fin:'16:00',p:[{d:'12:00',f:'12:30'}],panier:'EXT',mealV:3}}
   return d;
 }
-const ROMI={'2026-10-19_2026-11-29':{data:{periodStart:'2026-10-19',periodEnd:'2026-11-29',ttePeriodH:224.09,hsPeriodH:21.09,presenceDays:26,rcBalanceH:174.15,hs125PaidH:14.67}}};
+const ROMI={'2026-10-19_2026-11-29':{data:{periodStart:'2026-10-19',periodEnd:'2026-11-29',ttePeriodH:200.5,hsPeriodH:18.25,presenceDays:24,rcBalanceH:120.5,hs125PaidH:12.5}}};
 async function ouvrir(b,avecRomi){
   const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:412,height:915},isMobile:true,hasTouch:true});
   const pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(e.message));

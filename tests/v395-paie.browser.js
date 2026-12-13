@@ -17,7 +17,7 @@ const types={'.js':'text/javascript','.html':'text/html','.css':'text/css','.jso
 let fails=0;const ok=(c,m)=>{console.log((c?'  ok  ':'FAIL  ')+m);if(!c)fails++};
 const srv=http.createServer((q,r)=>{const p=decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/,'/index.html');
   fs.readFile(path.join(WEB,p),(e,b)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':types[path.extname(p)]||'application/octet-stream'});r.end(b)})});
-const ROMI={'2026-10-19_2026-11-29':{data:{periodStart:'2026-10-19',periodEnd:'2026-11-29',ttePeriodH:224.09,hsPeriodH:21.09,presenceDays:26,rcBalanceH:174.15,hs125PaidH:14.67}}};
+const ROMI={'2026-10-19_2026-11-29':{data:{periodStart:'2026-10-19',periodEnd:'2026-11-29',ttePeriodH:200.5,hsPeriodH:18.25,presenceDays:24,rcBalanceH:120.5,hs125PaidH:12.5}}};
 srv.listen(0,async()=>{
   const b=await chromium.launch();
   try{
@@ -84,12 +84,12 @@ srv.listen(0,async()=>{
     await pg.evaluate(()=>goPer(-1));await pg.waitForTimeout(500);
 
     /* 4. écart TTE avec C'est bon (Contrôle simulé) */
-    const e=await pg.evaluate(()=>{const o=MHControle.analyser;MHControle.analyser=d=>{const r=o(d);r.lignes=r.lignes.map(l=>l.cle==='tte'?Object.assign({},l,{mh:15685,ref:13445,statut:'ecart'}):l);return r};
+    const e=await pg.evaluate(()=>{const o=MHControle.analyser;MHControle.analyser=d=>{const r=o(d);r.lignes=r.lignes.map(l=>l.cle==='tte'?Object.assign({},l,{mh:15000,ref:12960,statut:'ecart'}):l);return r};
       MHPaieBulletin.poser();const c=document.querySelector('[data-k="ecart-tte"]');const t=c&&c.innerText.replace(/\s+/g,' ');window.__o=o;return t});
-    ok(e&&/37h20 de plus que le ROMI1/.test(e)&&/261h25/.test(e)&&/224h05/.test(e),'écart TTE en barres : « 37h20 de plus que le ROMI1 », 261h25 / 224h05');
+    ok(e&&/34h00 de plus que le ROMI1/.test(e)&&/250h00/.test(e)&&/216h00/.test(e),'écart TTE en barres : « 34h00 de plus que le ROMI1 », 250h00 / 216h00 (valeurs fictives)');
     await pg.locator('[data-k="ecart-tte"] [data-k="cest-bon"]').click();await pg.waitForTimeout(300);
-    ok(await pg.evaluate(()=>!document.querySelector('[data-k="ecart-tte"]')&&!!MHVu.vu('PAIE_TTE|2026-10-19','15685/13445')),'« C’est bon » : l’écart disparaît (DB.vus)');
-    ok(await pg.evaluate(()=>{MHControle.analyser=d=>{const r=window.__o(d);r.lignes=r.lignes.map(l=>l.cle==='tte'?Object.assign({},l,{mh:15700,ref:13445,statut:'ecart'}):l);return r};MHPaieBulletin.poser();return !!document.querySelector('[data-k="ecart-tte"]')}),'chiffres changés : l’écart revient');
+    ok(await pg.evaluate(()=>!document.querySelector('[data-k="ecart-tte"]')&&!!MHVu.vu('PAIE_TTE|2026-10-19','15000/12960')),'« C’est bon » : l’écart disparaît (DB.vus)');
+    ok(await pg.evaluate(()=>{MHControle.analyser=d=>{const r=window.__o(d);r.lignes=r.lignes.map(l=>l.cle==='tte'?Object.assign({},l,{mh:15020,ref:12960,statut:'ecart'}):l);return r};MHPaieBulletin.poser();return !!document.querySelector('[data-k="ecart-tte"]')}),'chiffres changés : l’écart revient');
     await pg.evaluate(()=>{MHControle.analyser=window.__o});
 
     ok(await pg.evaluate(()=>JSON.stringify(DB.days))===jours0,'aucune journée modifiée');

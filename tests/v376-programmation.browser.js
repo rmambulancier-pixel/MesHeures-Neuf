@@ -25,7 +25,7 @@ const SHA='5a'.repeat(32);
 function fichePrevu(d){const P=MHPlanning,st=P.store();
   const imp=P.creerImport({sourceType:'fichier',format:'pdf',sha256:d.sha,localRef:'idb:'+d.sha+'.pdf',size:4321,originalFileName:'planning.pdf',importedAt:'2026-10-12T09:00:00Z'});st.importEnregistrer(imp);
   const p=P.creer({importeLe:imp.importedAt,source:{nom:'planning.pdf',mime:'application/pdf',taille:4321,sha256:d.sha},periode:{debut:'2026-10-13',fin:'2026-10-14',origine:'ocr'},
-    salarie:{nom:'ROTH Mickael',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'ROTH Mickael',nomConf:95,cellules:['Samu','Jour 7h'].map((x,i)=>({colonne:i,texte:x,conf:95,couleur:'#1f7a3d'}))},
+    salarie:{nom:'MOREAU Jean',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'MOREAU Jean',nomConf:95,cellules:['Samu','Jour 7h'].map((x,i)=>({colonne:i,texte:x,conf:95,couleur:'#1f7a3d'}))},
     ocr:{moteur:'tesseract.js',statut:'complet'},origine:{importId:imp.id,sourceSha256:d.sha,page:1,tableId:0,orientation:{exif:1,rotation180:false}}});
   const r=st.enregistrer(Object.assign(p,{id:'pl-'+d.sha.slice(0,12)+'-t0-2026-10-13'}));st.importMaj(imp.id,{planningIds:[r.id],planningId:r.id});return r.id}
 

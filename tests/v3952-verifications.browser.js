@@ -28,11 +28,11 @@ srv.listen(0,async()=>{
     const r=await pg.evaluate(()=>{
       MHWidget.donnees=()=>({releve:{debut:'2026-11-30',fin:'2026-12-27'}});
       MHControle.analyser=()=>({niveau:'ecart',periode:{debut:'2026-10-19',fin:'2026-11-29',nb:3},jours:[],taux:{ecart:false},
-        lignes:[{cle:'tte',libelle:'TTE',unite:'min',mh:15685,ref:13445,ecart:2240,statut:'ecart',source:'ROMI1'},
-                {cle:'hs25',libelle:'HS 25 %',unite:'min',mh:2375,ref:880,ecart:1495,statut:'ecart',source:'bulletin',euros:436.66},
-                {cle:'brut',libelle:'Brut',unite:'eur',mh:2800,ref:2648.93,ecart:151.07,statut:'ecart',source:'bulletin',euros:151.07},
+        lignes:[{cle:'tte',libelle:'TTE',unite:'min',mh:15000,ref:12960,ecart:2040,statut:'ecart',source:'ROMI1'},
+                {cle:'hs25',libelle:'HS 25 %',unite:'min',mh:2100,ref:900,ecart:1200,statut:'ecart',source:'bulletin',euros:400},
+                {cle:'brut',libelle:'Brut',unite:'eur',mh:2700,ref:2550,ecart:150,statut:'ecart',source:'bulletin',euros:150},
                 {cle:'hs50',libelle:'HS 50 %',unite:'min',mh:0,ref:0,ecart:0,statut:'ok',source:'bulletin'}]});
-      MHControl.analyze=()=>({alerts:[{id:'ROMI_TTE|2026-10-19',code:'ROMI_TTE',level:'warn',title:'x',result:'37h20',key:'2026-10-19',dateLabel:'ROMI1',actions:[]},
+      MHControl.analyze=()=>({alerts:[{id:'ROMI_TTE|2026-10-19',code:'ROMI_TTE',level:'warn',title:'x',result:'34h00',key:'2026-10-19',dateLabel:'ROMI1',actions:[]},
         {id:'PAUSE|2026-12-12',code:'PAUSE',level:'warn',title:'x',result:'7h30',key:'2026-12-12',dateLabel:'12/12/2026',actions:[]},
         {id:'PAUSE|2026-12-08',code:'PAUSE',level:'warn',title:'x',result:'7h00',key:'2026-12-08',dateLabel:'08/12/2026',actions:[]}],ignored:[]});
       MHConformite.controles=()=>[{cle:'HS48|2025-12-01',niveau:'w',titre:'HS à recalculer par semaine',quand:'01/12/2025 → 14/12/2025',detail:'ancien',data:{debut:'2025-12-01',fin:'2025-12-14'}},
@@ -43,8 +43,8 @@ srv.listen(0,async()=>{
     });
     const rel=r.l.filter(x=>x.src==='releve');
     ok(rel.length===1&&rel[0].id==='RELEVE|2026-10-19'&&/^3 écarts avec le ROMI1 et bulletin|^3 écarts avec le ROMI1 et le bulletin|^3 écarts/.test(rel[0].t),'écarts du relevé 19/10 → 29/11 : une seule carte ('+(rel[0]&&rel[0].t)+')');
-    ok(rel[0]&&rel[0].d.replace(/[\u00a0\u202f]/g,' ')==='TTE +37h20 · HS 25 % +24h55 · Brut +151,07 €','détail lisible : TTE +37h20 · HS 25 % +24h55 · Brut ('+(rel[0]&&rel[0].d)+')');
-    ok(rel[0]&&Math.abs(rel[0].e-436.66)<0.01,'euros : écarts d’heures seulement, pas le brut compté deux fois ('+(rel[0]&&rel[0].e)+')');
+    ok(rel[0]&&rel[0].d.replace(/[\u00a0\u202f]/g,' ')==='TTE +34h00 · HS 25 % +20h00 · Brut +150,00 €','détail lisible : TTE +34h00 · HS 25 % +20h00 · Brut ('+(rel[0]&&rel[0].d)+')');
+    ok(rel[0]&&Math.abs(rel[0].e-400)<0.01,'euros : écarts d’heures seulement, pas le brut compté deux fois ('+(rel[0]&&rel[0].e)+')');
     ok(!r.l.some(x=>/^ROMI_TTE/.test(x.id||'')),'« Heures différentes du ROMI1 » (Smart Control) pas répétée');
     const cf=r.l.filter(x=>x.src==='regles');
     ok(cf.length===1&&cf[0].d.startsWith('récent'),'règles : la période du 01/12/2025 (déjà payée) n’est plus listée, celle du 16/11/2026 oui');

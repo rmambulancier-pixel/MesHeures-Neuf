@@ -31,7 +31,7 @@ function app(avecV373){
 const addJ=(k,n)=>new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
 function fiche(m,o){const fin=addJ(o.debut,o.labels.length-1);
   const p=m.P.creer({importeLe:'2026-10-09T09:00:00Z',source:{nom:o.nom||'planning.pdf',mime:'application/pdf',taille:1000,sha256:o.sha},periode:{debut:o.debut,fin,origine:'ocr'},
-    salarie:{nom:'ROTH Mickael',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'ROTH Mickael',cellules:o.labels.map((x,i)=>({colonne:i,texte:x,conf:95}))},
+    salarie:{nom:'MOREAU Jean',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'MOREAU Jean',cellules:o.labels.map((x,i)=>({colonne:i,texte:x,conf:95}))},
     ocr:{moteur:'tesseract.js',statut:'complet'},origine:{importId:null,sourceSha256:o.sha,page:o.page==null?null:o.page,tableId:o.tableId||0,orientation:{exif:1,rotation180:false}}});
   return m.st.enregistrer(Object.assign(p,{id:'pl-'+o.sha.slice(0,12)+'-t'+(o.tableId||0)+'-'+o.debut}))}
 /* Planning de septembre construit pour couvrir chaque cas face aux journées réelles des fixtures */
@@ -108,7 +108,7 @@ t('statistiques : définitions et taux (conformes / comparables), sans dénomina
   /* 01-06/09 et 21-30/09 : hors de tout planning validé ; le travail y est « réel sans prévision », le repos « non comparable » ; ni l'un ni l'autre n'entre au taux */
   assert.equal(s.comparables,s.conformes+s.differents+s.reelsNonPrevus);assert.match(s.definitionTaux,/conformes \/ jours comparables/)});
 t('17. aucune donnée de collègue dans la comparaison',()=>{const m=app(true);scenario(m);const j=JSON.stringify(['2026-08','2026-09','2026-10','2026-11'].map(ym=>m.K.mois(ym,{store:m.st,aujourdhui:AUJ})));
-  assert.ok(!/DUPONT|MARTIN|LEROY|GARNIER|BEZIAT|GALLATO|BLANCHARD/.test(j));assert.ok(/ROTH Mickael/.test(JSON.stringify(m.C.index(m.st).get('2026-09-07'))))});
+  assert.ok(!/DUPONT|MARTIN|LEROY|GARNIER|BEZIAT|GALLATO|BLANCHARD/.test(j));assert.ok(/MOREAU Jean/.test(JSON.stringify(m.C.index(m.st).get('2026-09-07'))))});
 
 console.log('Aucun effet sur le Réel');
 async function snapshot(avec){

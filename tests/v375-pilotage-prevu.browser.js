@@ -37,7 +37,7 @@ const hm=m=>{m=Math.round(m);return Math.floor(m/60)+'h'+String(m%60).padStart(2
 function creerFiches(fs_){const P=MHPlanning,st=P.store(),add=(k,n)=>new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
   return fs_.map((o,n)=>{const imp=P.creerImport({sourceType:'fichier',format:'pdf',sha256:o.sha,localRef:'idb:'+o.sha+'.pdf',size:4321,originalFileName:'planning-'+n+'.pdf',importedAt:'2026-10-09T09:00:00Z'});st.importEnregistrer(imp);
     const p=P.creer({importeLe:imp.importedAt,source:{nom:'planning-'+n+'.pdf',mime:'application/pdf',taille:4321,sha256:o.sha},periode:{debut:o.debut,fin:add(o.debut,o.labels.length-1),origine:'ocr'},
-      salarie:{nom:'ROTH Mickael',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'ROTH Mickael',nomConf:95,cellules:o.labels.map((x,i)=>({colonne:i,texte:x,conf:95,couleur:'#1f7a3d'}))},
+      salarie:{nom:'MOREAU Jean',ligne:3,confirme:true},ligne:{ligne:3,nomLu:'MOREAU Jean',nomConf:95,cellules:o.labels.map((x,i)=>({colonne:i,texte:x,conf:95,couleur:'#1f7a3d'}))},
       ocr:{moteur:'tesseract.js',statut:'complet'},origine:{importId:imp.id,sourceSha256:o.sha,page:1,tableId:n,orientation:{exif:1,rotation180:false}}});
     const r=st.enregistrer(Object.assign(p,{id:'pl-'+o.sha.slice(0,12)+'-t'+n+'-'+o.debut}));st.importMaj(imp.id,{planningIds:[r.id],planningId:r.id});return r.id})}
 const SHA=n=>(n.toString(16)+'e').repeat(64).slice(0,64);

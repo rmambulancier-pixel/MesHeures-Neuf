@@ -22,7 +22,7 @@ function load(){const st=fakeStorage(),win={localStorage:st,crypto:globalThis.cr
   PL.forEach(f=>vm.compileFunction(SRC[f],['window'],{filename:f})(win));
   return {P:win.MHPlanning,G:win.MHPlanningGrid,A:win.MHPlanningAnalysis,V:win.MHPlanningValidation,L:win.MHPlanningLoader,st,win}}
 /* noms inventés */
-const NOMS=['DUPONT Alice','MARTIN Paul','ROTH Mickael','LEROY Inès','GARNIER Hugo'];
+const NOMS=['DUPONT Alice','MARTIN Paul','MOREAU Jean','LEROY Inès','GARNIER Hugo'];
 const CYCLE=['Jour 7h','Repos','Samu','Condo\nm','Jour 7h','Jour 7h','Repos'];
 function scenario(o){o=o||{};
   const debut=o.debut||'2026-11-02',n=o.n||31,cols=S.semaine(debut,n),noms=o.noms||NOMS.slice(0,4),moi=o.moi==null?2:o.moi;
@@ -32,7 +32,7 @@ function scenario(o){o=o||{};
   if(o.second)tables.push(o.second);
   return Object.assign(S.generer(Object.assign({W:o.W||1400,tables,inclinaison:o.inclinaison||0,bruit:o.bruit||0},o.fond?{fond:o.fond}:{})),{cols})}
 async function analyse(sc,opts){const m=opts&&opts.mods||load();
-  const a=await m.A.analyser(Object.assign({image:sc.image,sourceSha256:SHA,ocr:S.ocrSimule(sc.zones),nomRef:'ROTH Mickael',maintenant:NOW},opts||{},{mods:undefined}));return Object.assign(a,{_m:m})}
+  const a=await m.A.analyser(Object.assign({image:sc.image,sourceSha256:SHA,ocr:S.ocrSimule(sc.zones),nomRef:'MOREAU Jean',maintenant:NOW},opts||{},{mods:undefined}));return Object.assign(a,{_m:m})}
 const codes=a=>a.warnings.map(w=>w.code);
 const cel=(a,date)=>a.cells.find(c=>c.date===date);
 const ref=s=>'Jour 7h';
@@ -163,18 +163,18 @@ t('trop peu d’en-têtes lisibles : aucune date, analyse incomplète',async()=>
 
 console.log('Salarié');
 t('ligne utilisateur unique : présélection sûre (score 1), confirmation toujours requise',async()=>{const a=await analyse(scenario());
-  assert.deepEqual(a.selectedEmployee.parTableau.map(x=>[x.ligne,x.nomLu,x.auto]),[[2,'ROTH Mickael',true]]);assert.equal(a.selectedEmployee.confirme,false)});
-t('nom lu avec une faute d’OCR (« R0TH Mickael ») : présélectionné ; deux fautes (« R0TH Mickaei ») : choix manuel',async()=>{
-  const sc=scenario();sc.zones.nom[2].text='R0TH Mickael';const a=await analyse(sc);assert.equal(a.selectedEmployee.parTableau[0].ligne,2);
-  sc.zones.nom[2].text='R0TH Mickaei';const b=await analyse(sc);assert.equal(b.selectedEmployee,null);assert.ok(codes(b).includes('LIGNE_AMBIGUE'))});
+  assert.deepEqual(a.selectedEmployee.parTableau.map(x=>[x.ligne,x.nomLu,x.auto]),[[2,'MOREAU Jean',true]]);assert.equal(a.selectedEmployee.confirme,false)});
+t('nom lu avec une faute d’OCR (« M0REAU Jean ») : présélectionné ; deux fautes (« M0REAU Jeai ») : choix manuel',async()=>{
+  const sc=scenario();sc.zones.nom[2].text='M0REAU Jean';const a=await analyse(sc);assert.equal(a.selectedEmployee.parTableau[0].ligne,2);
+  sc.zones.nom[2].text='M0REAU Jeai';const b=await analyse(sc);assert.equal(b.selectedEmployee,null);assert.ok(codes(b).includes('LIGNE_AMBIGUE'))});
 t('homonyme : aucune présélection, LIGNE_AMBIGUE, analyse incomplète ; choix manuel → à valider',async()=>{
-  const sc=scenario({noms:['DUPONT Alice','ROTH Mickael','ROTH Mickaël','LEROY Inès']}),a=await analyse(sc);
+  const sc=scenario({noms:['DUPONT Alice','MOREAU Jean','MOREAU Jean','LEROY Inès']}),a=await analyse(sc);
   assert.equal(a.selectedEmployee,null);assert.ok(codes(a).includes('LIGNE_AMBIGUE'));assert.equal(a.status,'analyse_incomplète');assert.equal(a.cells.length,0);
   const b=await analyse(sc,{choix:[{table:0,ligne:2}]});assert.equal(b.status,'à_valider');assert.deepEqual(b.selectedEmployee.parTableau.map(x=>[x.ligne,x.auto]),[[2,false]])});
 t('nom de référence absent : pas de choix automatique',async()=>{const a=await analyse(scenario(),{nomRef:''});assert.equal(a.selectedEmployee,null);assert.ok(codes(a).includes('LIGNE_AMBIGUE'))});
 t('aucune donnée des autres salariés : seules les cellules de la ligne choisie sont lues et gardées ; noms des collègues retirés à l’enregistrement',async()=>{
   const sc=scenario(),m=load(),ocr=S.ocrSimule(sc.zones);
-  const a=await m.A.analyser({image:sc.image,sourceSha256:SHA,ocr,nomRef:'ROTH Mickael',maintenant:NOW});
+  const a=await m.A.analyser({image:sc.image,sourceSha256:SHA,ocr,nomRef:'MOREAU Jean',maintenant:NOW});
   const lues=ocr.lus.filter(x=>x.mode==='cellule');assert.equal(lues.length,31);
   lues.forEach(x=>{const z=sc.zones.cellule.find(z=>Math.abs(z.x+z.w/2-(x.r.x+x.r.w/2))<6&&Math.abs(z.y+z.h/2-(x.r.y+x.r.h/2))<6);assert.equal(z.ligne,2)});
   const s=JSON.stringify(m.A.serialiser(a));['DUPONT','MARTIN','LEROY','Alice','Paul','Inès'].forEach(n=>assert.ok(!s.includes(n),n));assert.ok(!('_candidats' in m.A.serialiser(a)))});
@@ -230,17 +230,17 @@ function ocrPhysique(ud){const sim=S.ocrSimule(ud.zones);   /* lit ce qui est im
   return {moteur:'OCR simulé',async lire(img,r,mode){if(!String(img.cle||'').endsWith(':180'))return {text:'',conf:0};return sim.lire(img,{x:ud.W-r.x-r.w,y:ud.H-r.y-r.h,w:r.w,h:r.h},mode)}}}
 t('page à l’envers : relue tournée de 180°, PAGE_RETOURNEE, dates et ligne trouvées, coordonnées reportées dans l’image reçue',async()=>{
   const sc=scenario(),ud=retourner(sc),m=load();ud.image.cle='p1';
-  const a=await m.A.analyser({image:ud.image,sourceSha256:SHA,ocr:ocrPhysique(ud),nomRef:'ROTH Mickael',maintenant:NOW});
+  const a=await m.A.analyser({image:ud.image,sourceSha256:SHA,ocr:ocrPhysique(ud),nomRef:'MOREAU Jean',maintenant:NOW});
   assert.equal(a.status,'à_valider');assert.ok(codes(a).includes('PAGE_RETOURNEE'));assert.equal(a.tableCandidates[0].rotation180,true);
   assert.deepEqual(a.cells.map(c=>c.date),sc.cols);assert.equal(a.cells[0].interpretation.regle,'SAMU');
   a.cells.forEach((c,j)=>{const z=ud.zones.cellule.find(z=>z.ligne===2&&z.col===j),b=c.boundsOriginal;assert.ok(Math.abs(b.x+b.w/2-(z.x+z.w/2))<4&&Math.abs(b.y+b.h/2-(z.y+z.h/2))<4,j)});
-  const b=await m.A.analyser({image:ud.image,sourceSha256:SHA,ocr:ocrPhysique(ud),nomRef:'ROTH Mickael',maintenant:NOW,essai180:false});
+  const b=await m.A.analyser({image:ud.image,sourceSha256:SHA,ocr:ocrPhysique(ud),nomRef:'MOREAU Jean',maintenant:NOW,essai180:false});
   assert.notEqual(b.status,'à_valider');assert.ok(!codes(b).includes('PAGE_RETOURNEE'))});
 t('page à l’endroit : jamais relue tournée',async()=>{const a=await analyse(scenario());assert.ok(!codes(a).includes('PAGE_RETOURNEE'));assert.equal(a.tableCandidates[0].rotation180,false)});
 t('PDF de deux pages : tableaux numérotés de suite, chaque cellule porte sa page, contrôles sur l’ensemble',async()=>{const m=load();
   const s1=scenario(),c2=S.semaine('2026-12-03',31),s2=S.generer({W:1400,tables:[{titre:'Planning du 03/12/2026 au 02/01/2027',colonnes:c2,lignes:NOMS.slice(0,4).map((nom,i)=>({nom,cellules:c2.map((_,j)=>CYCLE[(i+j+2)%CYCLE.length])}))}]});
   const o1=S.ocrSimule(s1.zones),o2=S.ocrSimule(s2.zones),ocr={moteur:'sim',lire:(img,r,mo)=>(img===s1.image?o1:o2).lire(img,r,mo)};
-  const a=await m.A.analyser({pages:[{image:s1.image,page:1},{image:s2.image,page:2}],sourceSha256:SHA,ocr,nomRef:'ROTH Mickael',maintenant:NOW});
+  const a=await m.A.analyser({pages:[{image:s1.image,page:1},{image:s2.image,page:2}],sourceSha256:SHA,ocr,nomRef:'MOREAU Jean',maintenant:NOW});
   assert.equal(a.status,'à_valider');assert.deepEqual(a.tableCandidates.map(t=>[t.index,t.page]),[[0,1],[1,2]]);assert.equal(a.cells.length,62);
   assert.deepEqual([...new Set(a.cells.map(c=>c.page))],[1,2]);assert.deepEqual(a.period,{debut:'2026-11-02',fin:'2027-01-02',titres:a.tableCandidates.map(t=>t.periodeTitre)})});
 t('chargement d’un PDF de plusieurs pages : une image par page transmise à l’analyse (échelle propre à chaque page)',async()=>{const m=load(),sc=scenario(),b=new Uint8Array([4,2]);
@@ -304,7 +304,7 @@ t('validation : planning PRÉVISIONNEL créé (lot A), lié à l’import, analy
   a=m.V.confirmer(a,4,'7h sur le papier');a=m.V.corriger(a,{index:5,champ:'texte',valeur:'Repos'});
   const r=m.V.valider(a,{store:st,record:rec});assert.equal(r.analyse.status,'validé');assert.equal(r.plannings.length,1);
   const p=st.lire(r.plannings[0].id);assert.equal(p.nature||'prévisionnel','prévisionnel');assert.deepEqual(p.periode.debut,'2026-11-02');assert.equal(p.interpretation.length,31);
-  assert.equal(p.interpretation.find(x=>x.date==='2026-11-07').type,'REPOS');assert.equal(p.salarie.nom,'ROTH Mickael');assert.equal(p.salarie.choix,'utilisateur');assert.equal(p.salarie.ligne,2);
+  assert.equal(p.interpretation.find(x=>x.date==='2026-11-07').type,'REPOS');assert.equal(p.salarie.nom,'MOREAU Jean');assert.equal(p.salarie.choix,'utilisateur');assert.equal(p.salarie.ligne,2);
   const i=st.importLire(rec.id);assert.deepEqual(i.planningIds,[p.id]);assert.equal(i.historique.at(-1).action,'planning(s) validé(s)');
   const s=st.analyseLire(rec.id);assert.equal(s.status,'validé');assert.equal(s.corrections.length,2);assert.ok(!JSON.stringify(st.exporter()).match(/DUPONT|MARTIN|LEROY/));
   assert.throws(()=>m.V.corriger(s,{index:1,champ:'texte',valeur:'Repos'}),/déjà validé/)});
@@ -321,13 +321,13 @@ t('analyse enregistrée seulement pour un import existant et la même source',as
 t('chargement : cache des lectures (changement de ligne sans tout relire) et moteur OCR libéré',async()=>{const m=load(),sc=scenario(),b=new Uint8Array([3,1,4]),rec=recDe(b,{orientation:1});
   const deps=loaderDeps(new Map([[rec.source.localRef,b]]));deps.decodeur.image=async()=>({image:sc.image,largeur:sc.image.width,hauteur:sc.image.height});
   let lus=0,fin=0;const sim=S.ocrSimule(sc.zones);m.win.MHPlanningOCR={creer:async()=>({moteur:'sim',lire:async(i,r,mo)=>{lus++;return sim.lire(i,r,mo)},terminer:async()=>{fin++}})};
-  const cache=new Map(),a=await m.L.analyser(rec,{deps,nomRef:'ROTH Mickael',cache});const n1=lus;assert.equal(a.status,'à_valider');assert.equal(fin,1);
-  const b2=await m.L.analyser(rec,{deps,nomRef:'ROTH Mickael',cache,choix:[{table:0,ligne:1}]});assert.equal(fin,2);assert.equal(b2.selectedEmployee.parTableau[0].ligne,1);
+  const cache=new Map(),a=await m.L.analyser(rec,{deps,nomRef:'MOREAU Jean',cache});const n1=lus;assert.equal(a.status,'à_valider');assert.equal(fin,1);
+  const b2=await m.L.analyser(rec,{deps,nomRef:'MOREAU Jean',cache,choix:[{table:0,ligne:1}]});assert.equal(fin,2);assert.equal(b2.selectedEmployee.parTableau[0].ligne,1);
   assert.ok(lus-n1<=31,'seules les cellules de la nouvelle ligne sont relues ('+(lus-n1)+')');assert.equal(a.sourceSha256,rec.source.sha256)});
 t('réglages : nom de référence enregistré dans la clé Planning seulement, restauré avec la sauvegarde',()=>{const m=load(),st=m.P.store();
-  assert.equal(st.reglages().nomRef,'');st.reglagesMaj({nomRef:'  ROTH   Mickael '});assert.equal(st.reglages().nomRef,'ROTH Mickael');assert.throws(()=>st.reglagesMaj({nomRef:'x'.repeat(81)}),/long/);
-  assert.deepEqual([...m.st.map.keys()],['mh_planning_v372']);const {st:st2}=avecImport(load());const e={version:1,plannings:{},imports:{},reglages:{nomRef:'ROTH Mickael'}};
-  const d=load().P.store();d.importer(e);assert.equal(d.reglages().nomRef,'ROTH Mickael')});
+  assert.equal(st.reglages().nomRef,'');st.reglagesMaj({nomRef:'  MOREAU   Jean '});assert.equal(st.reglages().nomRef,'MOREAU Jean');assert.throws(()=>st.reglagesMaj({nomRef:'x'.repeat(81)}),/long/);
+  assert.deepEqual([...m.st.map.keys()],['mh_planning_v372']);const {st:st2}=avecImport(load());const e={version:1,plannings:{},imports:{},reglages:{nomRef:'MOREAU Jean'}};
+  const d=load().P.store();d.importer(e);assert.equal(d.reglages().nomRef,'MOREAU Jean')});
 
 console.log('Multi-plannings / multi-pages (C3)');
 /* PDF de 2 pages : page 1 à l'endroit (novembre), page 2 à l'envers (octobre), même salarié, même fichier */
@@ -335,7 +335,7 @@ async function pdf2(m,opts){opts=opts||{};
   const s1=scenario(),c2=S.semaine('2026-10-05',31),s2=S.generer({W:1400,tables:[{titre:'Planning du 05/10/2026 au 04/11/2026',colonnes:c2,lignes:NOMS.slice(0,4).map((nom,i)=>({nom,cellules:c2.map((_,j)=>CYCLE[(i+j+2)%CYCLE.length])}))}]});
   const ud=retourner(s2);s1.image.cle='p1';ud.image.cle='p2';const o1=S.ocrSimule(s1.zones),o2=ocrPhysique(ud);
   const ocr={moteur:'sim',lire:(img,r,mo)=>String(img.cle||'').startsWith('p1')?o1.lire(img,r,mo):o2.lire(img,r,mo)};
-  let a=await m.A.analyser({pages:[{image:s1.image,page:1},{image:ud.image,page:2}],sourceSha256:SHA,ocr,nomRef:'ROTH Mickael',maintenant:NOW});
+  let a=await m.A.analyser({pages:[{image:s1.image,page:1},{image:ud.image,page:2}],sourceSha256:SHA,ocr,nomRef:'MOREAU Jean',maintenant:NOW});
   if(opts.revoir!==false)a.cells.forEach((c,i)=>{if(c.status!=='interprété'||!c.date)a=m.V.confirmer(a,i)});
   return {a,s1,s2,c2}}
 function avecImportPdf(m){const st=m.P.store(),rec=m.P.creerImport({sourceType:'fichier',format:'pdf',sha256:SHA,localRef:'android:'+SHA+'.pdf',size:4321,originalFileName:'planning.pdf',importedAt:'2026-10-09T09:00:00Z'});
@@ -349,12 +349,12 @@ t('PDF 2 pages / 2 tableaux → 2 unités de planning indépendantes (sha, page,
   assert.ok(U[1].warnings.some(w=>w.code==='PAGE_RETOURNEE')&&!U[0].warnings.some(w=>w.code==='PAGE_RETOURNEE'),'alertes propres à chaque planning')});
 t('périodes différentes, orientations différentes, même salarié, même source SHA',async()=>{const m=load(),{a}=await pdf2(m,{revoir:false}),U=a.unites;
   assert.deepEqual(U.map(u=>u.period),[{debut:'2026-11-02',fin:'2026-12-02'},{debut:'2026-10-05',fin:'2026-11-04'}]);
-  assert.deepEqual(U.map(u=>u.orientation.rotation180),[false,true]);assert.deepEqual(U.map(u=>u.selectedEmployee.nom),['ROTH Mickael','ROTH Mickael']);
+  assert.deepEqual(U.map(u=>u.orientation.rotation180),[false,true]);assert.deepEqual(U.map(u=>u.selectedEmployee.nom),['MOREAU Jean','MOREAU Jean']);
   assert.deepEqual(U.map(u=>u.selectedEmployee.ligne),[2,2]);assert.equal(new Set(U.map(u=>u.sourceSha256)).size,1)});
 t('contrôles propres à chaque tableau : durée habituelle et couleurs jamais calculées sur deux plannings mélangés',async()=>{const m=load();
   const c1=S.semaine('2026-11-02',14),c2=S.semaine('2026-12-01',14),mk=(cols,lab)=>S.generer({W:1000,tables:[{titre:'Planning du '+cols[0].slice(8)+'/'+cols[0].slice(5,7)+'/2026 au '+cols[13].slice(8)+'/'+cols[13].slice(5,7)+'/2026',colonnes:cols,lignes:NOMS.slice(0,4).map(nom=>({nom,cellules:cols.map(()=>lab)}))}]});
   const s1=mk(c1,'Jour 7h'),s2=mk(c2,'Jour 10h'),o1=S.ocrSimule(s1.zones),o2=S.ocrSimule(s2.zones);
-  const a=await m.A.analyser({pages:[{image:s1.image,page:1},{image:s2.image,page:2}],sourceSha256:SHA,ocr:{lire:(i,r,mo)=>(i===s1.image?o1:o2).lire(i,r,mo)},nomRef:'ROTH Mickael',maintenant:NOW});
+  const a=await m.A.analyser({pages:[{image:s1.image,page:1},{image:s2.image,page:2}],sourceSha256:SHA,ocr:{lire:(i,r,mo)=>(i===s1.image?o1:o2).lire(i,r,mo)},nomRef:'MOREAU Jean',maintenant:NOW});
   assert.equal(a.unites.length,2);assert.ok(!a.warnings.some(w=>w.code==='DUREE_INHABITUELLE'),'10 h n’est pas « inhabituel » au regard d’un autre planning');
   assert.ok(!a.warnings.some(w=>w.code==='CONTRADICTION_COULEUR'))});
 t('validation de P1 sans P2 : une seule fiche, P2 reste à valider ; puis P2 : deuxième fiche indépendante',async()=>{const m=load(),{st,rec}=avecImportPdf(m);let {a}=await pdf2(m);
@@ -415,12 +415,12 @@ async function snapshot(avec){
   const X=ctx.__x,avant=JSON.stringify(X.DB.days);
   if(avec){PL.forEach(f=>vm.runInContext(SRC[f],ctx,{filename:f}));const m={P:win.MHPlanning,G:win.MHPlanningGrid,A:win.MHPlanningAnalysis,V:win.MHPlanningValidation};
     /* planning sur des dates déjà présentes dans DB.days (septembre 2026) */
-    const sc=scenario({debut:'2026-08-24',n:28}),{st,rec}=avecImport(m);let a=await m.A.analyser({image:sc.image,sourceSha256:SHA,ocr:S.ocrSimule(sc.zones),nomRef:'ROTH Mickael',maintenant:NOW});
+    const sc=scenario({debut:'2026-08-24',n:28}),{st,rec}=avecImport(m);let a=await m.A.analyser({image:sc.image,sourceSha256:SHA,ocr:S.ocrSimule(sc.zones),nomRef:'MOREAU Jean',maintenant:NOW});
     assert.equal(a.status,'à_valider');a.cells.forEach((c,i)=>{if(m.V.bloquants(a).length&&c.status!=='interprété')a=m.V.confirmer(a,i)});m.V.valider(a,{store:st,record:rec});
     /* PDF de 2 pages (août et septembre, jours réels) : 2 fiches validées l'une après l'autre, puis une supprimée */
     const p1=scenario({debut:'2026-08-24',n:14}),p2=scenario({debut:'2026-09-07',n:14}),o1=S.ocrSimule(p1.zones),o2=S.ocrSimule(p2.zones),SHA2='6f'.repeat(32);
     const rec2=m.P.creerImport({sourceType:'fichier',format:'pdf',sha256:SHA2,localRef:'android:'+SHA2+'.pdf',size:99,originalFileName:'p.pdf'});st.importEnregistrer(rec2);
-    let b=await m.A.analyser({pages:[{image:p1.image,page:1},{image:p2.image,page:2}],sourceSha256:SHA2,ocr:{lire:(i,r,mo)=>(i===p1.image?o1:o2).lire(i,r,mo)},nomRef:'ROTH Mickael',maintenant:NOW});
+    let b=await m.A.analyser({pages:[{image:p1.image,page:1},{image:p2.image,page:2}],sourceSha256:SHA2,ocr:{lire:(i,r,mo)=>(i===p1.image?o1:o2).lire(i,r,mo)},nomRef:'MOREAU Jean',maintenant:NOW});
     b.cells.forEach((c,i)=>{if(c.status!=='interprété')b=m.V.confirmer(b,i)});
     b=m.V.valider(b,{store:st,record:rec2,tables:[1]}).analyse;b=m.V.valider(b,{store:st,record:rec2,tables:[0]}).analyse;
     assert.equal(st.fichesDeSource(SHA2).length,2);st.ficheSupprimer(st.fichesDeSource(SHA2)[0].id);
