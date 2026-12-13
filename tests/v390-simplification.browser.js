@@ -67,10 +67,12 @@ srv.listen(0,async()=>{
       await pg.evaluate(()=>tab('reg'));await pg.waitForTimeout(600);
       const r=await groupes(pg,'reg');
       ok(r.map(x=>x.id).join()==='avances,imports,archives','Réglages : avancés, imports, archives : '+r.map(x=>x.id).join());
-      const ordre=await pg.evaluate(()=>[...document.querySelectorAll('#s-reg > *')].slice(0,4).map(e=>e.dataset.k||e.className.split(' ')[0]+':'+((e.querySelector('h2')||{}).textContent||'').trim()));
+      /* V39.5.1 : carte « Apparence » (couleurs, thème) en premier sous l'en-tête ; le reste de l'ordre est inchangé */
+      ok(await pg.evaluate(()=>{const e=document.querySelector('#s-reg > .mh-page-hero');return !!e&&e.nextElementSibling&&e.nextElementSibling.dataset.k==='apparence'}),'Réglages : « Apparence » juste sous l’en-tête');
+      const ordre=await pg.evaluate(()=>[...document.querySelectorAll('#s-reg > *')].filter(e=>e.dataset.k!=='apparence').slice(0,4).map(e=>e.dataset.k||e.className.split(' ')[0]+':'+((e.querySelector('h2')||{}).textContent||'').trim()));
       ok(/mh-page-hero/.test(ordre[0])&&ordre[1]==='reglages-bulletin'&&/Identité & contrat/.test(ordre[2])&&/Tarifs/.test(ordre[3]),'Réglages : en-tête, bulletin, identité et contrat, tarifs : '+JSON.stringify(ordre));
       ok(r.find(x=>x.id==='avances').cartes.some(c=>/Quatorzaines/.test(c))&&r.find(x=>x.id==='imports').cartes.some(c=>/AmbuTrack/.test(c)),'Réglages : quatorzaines dans « avancés », AmbuTrack dans « imports »');
-      const h=await pg.evaluate(()=>document.getElementById('s-reg').scrollHeight);
+      const h=await pg.evaluate(()=>document.getElementById('s-reg').scrollHeight-((document.querySelector('#s-reg [data-k="apparence"]')||{}).offsetHeight||0)); /* hors carte Apparence (V39.5.1) */
       ok(h<2400,'Réglages : écran raccourci ('+h+' px, 3 710 px en V38)');
       ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));
       await ctx.close()}

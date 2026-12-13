@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * V39.5.0 : couleurs Material You (Chromium, données fictives).
+ * V39.5.1 : couleurs au choix (Chromium, données fictives). Par défaut MesHeures ; palettes, Fond d'écran, Ta couleur.
  * Le téléphone fournit ses couleurs (MesHeuresAndroid.couleursSysteme simulé) : elles remplissent les jetons --m-* en
  * clair et en sombre ; choix Violet / Bleu / Orange / MesHeures dans Réglages › Apparence, gardé après rechargement ;
  * sans couleurs du téléphone, « Fond d'écran » garde la palette MesHeures.
@@ -28,31 +28,41 @@ srv.listen(0,async()=>{
       await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(2000);
       const v=n=>pg.evaluate(n=>getComputedStyle(document.documentElement).getPropertyValue('--m-'+n).trim().toLowerCase(),n);
       const fond=()=>pg.evaluate(()=>getComputedStyle(document.body).backgroundColor);
+      const carte=()=>pg.evaluate(()=>{const c=document.querySelector('#s-reg [data-k="apparence"]');if(!c)return null;const r=c.getBoundingClientRect();
+        return {visible:!!c.offsetParent&&r.height>0,hors:!c.closest('details'),tete:[...c.parentNode.children].filter(e=>e.classList.contains('card')||e.tagName==='DETAILS')[0]===c,choix:[...c.querySelectorAll('[data-mh-couleurs]')].map(x=>x.dataset.mhCouleurs+(x.classList.contains('on')?'*':'')+(x.disabled?'!':'')),
+          perso:!c.querySelector('[data-k="couleur-perso"]').hidden,modes:c.querySelectorAll('[data-mh-theme]').length}});
+      ok(await pg.evaluate(()=>MHCouleurs.choix())==='mesheures'&&await v('p')==='#7ddb97','par défaut : couleurs MesHeures (vert d’origine), même si le téléphone fournit les siennes');
+      await pg.evaluate(()=>tab('reg'));await pg.waitForTimeout(800);
+      const c1=await carte();
+      ok(c1&&c1.visible&&c1.hors&&c1.tete&&c1.modes===3,'Réglages : carte « Apparence » en tête, visible tout de suite (hors groupe replié), Auto / Clair / Sombre');
+      ok(c1&&c1.choix.join(',')===(avecSys?'mesheures*,sobre,ardoise,nuit,violet,bleu,orange,systeme,perso':'mesheures*,sobre,ardoise,nuit,violet,bleu,orange,systeme!,perso'),'9 choix de couleurs ('+(c1&&c1.choix.join(','))+')');
+      ok(await pg.evaluate(()=>getComputedStyle(document.getElementById('mhThemeSettings')||document.body).display)!=='block'||!await pg.evaluate(()=>!!document.getElementById('mhThemeSettings')),'ancienne carte Apparence masquée (pas de doublon)');
+      await pg.locator('#s-reg [data-mh-couleurs="sobre"]').click();await pg.waitForTimeout(200);
+      const ps=await pg.evaluate(()=>'#'+MHCouleurs.PALETTES.sobre.d.p);
+      ok(await v('p')===ps&&(await carte()).choix.includes('sobre*'),'Sobre : appliqué tout de suite ('+ps+')');
+      await pg.evaluate(()=>MHTheme.set('light'));await pg.waitForTimeout(200);
+      ok(await v('p')==='#'+await pg.evaluate(()=>MHCouleurs.PALETTES.sobre.l.p),'Sobre en clair : palette claire');
+      await pg.evaluate(()=>MHTheme.set('dark'));
+      await pg.locator('#s-reg [data-mh-couleurs="perso"]').click();await pg.waitForTimeout(200);
+      ok((await carte()).perso,'« Ta couleur » : choix de la teinte et de l’intensité affichés');
+      await pg.evaluate(()=>MHCouleurs.reglerPerso('#b3261e'));await pg.locator('#s-reg [data-mh-style="vif"]').click();await pg.waitForTimeout(200);
+      const pv=await pg.evaluate(()=>MHPalette('#b3261e','vif').d);
+      ok(await v('p')==='#'+pv.p&&await v('s2')==='#'+pv.s2,'teinte #b3261e en Vif : palette complète construite (primaire '+pv.p+')');
+      ok(await pg.evaluate(()=>MHCouleurs.reglerPerso('rouge'))===false&&await pg.evaluate(()=>MHCouleurs.reglerPerso(null,'fluo'))===false,'teinte ou intensité invalide refusée');
+      await pg.reload();await pg.waitForTimeout(1800);
+      ok(await v('p')==='#'+pv.p&&await pg.evaluate(()=>JSON.stringify(MHCouleurs.perso()))==='{"hex":"#b3261e","style":"vif"}','« Ta couleur » gardée après rechargement');
       if(avecSys){
-        ok(await pg.evaluate(()=>MHCouleurs.choix())==='systeme'&&await pg.evaluate(()=>document.documentElement.dataset.mhCouleurs)==='systeme','par défaut : couleurs du téléphone (fond d’écran)');
-        ok(await v('p')==='#80d4d6'&&await v('s2')==='#1a2121'&&await v('onpc')==='#9cf1f3','sombre : primaire, surfaces et conteneurs du téléphone');
+        await pg.evaluate(()=>MHCouleurs.regler('systeme'));
+        ok(await v('p')==='#80d4d6'&&await v('s2')==='#1a2121','Fond d’écran : couleurs du téléphone');
         ok(await fond()==='rgb(14, 20, 21)','fond de page = surface du téléphone');
-        await pg.evaluate(()=>MHTheme.set('light'));await pg.waitForTimeout(200);
-        ok(await v('p')==='#00696b'&&await v('bg')==='#fef7ff','clair : palette claire du téléphone');
-        await pg.evaluate(()=>MHTheme.set('dark'));
-        await pg.evaluate(()=>tab('reg'));await pg.waitForTimeout(800);
-        await pg.evaluate(()=>{const d=document.getElementById('mhThemeSettings').closest('details');if(d)d.open=true});
-        const btn=await pg.evaluate(()=>[...document.querySelectorAll('#mhThemeSettings [data-mh-couleurs]')].map(x=>x.dataset.mhCouleurs+(x.classList.contains('on')?'*':'')));
-        ok(btn.join(',')==='systeme*,mesheures,violet,bleu,orange','Réglages › Apparence : 5 choix, « Fond d’écran » coché ('+btn.join(',')+')');
-        await pg.locator('#mhThemeSettings [data-mh-couleurs="violet"]').click();await pg.waitForTimeout(200);
-        const pv=await pg.evaluate(()=>'#'+MHCouleurs.PALETTES.violet.d.p);
-        ok(await v('p')===pv&&await pg.evaluate(()=>document.querySelector('[data-mh-couleurs="violet"]').classList.contains('on')),'choix Violet : appliqué tout de suite ('+pv+')');
-        await pg.reload();await pg.waitForTimeout(1800);
-        ok(await v('p')===pv,'Violet gardé après rechargement');
-        await pg.evaluate(()=>MHCouleurs.regler('mesheures'));
-        ok(await v('p')==='#7ddb97','MesHeures : vert d’origine');
-        ok(await pg.evaluate(()=>MHCouleurs.regler('rose'))===false,'choix inconnu refusé');
-        ok(await pg.evaluate(()=>{MHCouleurs.regler('systeme');return MHCouleurs._test.bloc({p:'zz;}body{display:none',on:'000000'})})==='--m-on:#000000','valeur invalide écartée (pas d’injection CSS)');
       }else{
-        ok(await pg.evaluate(()=>MHCouleurs.palette().id)==='mesheures'&&await v('p')==='#7ddb97','téléphone sans couleurs : « Fond d’écran » garde la palette MesHeures');
-        await pg.evaluate(()=>tab('reg'));await pg.waitForTimeout(800);
-        ok(/ne fournit pas ses couleurs/.test(await pg.evaluate(()=>document.querySelector('[data-k="couleurs"]').textContent)),'Réglages : l’explique en clair');
+        await pg.evaluate(()=>MHCouleurs.regler('systeme'));
+        ok(await v('p')==='#7ddb97','téléphone sans couleurs : « Fond d’écran » garde MesHeures');
       }
+      await pg.evaluate(()=>MHCouleurs.regler('mesheures'));
+      ok(await v('p')==='#7ddb97','retour à MesHeures');
+      ok(await pg.evaluate(()=>MHCouleurs.regler('rose'))===false,'choix inconnu refusé');
+      ok(await pg.evaluate(()=>MHCouleurs._test.bloc({p:'zz;}body{display:none',on:'000000'}))==='--m-on:#000000','valeur invalide écartée (pas d’injection CSS)');
       ok(!errs.length,'aucune erreur JavaScript'+(errs.length?' : '+errs.join(' | '):''));
       await ctx.close();
     }

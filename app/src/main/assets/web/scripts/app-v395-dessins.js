@@ -54,7 +54,6 @@
         '<circle cx="30" cy="76" r="12" '+S('fill:#262626')+'></circle><circle cx="30" cy="76" r="5" '+S('fill:#BDBDBD')+'></circle>'+
         '<circle cx="124" cy="76" r="12" '+S('fill:#262626')+'></circle><circle cx="124" cy="76" r="5" '+S('fill:#BDBDBD')+'></circle>'+
       '</g>'+
-      '<path d="M54 36 q8 -8 16 0 q8 -8 16 0" '+S('stroke:var(--m-ontc);stroke-width:2;fill:none;stroke-linecap:round;opacity:.6')+'></path>'+
     '</svg>';
   }
   function bandeau(){

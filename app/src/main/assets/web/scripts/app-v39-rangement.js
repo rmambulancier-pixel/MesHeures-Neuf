@@ -39,7 +39,7 @@
         [e=>/^Import AmbuTrack/.test(titre(e)),'imports'],
         [e=>/^Sauvegarde JSON/.test(titre(e)),'archives'],[e=>/^Archive PDF/.test(titre(e)),'archives']],
       /* cartes à remonter sous l'en-tête (ajoutées en tête par leur module, avant le titre de l'écran) */
-      apres:[e=>e.dataset&&e.dataset.k==='reglages-bulletin',e=>/^Identité & contrat/.test(titre(e)),e=>/^Tarifs$/.test(titre(e)),e=>e.dataset&&e.dataset.k==='texte-taille']}
+      apres:[e=>e.dataset&&e.dataset.k==='apparence'/* V39.5.1 : couleurs et thème, en premier */,e=>e.dataset&&e.dataset.k==='reglages-bulletin',e=>/^Identité & contrat/.test(titre(e)),e=>/^Tarifs$/.test(titre(e)),e=>e.dataset&&e.dataset.k==='texte-taille']}
   };
 
   function etats(){return safe(()=>JSON.parse(localStorage.getItem(CLE)||'{}'),{})||{}}
