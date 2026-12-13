@@ -1,2 +1,3 @@
 package android.content.res; public class Resources{ public static final Configuration CONFIG=new Configuration(); public static final android.util.DisplayMetrics METRICS=new android.util.DisplayMetrics();
+ /* V39.5.0 */ public static java.util.Map<String,Integer> COULEURS=new java.util.HashMap<>(); public int getIdentifier(String n,String t,String pk){Integer c=COULEURS.get(n);return c==null?0:(n.hashCode()|1);} public static int couleurDe(int id){for(java.util.Map.Entry<String,Integer> e:COULEURS.entrySet())if((e.getKey().hashCode()|1)==id)return e.getValue();return 0;}
  public Configuration getConfiguration(){return CONFIG;} public android.util.DisplayMetrics getDisplayMetrics(){return METRICS;} }

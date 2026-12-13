@@ -28,7 +28,7 @@ srv.listen(0,async()=>{
   try{
     console.log('1. Accueil en trois blocs');
     {const {ctx,pg,errs}=await ouvrir(b,412);
-      const o=await pg.evaluate(()=>{const h=document.querySelector('#s-home .mh31-home');return [...h.children].map(e=>e.dataset.k||(e.querySelector('.mh31-eyebrow')||{}).textContent||e.className.split(' ')[0])});
+      const o=await pg.evaluate(()=>{const h=document.querySelector('#s-home .mh31-home');return [...h.children].filter(e=>e.dataset.k!=='bandeau'/* V39.5.0 : bandeau dessiné en tête (v395-dessins) */).map(e=>e.dataset.k||(e.querySelector('.mh31-eyebrow')||{}).textContent||e.className.split(' ')[0])});
       ok(o[1]==='ma-quatorzaine'&&o[2]==='ma-paie'&&/PROCHAINE ACTION/.test(o[3])&&o[4]==='tout-le-detail','ordre : journée, ma quatorzaine, ma paie, prochaine action, tout le détail : '+JSON.stringify(o));
       const det=await pg.evaluate(()=>{const d=document.querySelector('[data-k="tout-le-detail"]');return {open:d.open,txt:d.textContent}});
       ok(!det.open&&/SMART CONTROL/i.test(det.txt)&&/PILOTAGE/.test(det.txt)&&/INTELLIGENCE/.test(det.txt)&&/Compteur heures/i.test(det.txt),'« Tout le détail » replié, avec Smart Control, Pilotage, Intelligence, Compteur heures (rien de supprimé)');

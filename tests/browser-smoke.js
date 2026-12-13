@@ -88,7 +88,7 @@ srv.listen(0,async()=>{
   ok(rm==='s-romi','action « ouvrir ROMI1 » : onglet ROMI1');
   /* V37.0-C — calendrier des quatorzaines dans l'application réelle */
   const qz=await pg.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));
-    mhOpenDay('2026-08-30');await w(300);const dq=document.getElementById('dQuat')?.innerText||'';
+    mhOpenDay('2026-08-30');await w(300);const dq=document.getElementById('dQuat')?.textContent||''; /* V39.5.0 : carte repliée dans Saisie, innerText vide */
     tab('reg');await w(300);const inp=[...document.querySelectorAll('#rg2 input')].find(i=>i.type==='date');
     tab('paie');const el=document.getElementById('pS');el.value='2026-08-24';el.dispatchEvent(new Event('change'));await w(300);
     const align=document.getElementById('pAlign').innerText;

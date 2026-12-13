@@ -304,6 +304,20 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             });
         }
 
+        /* V39.5.0 — couleurs Material You du téléphone (fond d'écran), Android 14 et plus ; "" sinon. */
+        @JavascriptInterface
+        public String couleursSysteme() {
+            try {
+                final android.content.res.Resources res = getResources();
+                return CouleursSysteme.json(android.os.Build.VERSION.SDK_INT, nom -> {
+                    int id = res.getIdentifier(nom, "color", "android");
+                    return id == 0 ? null : getColor(id);
+                });
+            } catch (Throwable e) {
+                return "";
+            }
+        }
+
         /* V39.4.0 — onglet affiché (déjà envoyé par app-v30.js à chaque changement d'écran) : hors de l'Accueil, le geste
            Retour ramène à l'écran précédent ; sur l'Accueil, il propose la fermeture. */
         @JavascriptInterface

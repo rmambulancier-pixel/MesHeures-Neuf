@@ -95,7 +95,7 @@ srv.listen(0,async()=>{
       await pg.evaluate(()=>tab('home'));await pg.waitForTimeout(300);
       const c=await pg.evaluate(()=>{const e=document.getElementById('mh37Compteur');return {st:(e.querySelector('[data-k="statut"]')||{}).textContent,head:e.querySelector('.mh31-card-head b').textContent,autre:!!e.querySelector('[data-k="autrePaie"]')}});
       ok(c.st==='relevé en cours'&&c.head==='21/09 → 18/10/2026'&&!c.autre,'1. Compteur : même relevé que Paie (21/09 → 18/10), « relevé en cours »');
-      const o2=await overflow(pg,'#s-home');ok(o2.doc<=0&&!o2.el.length,'20. aucun débordement sur l’Accueil');
+      const o2=await overflow(pg,'#s-home');ok(o2.doc<=0&&!o2.el.length,'20. aucun débordement sur l’Accueil'+(o2.el.length?' : '+o2.el.join(', '):''));
       ok(errs.length===0,'0 erreur JavaScript'+(errs.length?' : '+errs.slice(0,3).join(' | '):''));
       await ctx.close();
     }

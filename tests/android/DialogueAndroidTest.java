@@ -104,6 +104,23 @@ public final class DialogueAndroidTest {
         t("garde-fou : deuxième appui pendant l'attente → Retour rendu au système", systeme() == 4);
         t("aucune fermeture pendant ces Retours espacés", act.fermetures == 0);
 
+        System.out.println("V39.5.0 : couleurs Material You du téléphone");
+        t("sans couleurs système : chaîne vide", "".equals(call("couleursSysteme")));
+        String[] roles={"surface","surface_container_lowest","surface_container_low","surface_container","surface_container_high","surface_container_highest","on_surface","on_surface_variant","outline","outline_variant","primary","on_primary","primary_container","on_primary_container","secondary_container","on_secondary_container","tertiary","tertiary_container","on_tertiary_container","error","error_container","on_error_container"};
+        for(String r:roles){android.content.res.Resources.COULEURS.put("system_"+r+"_light",0xFF6750A4);android.content.res.Resources.COULEURS.put("system_"+r+"_dark",0xFFD0BCFF);}
+        android.content.res.Resources.COULEURS.put("system_primary_light",0xFF00696B);
+        String cs=(String)call("couleursSysteme");
+        t("Android 14+ : tous les rôles, clair et sombre", cs.startsWith("{\"l\":{") && cs.contains("\"p\":\"00696b\"") && cs.contains("\"d\":{") && cs.contains("\"p\":\"d0bcff\"") && cs.contains("\"onec\":"));
+        android.content.res.Resources.COULEURS.remove("system_error_container_dark");
+        String cs2=(String)call("couleursSysteme");
+        t("rôle facultatif absent : omis, le reste transmis", cs2.contains("\"d\":{") && !cs2.substring(cs2.indexOf("\"d\":")).contains("\"ec\""));
+        android.content.res.Resources.COULEURS.remove("system_primary_dark");
+        t("rôle indispensable absent : rien transmis", "".equals(call("couleursSysteme")));
+        android.os.Build.VERSION.SDK_INT=33;
+        android.content.res.Resources.COULEURS.put("system_primary_dark",0xFFD0BCFF);
+        t("Android 13 : rien transmis (palette MesHeures)", "".equals(call("couleursSysteme")));
+        android.os.Build.VERSION.SDK_INT=34; android.content.res.Resources.COULEURS.clear();
+
         System.out.println("V39.4.0 : SortieConfirmee (logique pure)");
         SortieConfirmee s0 = new SortieConfirmee();
         t("premier geste : avis", s0.surRetour(1000) == SortieConfirmee.Decision.AVERTIR);
