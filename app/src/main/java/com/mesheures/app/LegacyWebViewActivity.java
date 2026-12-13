@@ -304,6 +304,19 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             });
         }
 
+        /* V40 · E1 — ancrage du coffre de preuves : empreinte seule, validée côté natif avant tout envoi. */
+        @JavascriptInterface
+        public String ancrerPreuves(String json) {
+            try { return com.mesheures.app.preuves.Ancrage.planifier(LegacyWebViewActivity.this, json); }
+            catch (Throwable e) { return "refus:" + e.getClass().getSimpleName(); }
+        }
+
+        @JavascriptInterface
+        public String etatAncrage() {
+            try { return com.mesheures.app.preuves.Ancrage.etat(LegacyWebViewActivity.this); }
+            catch (Throwable e) { return "{}"; }
+        }
+
         /* V39.5.0 — couleurs Material You du téléphone (fond d'écran), Android 14 et plus ; "" sinon. */
         @JavascriptInterface
         public String couleursSysteme() {

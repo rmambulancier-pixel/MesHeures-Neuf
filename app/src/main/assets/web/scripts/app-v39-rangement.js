@@ -33,11 +33,11 @@
     'reg':{groupes:[
       {id:'avances',titre:'Réglages avancés',sous:'quatorzaines, durées, paniers, habillage, nuit, seuils'},
       {id:'imports',titre:'Imports AmbuTrack',sous:'PDF et Excel'},
-      {id:'archives',titre:'Sauvegarde manuelle et archive',sous:'export et import JSON, apparence, archive PDF'}],
+      {id:'archives',titre:'Sauvegarde manuelle et archive',sous:'export et import JSON, coffre de preuves, archive PDF'}],
       regles:[
         [e=>/^Quatorzaines & durées/.test(titre(e)),'avances'],[e=>/^Paniers & habillage/.test(titre(e)),'avances'],
         [e=>/^Import AmbuTrack/.test(titre(e)),'imports'],
-        [e=>/^Sauvegarde JSON/.test(titre(e)),'archives'],[e=>/^Archive PDF/.test(titre(e)),'archives']],
+        [e=>/^Sauvegarde JSON/.test(titre(e)),'archives'],[e=>e.dataset&&e.dataset.k==='preuves','archives']/* V39.7.0 : coffre de preuves (V40 E1) */,[e=>/^Archive PDF/.test(titre(e)),'archives']],
       /* cartes à remonter sous l'en-tête (ajoutées en tête par leur module, avant le titre de l'écran) */
       apres:[e=>e.dataset&&e.dataset.k==='apparence'/* V39.5.1 : couleurs et thème, en premier */,e=>e.dataset&&e.dataset.k==='reglages-bulletin',e=>/^Identité & contrat/.test(titre(e)),e=>/^Tarifs$/.test(titre(e)),e=>e.dataset&&e.dataset.k==='texte-taille']}
   };
