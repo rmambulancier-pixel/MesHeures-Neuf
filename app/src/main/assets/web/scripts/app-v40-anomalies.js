@@ -135,7 +135,7 @@
     /* 1. journées travaillées absentes du relevé (les fériés vont au détecteur 3) */
     const ab=absences(R,W);
     const absentsNonFeries=ab&&ab.jours?ab.jours.filter(j=>!j.ferie):[];
-    let expliqueD1=null;const retires=[];   /* journées travaillées absentes du relevé (fériés compris) : expliquent une part de l'écart */
+    const retires=[];   /* journées travaillées absentes du relevé (fériés compris) : expliquent une part de l'écart */
     if(ab&&absentsNonFeries.length){
       const k=absentsNonFeries.map(j=>j.date),tte=absentsNonFeries.reduce((s,j)=>s+j.tte,0);
       const imp=aligne?impactRetrait(R.debut,nb,k):null;retires.push(...k);
@@ -240,36 +240,77 @@
       }
     }
 
-    /* 4. écarts TTE et HS MesHeures / employeur */
-    if(aligne){
-      const G=safe(()=>calcPer(R.debut,nb).G,null);
-      const tteEmp=cl&&num(cl.ttePeriodH)?Math.round(cl.ttePeriodH*60):R.decompte&&R.decompte.total&&num(R.decompte.total.tte)?R.decompte.total.tte:null;
-      if(G&&tteEmp!=null){
-        const dT=G.tte-tteEmp,lignes=[],eu=[];
-        if(Math.abs(dT)>TOL)lignes.push('TTE MesHeures '+hm(G.tte)+', employeur '+hm(tteEmp)+' ('+hmS(dT)+')');
-        const conv125=C&&num(C.h125.converties)?C.h125.converties:0,conv150=C&&num(C.h150.converties)?C.h150.converties:0;
-        if(bul&&num(bul.hs25H)){
-          const ref25=Math.round((Number(bul.hs25H)+conv125)*60),ref50=Math.round(((num(bul.hs50H)?Number(bul.hs50H):0)+conv150)*60);
-          const d25=G.h25-ref25,d50=G.h50-ref50;
-          if(Math.abs(d25)>TOL)lignes.push('HS 25 % MesHeures '+hm(G.h25)+', bulletin '+hD(bul.hs25H)+(conv125?' + '+hD(conv125)+' en repos':'')+' ('+hmS(d25)+')');
-          if(Math.abs(d50)>TOL)lignes.push('HS 50 % MesHeures '+hm(G.h50)+', bulletin '+hD(num(bul.hs50H)?bul.hs50H:0)+(conv150?' + '+hD(conv150)+' en repos':'')+' ('+hmS(d50)+')');
-          if(d25>TOL)eu.push(d25/60*T*1.25);if(d50>TOL)eu.push(d50/60*T*1.5);
+    /* 4. écarts TTE et HS, ventilés par nature. Chaque écart journalier est expliqué ligne à ligne (pause déduite au
+       relevé, horaires différents, minimum journalier de MesHeures, congé payé valorisé autrement), puis chaque nature est
+       retirée à son tour des quatorzaines du moteur pour en chiffrer l'effet sur les HS (faits d'abord, règles ensuite).
+       Ce qui reste face au bulletin (HS payées et converties en repos) est un écart non expliqué. */
+    if(aligne&&R.decompte){
+      const S=safe(()=>DB.s,{})||{},days=safe(()=>DB.days,{})||{};
+      const natures={pauses:[],horaires:[],minimum:[],conges:[]};
+      for(let k=R.debut;k<=R.fin;k=addD(k,1)){
+        if(retires.includes(k))continue;
+        const d=days[k],L=lignesJour(R.decompte,k);if(!L.length)continue;
+        const act=L.filter(ACTIF);
+        if(d&&d.t==='CP'){   /* congé payé : heures retenues par le relevé (début → fin de la ligne CP) contre la valeur de MesHeures */
+          const lc=L.find(l=>l.act==='CP'&&l.deb!=null&&l.fin!=null);if(!lc)continue;
+          const emp=((lc.fin-lc.deb)%1440+1440)%1440,mh=cd(k).seuil||0,dd=mh-emp;
+          if(Math.abs(dd)>=5)natures.conges.push({date:k,min:dd,txt:dC(k)+' : MesHeures '+hm(mh)+', relevé '+hhmm(lc.deb)+' → '+hhmm(lc.fin)+' ('+hm(emp)+')'});
+          continue;
         }
-        /* journées présentes des deux côtés avec un TTE différent (lignes lues seulement) */
-        const jd=[];
-        if(R.decompte)W.forEach(j=>{if(retires.includes(j.date))return;const L=lignesJour(R.decompte,j.date);if(!L.length)return;
-          const t=L.filter(ACTIF).reduce((s,l)=>s+(l.tte||0),0);if(!L.some(ACTIF))return;const d=j.tte-t;if(Math.abs(d)>=10)jd.push(dC(j.date)+' '+hmS(d)+' (relevé '+hm(t)+', MesHeures '+hm(j.tte)+')')});
-        expliqueD1=retires.length&&aligne?impactRetrait(R.debut,nb,retires):null;
-        if(lignes.length){
-          const total=r2(eu.reduce((s,x)=>s+x,0)),dejaD1=expliqueD1?valeur(expliqueD1,T):0,reste=r2(total-dejaD1);
-          out.push({type:'ecarts',id:id('ECARTS'),niveau:'ecart',certitude:'constaté',periode:{debut:R.debut,fin:R.fin},jours:[],
-            titre:'Écarts MesHeures / employeur',detail:lignes.join(' ; ')+'.'+(jd.length?' Journées différentes au décompte : '+jd.join(', ')+'.':'')+
-              (jd.length&&R.decompte.partiel?' Lignes lues par OCR sur un relevé incomplètement contrôlé : à vérifier sur le document.':'')+
-          (dejaD1?(reste>0?' Dont '+eur(dejaD1)+' déjà comptés au titre des journées absentes du relevé.':' Écart d’HS entièrement couvert par les journées absentes du relevé ('+eur(dejaD1)+').'):'')+(dT>TOL&&!expliqueD1&&!jd.length?' Cause non établie par les pièces.':''),
-            heures:dT,euros:reste>0?reste:null,base:total?'HS de MesHeures non retrouvées au bulletin ni en repos, au taux de '+eur(T)+'/h majoré':null,
-            sources:[cl?'relevé ROMI1 (TTE de la période)':'décompte journalier ROMI1',srcBul,'calcul MesHeures (moteur, quatorzaines)'].filter(Boolean)});
-        }
+        if(!d||!(d.t==='T'||d.t==='NUIT')||!act.length)continue;
+        const r=cd(k),tEmp=act.reduce((x,l)=>x+(l.tte||0),0),diff=r.tte-tEmp;if(Math.abs(diff)<10)continue;
+        const brut=Math.max(0,(r.amp||0)-(r.pz||0)),mini=r.tte-brut>0?r.tte-brut:0;
+        /* écart = (amplitude MesHeures − amplitude relevé) + (pause du relevé − pause de MesHeures) + minimum journalier.
+           Mêmes horaires : la différence de pause est une pause déduite. Horaires différents : tout va aux horaires. */
+        const pEmp=act.reduce((x,l)=>x+(l.repDeb!=null&&l.repFin!=null?((l.repFin-l.repDeb)%1440+1440)%1440:0),0),pMh=r.pz||0;
+        const a0=act[0],a1=act[act.length-1],ampEmp=a0.deb!=null&&a1.fin!=null?((a1.fin-a0.deb)%1440+1440)%1440:null;
+        const dAmp=ampEmp!=null?(r.amp||0)-ampEmp:null,dP=pEmp-pMh;
+        const pause=dAmp===0&&dP>0?dP:0,hor=dAmp==null?diff-mini:dAmp===0?(dP<0?dP:0):dAmp+dP;
+        const mhTxt=(d.deb||'?')+' → '+(d.fin||'?')+(pMh?', pause '+hm(pMh):', sans pause');
+        const empTxt=hhmm(a0.deb)+' → '+hhmm(a1.fin)+(pEmp?', pause '+act.filter(l=>l.repDeb!=null).map(l=>hhmm(l.repDeb)+' → '+hhmm(l.repFin)).join(', '):', sans pause');
+        if(pause)natures.pauses.push({date:k,min:pause,txt:dC(k)+' : MesHeures '+mhTxt+' ; relevé '+empTxt+(pMh?', '+hm(pause)+' de pause en plus':', '+hm(pause)+' déduites')});
+        if(hor)natures.horaires.push({date:k,min:hor,txt:dC(k)+' : MesHeures '+mhTxt+' ; relevé '+empTxt+' ('+hmS(hor)+')'});
+        if(mini)natures.minimum.push({date:k,min:mini,txt:dC(k)+' : '+hm(brut)+' travaillées, '+hm(r.tte)+' comptées par le minimum journalier de MesHeures'});
+        const reste=diff-pause-hor-mini;if(Math.abs(reste)>=5)natures.horaires.push({date:k,min:reste,txt:dC(k)+' : autre différence '+hmS(reste)});
       }
+      /* chiffrage à la marge, quatorzaine par quatorzaine, dans l'ordre : journées absentes, pauses, horaires, puis règles */
+      const N=(Number(S.base)||35)*120,PL=(Number(S.pl)||16)*60;
+      const Q=safe(()=>calcPer(R.debut,nb).Q,[]).map(q=>({start:q.start,seuil:q.seuil}));
+      const hs=s0=>({h25:Math.min(Math.max(s0-N,0),PL),h50:Math.max(s0-N-PL,0),nor:Math.min(s0,N)});
+      const etape=liste=>{const tot={nor:0,h25:0,h50:0};Q.forEach(q=>{let m=0;for(let i=0;i<14;i++){const k=addD(q.start,i);liste.forEach(x=>{if(x.date===k)m+=x.min})}
+        if(!m)return;const a=hs(q.seuil),b=hs(q.seuil-m);tot.nor+=a.nor-b.nor;tot.h25+=a.h25-b.h25;tot.h50+=a.h50-b.h50;q.seuil-=m});return tot};
+      etape(retires.map(k=>({date:k,min:cd(k).seuil||0})));
+      const srcR=(R.decompte.source==='cloture'?'tableau jour par jour du relevé ROMI1 du ':'décompte journalier ROMI1 du ')+dFr(R.debut)+' au '+dFr(R.fin);
+      const effet=x=>[x.nor?hmS(x.nor)+' normales':'',x.h25?hmS(x.h25)+' HS 25 %':'',x.h50?hmS(x.h50)+' HS 50 %':''].filter(Boolean).join(', ');
+      const NAT=[
+        {cle:'pauses',type:'pauses_deduites',niveau:'ecart',cert:'constaté',titre:n=>'Pauses déduites au relevé ('+n+' journée'+(n>1?'s':'')+')'},
+        {cle:'horaires',type:'horaires',niveau:'ecart',cert:'constaté',titre:n=>'Horaires différents du relevé ('+n+' journée'+(n>1?'s':'')+')'},
+        {cle:'minimum',type:'minimum_journalier',niveau:'info',cert:'à qualifier',titre:n=>'Minimum journalier de MesHeures ('+n+' journée'+(n>1?'s':'')+')',note:' Règle de MesHeures (Réglages : minimum de 4h30), absente du relevé : à confirmer par le contrat ou la convention avant de la réclamer.'},
+        {cle:'conges',type:'conges_payes',niveau:'info',cert:'à qualifier',titre:n=>n+' jour'+(n>1?'s':'')+' de congé payé valorisé'+(n>1?'s':'')+' autrement',note:' Les congés payés comptent pour le seuil des HS (Cass. soc. 10/09/2025, n° 23-14.455) ; leur valeur horaire par jour (MesHeures : Réglages ; relevé : sa ligne CP) reste à confirmer.'}];
+      NAT.forEach(n=>{const l=natures[n.cle];if(!l.length)return;const tot=l.reduce((x,y)=>x+y.min,0);if(Math.abs(tot)<10)return;
+        const ef=etape(l),eu=valeur(ef,T);
+        out.push({type:n.type,id:id(n.type.toUpperCase()),niveau:n.niveau==='ecart'&&eu>0?'ecart':'info',certitude:n.cert,periode:{debut:R.debut,fin:R.fin},jours:l.map(x=>x.date),
+          titre:n.titre(l.length),detail:l.map(x=>x.txt).join(' · ')+'. Total '+hmS(tot)+(effet(ef)?' ; effet sur la période : '+effet(ef):'')+'.'+(n.note||'')+(R.decompte.partiel?' Lignes lues par OCR : à vérifier sur le document.':''),
+          heures:tot,euros:n.niveau==='ecart'&&eu>0?eu:null,valeurIndicative:n.niveau==='info'&&eu>0?eu:null,base:eu?'effet à la marge sur les quatorzaines, au taux de '+eur(T)+'/h majoré, hors ancienneté':null,
+          lignes:l,sources:[srcR,'journées MesHeures scellées','calcul MesHeures (quatorzaines)']});
+      });
+      /* face au bulletin : HS restantes après toutes les natures, contre HS payées et converties en repos */
+      if(bul&&num(bul.hs25H)){
+        const fin=Q.reduce((x,q)=>{const h=hs(q.seuil);x.h25+=h.h25;x.h50+=h.h50;return x},{h25:0,h50:0});
+        const conv125=C&&num(C.h125.converties)?C.h125.converties:0,conv150=C&&num(C.h150.converties)?C.h150.converties:0;
+        const d25=fin.h25-Math.round((Number(bul.hs25H)+conv125)*60),d50=fin.h50-Math.round(((num(bul.hs50H)?Number(bul.hs50H):0)+conv150)*60);
+        if(Math.abs(d25)>TOL||Math.abs(d50)>TOL){const eu=r2(Math.max(0,d25)/60*T*1.25+Math.max(0,d50)/60*T*1.5);
+          out.push({type:'ecarts',id:id('ECARTS'),niveau:eu>0?'ecart':'info',certitude:'non expliqué',periode:{debut:R.debut,fin:R.fin},jours:[],
+            titre:'HS non expliquées par le relevé',detail:'Après les écarts ci-dessus, HS 25 % '+hmS(d25)+' et HS 50 % '+hmS(d50)+' face au '+srcBul+(conv125||conv150?' et au repos crédité':'')+'.',
+            heures:d25+d50,euros:eu>0?eu:null,base:eu?'au taux de '+eur(T)+'/h majoré':null,sources:[srcBul,'calcul MesHeures (quatorzaines)'].filter(Boolean)});}
+      }
+    }
+    /* sans tableau jour par jour : totaux seuls, écart non ventilé */
+    if(aligne&&!R.decompte&&cl&&num(cl.ttePeriodH)){
+      const G=safe(()=>calcPer(R.debut,nb).G,null),dT=G?G.tte-Math.round(cl.ttePeriodH*60):0;
+      if(G&&Math.abs(dT)>TOL)out.push({type:'ecarts',id:id('ECARTS'),niveau:'info',certitude:'non localisé',periode:{debut:R.debut,fin:R.fin},jours:[],
+        titre:'TTE différent du relevé',detail:'TTE MesHeures '+hm(G.tte)+', relevé '+hm(Math.round(cl.ttePeriodH*60))+' ('+hmS(dT)+'). Sans le tableau jour par jour du relevé, l’écart n’est ni localisé ni chiffré.',
+        heures:dT,euros:null,sources:['relevé ROMI1 (totaux)','calcul MesHeures (quatorzaines)']});
     }
     return {debut:R.debut,fin:R.fin,moisPaie:mois,source:[cl?'clôture ROMI1':null,R.decompte?'décompte journalier':null,bul?'bulletin':null].filter(Boolean).join(' + '),constats:out};
   }
@@ -466,7 +507,7 @@
   function details(){return safe(()=>JSON.parse(localStorage.getItem(CLE_DETAIL)||'{}'),{})||{}}
   function garderDetail(r){
     const a=details();a[r.debut+'_'+r.fin]={debut:r.debut,fin:r.fin,ok:!!r.ok,blocages:(r.blocages||[]).slice(0,10),luLe:new Date().toISOString(),
-      jours:r.jours.map(j=>({date:j.date,act:j.act||null,deb:j.deb,fin:j.fin,amp:j.amp,tte:j.tte}))};
+      jours:r.jours.map(j=>({date:j.date,act:j.act||null,deb:j.deb,repDeb:j.repDeb==null?null:j.repDeb,repFin:j.repFin==null?null:j.repFin,fin:j.fin,amp:j.amp,tte:j.tte}))};
     safe(()=>localStorage.setItem(CLE_DETAIL,JSON.stringify(a)));
   }
   async function detailApres(lecture,periode){

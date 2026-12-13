@@ -78,7 +78,7 @@ srv.listen(0,async()=>{
     const sj=j('2026-08-24','jours_absents');
     ok(sj.exigibilite==='2026-09-30'&&sj.prescription==='2029-09-30'&&sj.joursRestants===1022&&!sj.alerte,'septembre : exigible le 30/09/2026, prescrit le 30/09/2029 (1 022 jours), pas d’alerte');
     let B=await pg.evaluate(()=>MHCreances.bilan('2029-05-01'));
-    ok(B.alertes.length>=1&&B.alertes.every(c=>c.joursRestants<=183)&&B.prochainePrescription.date==='2029-08-31','au 01/05/2029 : alerte six mois avant la prescription du 31/08/2029');
+    ok(B.alertes.length>=1&&B.alertes.every(c=>c.joursRestants<=183)&&B.prochainePrescription.date==='2029-09-30','au 01/05/2029 : alerte six mois avant la prescription du 30/09/2029');
     B=await pg.evaluate(()=>MHCreances.bilan('2026-12-13'));
     ok(B.droitsRepos&&B.droitsRepos.heures===174.15,'droits en repos : solde RC du dernier relevé, 174,15 h');
     const total=Math.round(L.reduce((x,c)=>x+c.euros,0)*100)/100;

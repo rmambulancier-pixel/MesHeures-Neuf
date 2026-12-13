@@ -65,13 +65,18 @@ srv.listen(0,async()=>{
     c=(await pg.evaluate(()=>{const s0=JSON.stringify(DB.bulletins);DB.bulletins=DB.bulletins.filter(x=>x.mois!=='2026-09');const r=MHAnomaliesEmployeur.analyser();DB.bulletins=JSON.parse(s0);return r})).releves.find(r=>r.debut==='2026-07-27').constats.find(x=>x.type==='ferie');
     ok(c&&c.niveau==='ecart'&&/enregistré en repos/.test(c.titre)&&c.euros===109.82&&/bulletin de septembre 2026 non importé/.test(c.detail),'avant le bulletin de septembre : alerte, 7h50 (MesHeures) × 14,02 € = 109,82 €');
 
-    console.log('4. Écarts MesHeures / employeur');
-    c=de(a,'2026-09-21','ecarts')[0];
-    ok(c&&/\+5h40/.test(c.detail)&&['26/09','02/10','03/10','17/10'].every(j=>c.detail.includes(j+' +')),'octobre : +5h40, journées 26/09, 02/10, 03/10, 17/10');
-    c=de(a,'2026-10-19','ecarts')[0];
-    ok(c&&c.euros==null&&/entièrement couvert par les journées absentes/.test(c.detail),'novembre : écart d’HS entièrement couvert par les samedis absents (pas compté deux fois)');
-    c=de(a,'2026-08-24','ecarts')[0];
-    ok(c&&/04\/09 \+0h30/.test(c.detail)&&/329,47 € déjà comptés/.test(c.detail),'septembre : reste de l’écart (pauses de 30 min déduites au relevé), samedis déjà comptés');
+    console.log('4. Écarts ventilés par nature, documentés jour par jour');
+    c=de(a,'2026-08-24','pauses_deduites')[0];
+    ok(c&&c.niveau==='ecart'&&c.certitude==='constaté'&&c.jours.join()==='2026-09-04,2026-09-16,2026-09-17,2026-09-18'&&c.heures===120&&c.euros===42.06,'septembre : 4 pauses de 30 min déduites au relevé (04, 16, 17, 18/09), 2h00, 42,06 €');
+    ok(c&&/04\/09 : MesHeures 08:00 → 20:00, sans pause ; relevé 08:00 → 20:00, pause 12:00 → 12:30/.test(c.detail),'pause documentée : horaires MesHeures, ligne du relevé');
+    c=de(a,'2026-08-24','conges_payes')[0];
+    ok(c&&c.niveau==='info'&&c.certitude==='à qualifier'&&c.euros==null&&c.valeurIndicative===112.16&&/MesHeures 7h00, relevé 08:00 → 13:50 \(5h50\)/.test(c.detail)&&/23-14\.455/.test(c.detail),'septembre : 5 jours de CP à 7h00 contre 5h50 au relevé, 112,16 € indicatifs, à qualifier, pas un écart');
+    ok(!de(a,'2026-08-24','ecarts').length,'septembre : plus aucun reste inexpliqué face au bulletin (samedis + pauses + CP = 483,69 €)');
+    c=de(a,'2026-09-21','horaires')[0];
+    ok(c&&c.jours.join()==='2026-09-26,2026-10-02,2026-10-03,2026-10-17'&&c.euros===66.6&&/03\/10 : MesHeures 06:30 → 13:30, sans pause ; relevé 08:00 → 13:30/.test(c.detail),'octobre : horaires différents (26/09, 02/10, 03/10, 17/10), 66,60 €, documentés');
+    c=de(a,'2026-09-21','minimum_journalier')[0];
+    ok(c&&c.niveau==='info'&&c.euros==null&&c.valeurIndicative===49.65&&/02\/10 : 2h00 travaillées, 4h30 comptées/.test(c.detail),'octobre : 02/10 compté 4h30 par le minimum de MesHeures : à qualifier, pas un écart');
+    ok(!de(a,'2026-10-19','ecarts').length&&de(a,'2026-10-19','pauses_deduites')[0].euros===9.64,'novembre : samedis + pauses de 07/11 et 08/11 (0h20 de plus chacune), aucun reste');
 
     console.log('5. Relevé d’août rectifié');
     await pg.evaluate(([d,det])=>{const a=JSON.parse(localStorage.getItem('mh_romi_master_v35'));a[d.periodStart+'_'+d.periodEnd]={data:d};localStorage.setItem('mh_romi_master_v35',JSON.stringify(a));
@@ -81,8 +86,8 @@ srv.listen(0,async()=>{
     ok(c&&c.niveau==='info'&&/enregistré en repos puis rectifié/.test(c.titre)&&/21 jours, 179,83 h/.test(c.detail)&&/22 jours, 193,83 h \(\+1 jour, \+14 h\)/.test(c.detail)&&/J1 06:30 → 21:00 \(TTE 14h00\)/.test(c.detail),'15/08 : deux versions gardées, réintégré en J1 14h00, majoration payée : information');
     c=de(a,'2026-07-27','conversion_rc')[0];
     ok(c&&/21,83 h à 150 % → 32,74 h/.test(c.detail)&&/53,99 h/.test(c.detail),'conversion du relevé rectifié : 17 h et 21,83 h → 53,99 h');
-    c=de(a,'2026-07-27','ecarts')[0];
-    ok(c&&/15\/08 −6h10 \(relevé 14h00, MesHeures 7h50\)/.test(c.detail),'15/08 : 14h00 au relevé, 7h50 dans MesHeures (saisie à vérifier)');
+    c=de(a,'2026-07-27','horaires')[0];
+    ok(c&&c.niveau==='info'&&/15\/08 : MesHeures 06:30 → 14:20, sans pause ; relevé 06:30 → 21:00, pause 12:00 → 12:30 \(−6h10\)/.test(c.detail),'15/08 : 14h00 au relevé, 7h50 dans MesHeures : information (saisie à vérifier)');
     ok(await pg.evaluate(()=>(MHAnomaliesEmployeur._test.lireVersions()['2026-07-27_2026-08-23']||[]).length===2),'historique des versions du relevé d’août : 2');
 
     console.log('6. Totaux seuls (aucune date déduite)');
@@ -124,7 +129,7 @@ srv.listen(0,async()=>{
     await pg.evaluate(b=>{window.__dlg=[];DB.bulletins.push(b);save()},FX.bulletins.find(x=>x.mois==='2026-11'));
     await pg.waitForTimeout(400);
     r=await pg.evaluate(()=>{const a=document.getElementById('mh40aAvis');return a&&a.classList.contains('on')?[a.dataset.titre+' | '+a.dataset.message]:[]});
-    ok(r.length===1&&/^Bulletin enregistré \| 2 anomalies employeur détectées : 692,82 € brut en jeu/.test(r[0]),'bulletin de novembre enregistré : signalement immédiat des écarts du relevé, bandeau non bloquant ('+r[0]+')');
+    ok(r.length===1&&/^Bulletin enregistré \| 2 anomalies employeur détectées : 702,46 € brut en jeu/.test(r[0]),'bulletin de novembre enregistré : signalement immédiat des écarts du relevé, bandeau non bloquant ('+r[0]+')');
     ok(await pg.evaluate(()=>!document.querySelector('.mhdlg-fond')||!document.querySelector('.mhdlg-fond').offsetParent),'aucune fenêtre bloquante');
     await pg.evaluate(()=>{document.getElementById('mh40aAvis').classList.remove('on');save()});await pg.waitForTimeout(300);
     ok(await pg.evaluate(()=>!document.getElementById('mh40aAvis').classList.contains('on')),'enregistrement suivant sans nouveau document : pas de nouveau signalement');
