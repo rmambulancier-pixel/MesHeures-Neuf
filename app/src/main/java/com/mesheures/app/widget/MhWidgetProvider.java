@@ -69,6 +69,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
     public static void refreshAll(Context context) {
         MhWidgetSemaineProvider.refreshAll(context);   /* V37.8.0 : les deux widgets suivent les mêmes mises à jour */
         programmerMinute(context);
+        MhWidgetCompactProvider.refreshAll(context);   /* Coffre#26 : format compact 4 × 1, mêmes mises à jour */
         try {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, MhWidgetProvider.class));
