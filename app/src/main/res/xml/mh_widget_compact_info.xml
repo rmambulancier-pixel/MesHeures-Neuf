@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Coffre#26 : « MesHeures · Compact » 4 × 1 (pages 2 à 4) : service du jour et semaine sur 48 h. Mêmes mises à
+     jour que le widget Service (MhWidgetProvider.refreshAll) et toutes les 30 minutes au plus. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="40dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_mesheures_compact"
+    android:previewLayout="@layout/widget_mesheures_compact"
+    android:description="@string/widget_compact_description"
+    android:resizeMode="horizontal"
+    android:widgetCategory="home_screen" />

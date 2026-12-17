@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Coffre#26 : « MesHeures · Compact » 4 × 1, pour les pages 2 à 4. Service du jour à gauche, semaine sur 48 h à
+     droite avec sa barre fine. Fond Terre nuit, texte clair, comme le centre de commandement d'Étal. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:background="@drawable/widget_bg_terre_nuit"
+    android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="6dp" android:paddingBottom="6dp">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/widget_titre" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="12sp" android:textColor="#FFE8C9A0" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"
+            android:text="MesHeures"/>
+        <TextView android:id="@+id/widget_principal" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="15sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end"
+            android:text="Repos"/>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/widget_s" android:layout_width="120dp" android:layout_height="wrap_content" android:orientation="vertical"
+        android:layout_marginStart="12dp">
+        <TextView android:id="@+id/widget_semaine" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="12sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" android:gravity="end"
+            android:text=""/>
+        <ProgressBar android:id="@+id/widget_barre" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp"
+            android:layout_marginTop="4dp" android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_barre"/>
+        <ProgressBar android:id="@+id/widget_barre_depasse" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp"
+            android:layout_marginTop="4dp" android:max="100" android:progress="100" android:progressDrawable="@drawable/widget_barre_depasse" android:visibility="gone"/>
+    </LinearLayout>
+</LinearLayout>

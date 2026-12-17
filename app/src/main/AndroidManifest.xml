@@ -27,6 +27,16 @@
    </intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/mh_widget_semaine_info"/>
   </receiver>
+  <!-- Coffre#26 : format compact 4 × 1 (pages 2 à 4) -->
+  <receiver android:name=".widget.MhWidgetCompactProvider" android:exported="true" android:label="MesHeures · Compact">
+   <intent-filter>
+    <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+   </intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/mh_widget_compact_info"/>
+  </receiver>
+  <!-- Coffre#26 : ligne MesHeures du centre de commandement d'Étal, lecture seule, réservée à Étal (paquet et certificat
+       vérifiés dans ResumeProvider). Échange local, rien ne sort du téléphone. -->
+  <provider android:name=".widget.ResumeProvider" android:authorities="com.mesheures.app.resume" android:exported="true"/>
   <receiver android:name=".programmation.ProgrammationReceiver" android:exported="false"/>
   <!-- V38.0.0 : boutons de la notification et du widget (pause, reprise, fin de service) -->
   <receiver android:name=".programmation.ActionsReceiver" android:exported="false"/>
