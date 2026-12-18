@@ -34,7 +34,7 @@
     const ISO=/^\d{4}-\d{2}-\d{2}$/;
     (sc&&sc.alerts||[]).forEach(a=>{const act=(a.actions||[]).find(x=>x.kind==='day'&&ISO.test(x.target)),k=act?act.target:ISO.test(a.key)?a.key:null;
       if(a.code==='ROMI_TTE'&&ecartReleve)return; /* V39.5.2 : déjà dans la carte « écarts » du relevé */
-      add({source:'journees',cle:'SC|'+a.id,id:a.id,ctx:a.code==='ROMI_TTE'?a.result:undefined,code:a.code,jour:k,niveau:a.level==='bad'?'b':'w',titre:SIMPLE[a.code]||a.title,quand:a.dateLabel||'',detail:a.result==null?'':String(a.result),
+      add({source:'journees',cle:'SC|'+a.id,id:a.id,ctx:a.code==='ROMI_TTE'?a.result:undefined,code:a.code,jour:k,niveau:a.code==='PAUSE'&&a.level!=='bad'?'i':a.level==='bad'?'b':'w',/* V39.9.7 : pause courte = information, jamais orange */titre:SIMPLE[a.code]||a.title,quand:a.dateLabel||'',detail:a.result==null?'':String(a.result),
         action:k?{libelle:act?'Ouvrir la journée':'Ouvrir la semaine',js:"mhOpenDay('"+k+"')"}:null})});
     /* V39.0.1 : service resté ouvert (arrêt oublié) : à corriger avant tout le reste */
     safe(()=>root.MH30Live.oublies(),[]).forEach(o=>add({source:'journees',cle:'OUBLI|'+o.k,niveau:'b',titre:'Service non arrêté',quand:dFr(o.k),
@@ -60,6 +60,10 @@
     safe(()=>root.MHConversionsRC.releves(),[]).filter(x=>x.statut==='ecart').forEach(x=>add({source:'releve',cle:'RC|'+x.debut,id:'RC_CREDIT|'+x.debut,ctx:x.converties+'/'+(x.rc&&x.rc.acquis),niveau:'w',titre:'Repos compensateur crédité incomplet',
       quand:'ROMI1 '+dFr(x.debut).slice(0,5)+' → '+dFr(x.fin).slice(0,5),detail:'HS converties : '+x.converties+' h ; RC crédité '+x.rc.acquis+' h pour '+x.rc.attendu+' h attendues (majorations comprises).',
       action:{libelle:'Voir dans Paie',js:"tab('paie');setTimeout(()=>{const e=document.getElementById('mhRcSuivi');if(e)e.scrollIntoView({block:'start'})},300)"}}));
+    /* V39.9.0 (V40 E3) : anomalies employeur, tous relevés (les écarts du dernier relevé restent dans la carte ci-dessus) */
+    safe(()=>root.MHAnomaliesEmployeur.verifications(),[]).filter(v=>!/\|ECARTS\|/.test(v.id)).forEach(add);
+    /* V39.9.5 (V40 E4) : prescription proche d'une créance ouverte */
+    safe(()=>root.MHCreances.verifications(),[]).forEach(add);
     /* V39.2.0 : règles du transport sanitaire non couvertes par le Smart Control (MHConformite, lecture seule) */
     safe(()=>root.MHConformite.controles(),[]).filter(c=>!(c.data&&(c.data.fin||c.data.debut)&&String(c.data.fin||addD(c.data.debut,13))<limite)&&!(c.jour&&c.jour<limite)).forEach(c=>add({source:'regles',cle:'CF|'+c.cle,id:'REGLE|'+c.cle,ctx:c.detail,niveau:c.niveau,titre:c.titre,quand:c.quand,
       detail:c.detail+(c.source?' ('+c.source+')':''),euros:c.euros==null?null:c.euros,
@@ -89,7 +93,11 @@
 
   /* « C'est bon » : un appui, sans fenêtre ; avis avec « Annuler » */
   function valider(ids){
-    ids=[].concat(ids).filter(id=>INDEX.has(id));if(!ids.length||!root.MHVu)return 0;
+    ids=[].concat(ids).filter(id=>INDEX.has(id));
+    /* V39.9.5 (V40 E4) : un écart employeur chiffré ne se classe pas d'un « C'est bon » : régularisé, réclamé ou abandonné */
+    const chiffres=ids.filter(id=>/^(EMPLOYEUR|PRESCRIPTION)\|/.test(id)&&INDEX.get(id).euros!=null);
+    if(chiffres.length&&root.MHCreances){root.MHCreances.demander(chiffres.map(id=>id.replace(/^(EMPLOYEUR|PRESCRIPTION)\|/,'')),()=>rendre());ids=ids.filter(id=>!chiffres.includes(id))}
+    if(!ids.length||!root.MHVu)return 0;
     const n=ids.length>1?root.MHVu.ignorerTout(ids.map(id=>({id,contexte:INDEX.get(id).ctx})),'C’est bon'):(root.MHVu.ignorer(ids[0],'C’est bon',INDEX.get(ids[0]).ctx)?1:0);
     if(n){rendre();avis(n>1?n+' points validés':'Validé',()=>{ids.forEach(id=>safe(()=>root.MHVu.retablir(id)));rendre()})}
     return n;
@@ -107,7 +115,9 @@
 
   /* V39.5.2 : le résumé compte les lignes affichées (une famille regroupée sur N jours = 1 ligne), comme la liste */
   function lignesAffichees(l){const vus=new Set();return l.filter(v=>{if(v.source==='journees'&&v.code&&v.id){const g=v.niveau+'|'+v.code;if(vus.has(g))return false;vus.add(g)}return true})}
-  function resume(l){l=lignesAffichees(l||collecter());const b=l.filter(x=>x.niveau==='b').length,w=l.filter(x=>x.niveau==='w').length;
+  /* V39.9.7 (refonte) : un écart employeur chiffré se traite dans l'écran Écarts (statuts nommés), pas ici en double */
+  const affichable=v=>!(root.MHEcarts&&v.source==='employeur'&&v.euros!=null&&v.euros>0);
+  function resume(l){l=lignesAffichees((l||collecter()).filter(affichable));const b=l.filter(x=>x.niveau==='b').length,w=l.filter(x=>x.niveau==='w').length;
     return {total:l.length,b,w,i:l.length-b-w,texte:!l.length?'Rien à vérifier':(b?b+' à corriger':'')+(b&&w?', ':'')+(w?w+' à vérifier':'')+(!b&&!w?l.length+' pour information':'')}}
 
   const SOURCES={journees:'Journées',releve:'Dernier relevé',planning:'14 prochains jours',donnees:'Données',regles:'Règles du transport sanitaire'};
@@ -134,9 +144,9 @@
     return res.map(b=>Array.isArray(b)?(b.length>1?groupe(b):ligne(b[0])):ligne(b));
   }
   function html(){
-    const l=collecter(),r=resume(l);
+    const l=collecter().filter(affichable),r=resume(l);
     let h='<div class="card mh39v" data-k="verifications"><h2>À regarder</h2><p class="mh39v-r" data-k="resume" data-n="'+(r.b?'b':r.w?'w':'ok')+'">'+
-      (r.total?esc(r.texte)+'. Corrige ou dis que c’est bon.':'✅ Rien à regarder : journées, dernier relevé, planning et données en ordre.')+'</p>';
+      (r.total?esc(r.texte)+'. Corrige ou dis que c’est bon.':'Rien à regarder : journées, dernier relevé, planning et données en ordre.')+'</p>';
     if(l.length){
       [['b','À corriger'],['w','À vérifier'],['i','Pour information']].forEach(([n,t])=>{const x=l.filter(y=>y.niveau===n);if(!x.length)return;
         const b=blocs(x);
@@ -173,7 +183,8 @@
     try{
       const sec=document.getElementById('s-analyse');if(!sec)return;css();
       const t=document.createElement('div');t.innerHTML=html();const neuf=t.firstChild,ancien=sec.querySelector('[data-k="verifications"]');
-      if(ancien){if(ancien.innerHTML!==neuf.innerHTML)ancien.replaceWith(neuf)}else sec.insertBefore(neuf,sec.firstChild);
+      const ec=sec.querySelector('[data-k="ecarts-employeur"]');   /* V39.9.7 : sous le panneau Écarts s'il existe */
+      if(ancien){if(ancien.innerHTML!==neuf.innerHTML)ancien.replaceWith(neuf)}else if(ec)ec.after(neuf);else sec.insertBefore(neuf,sec.firstChild);
     }catch(e){console.warn('MesHeures vérifications',e)}
   }
   if(root.document&&root.document.addEventListener){

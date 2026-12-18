@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const V = '39.7.0';
+  const V = '39.9.7';
   const WORK = ['T', 'NUIT'];
   const WINDOW_DAYS = 28;
   const NB = '\u00a0';
@@ -501,10 +501,11 @@
         : 'Aucune heure supplémentaire sur la quatorzaine')
       : '';
 
-    return '<div class="mh31-hero">' +
+    const vide = !c.live && !(Number(c.r && c.r.tte) > 0);   /* V39.9.7 : pas de compteur à zéro un jour non travaillé */
+    return '<div class="mh31-hero"' + (vide ? ' data-vide="1"' : '') + '>' +
       '<div class="mh31-hero-top">' +
         '<div><span class="mh31-eyebrow">AUJOURD’HUI</span><b class="mh31-date">' + esc(longDate(c.now)) + '</b></div>' +
-        '<button class="mh31-live" data-live-action>▶ Démarrer</button>' +
+        '<button class="mh31-live" data-live-action>Démarrer le service</button>' +
       '</div>' +
       '<div class="mh31-state" data-tone="' + st.tone + '"><i></i><b>' + esc(st.label) + '</b><span>' + esc(st.sub) + '</span></div>' +
       '<div class="mh31-clock" data-live-clock>' + fmt(c.r.tte) + '</div>' +
@@ -638,11 +639,18 @@
       '<span class="mh31-eyebrow">' + esc(service.title) + '</span><b>' + esc(service.text) + '</b><em>›</em></button>';
   }
 
+  function verifBlock() {
+    const v = safe(() => window.MHVerifications.resume(), null);
+    if (!v || !v.b) return '';
+    return '<button type="button" class="mh31-card mh40r-lien" data-k="verifications" data-ton="bad" data-critique="1" onclick="tab(\'analyse\')">' +
+      '<span>Vérifications : ' + esc(v.texte) + '</span><em>›</em></button>';
+  }
+
   function footerBlock() {
     const add = typeof window.mh302OpenQuickAdd === 'function' ? 'mh302OpenQuickAdd()' : goTab('jour');
     return '<div class="mh31-foot">' +
-      '<button onclick="' + add + '">＋ Ajouter une journée</button>' +
-      '<button onclick="' + goTab('reg') + '">⚙ Réglages</button>' +
+      '<button onclick="' + add + '">Ajouter une journée</button>' +
+      '<button onclick="' + goTab('reg') + '">Réglages</button>' +
     '</div>';
   }
 
@@ -650,12 +658,16 @@
     const c = collect();
     return '<div class="mh31-home">' +
       /* V37.7.0 : l'essentiel d'abord (aujourd'hui, ce qui est à traiter, la suite), le détail ensuite. Mêmes blocs, mêmes données. */
-      block('Aujourd’hui', () => heroBlock(c)) +
+      /* V39.9.7 (refonte, E5) : la journée porte aussi ses limites à venir (MHConformiteJour) */
+      block('Aujourd’hui', () => heroBlock(c) + (window.MHConformiteJour ? window.MHConformiteJour.jourHtml() : '')) +
       /* V38.0.0 : trois blocs (ma journée, ma quatorzaine, ma paie), la prochaine action, puis « Tout le détail » replié.
          Mêmes blocs, mêmes données ; sans le module V38, disposition de la V37.7. */
       (window.MHAccueil38
         ? block('Ma quatorzaine', () => window.MHAccueil38.quatorzaine()) +
           block('Ma paie', () => window.MHAccueil38.paie()) +
+          /* V39.9.7 (refonte) : ce qui cloche, seulement s'il y a quelque chose : écarts chiffrés ouverts, points à corriger */
+          block('Écarts', () => (window.MHEcarts ? window.MHEcarts.accueil() : '')) +
+          block('Vérifications', () => verifBlock()) +
           block('Prochain service', () => serviceBlock(c)) +
           /* V39.5.2 : « Prochaine action » remplacée par le seul prochain service : ses alertes répétaient la ligne Vérifications.
              Intelligence reste dans le détail replié (services planifiés de la quatorzaine). */

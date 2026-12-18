@@ -13,7 +13,7 @@
  */
 (function(){
   'use strict';
-  const V='39.7.0';   // version de l'application inscrite dans le dossier
+  const V='39.9.7';   // version de l'application inscrite dans le dossier
   const NR='non renseigné';
   const NC='non comparable';
   const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
@@ -416,7 +416,7 @@
     const minH=b=>!b?0:b.k==='table'?(b.rows.length?tableRowH(b.cols,b.cols.map(c=>c.t),true)+tableRowH(b.cols,b.rows[0],false):14)
       :b.k==='p'?(b.small?7.5:9)*1.3*Math.min(2,wrap(b.t,CW,b.small?7.5:9,false).length):b.k==='kv'?24:0;
     newPage();
-    const blocks=model(d,o);
+    const blocks=o.blocs||model(d,o);   /* V39.8.0 (V40 E2) : document fourni par le dossier opposable */
     blocks.forEach((b,bi)=>{
       if(b.k==='h1'){need(26);T(ML,y-16,b.t,16,true);y-=24}
       else if(b.k==='h2'){
@@ -447,9 +447,9 @@
     /* en-têtes et pieds de page */
     const N=pages.length,gen=dtFr(d.meta.generatedAt),hash=o.dataHash?o.dataHash.slice(0,16)+'…':NR;
     pages.forEach((p,i)=>{
-      p.unshift('0.3 g BT /F1 7 Tf '+ML+' '+(PH-28)+' Td '+pdfStr('MesHeures · Dossier probatoire · généré le '+gen)+' Tj ET');
+      p.unshift('0.3 g BT /F1 7 Tf '+ML+' '+(PH-28)+' Td '+pdfStr(o.entete||'MesHeures · Dossier probatoire · généré le '+gen)+' Tj ET');
       p.push('0.75 G 0.4 w '+ML+' '+(MB-14)+' m '+(ML+CW)+' '+(MB-14)+' l S');
-      p.push('0.3 g BT /F1 7 Tf '+ML+' '+(MB-24)+' Td '+pdfStr('Empreinte des données (SHA-256) : '+hash)+' Tj ET');
+      p.push('0.3 g BT /F1 7 Tf '+ML+' '+(MB-24)+' Td '+pdfStr(o.pied||'Empreinte des données (SHA-256) : '+hash)+' Tj ET');
       const pg='Page '+(i+1)+' / '+N;p.push('0.3 g BT /F1 7 Tf '+(ML+CW-widthOf(pg,7,false)).toFixed(2)+' '+(MB-24)+' Td '+pdfStr(pg)+' Tj ET');
     });
     /* assemblage : objets, flux avec vrais sauts de ligne, table xref exacte */
@@ -460,8 +460,17 @@
     pages.forEach(p=>{const st=p.join('\n');const cid=add('<< /Length '+st.length+' >>\nstream\n'+st+'\nendstream');
       kids.push(add('<< /Type /Page /Parent '+pagesId+' 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /Font << /F1 '+f1+' 0 R /F2 '+f2+' 0 R >> >> /Contents '+cid+' 0 R >>'))});
     objs[pagesId-1]='<< /Type /Pages /Kids ['+kids.map(k=>k+' 0 R').join(' ')+'] /Count '+kids.length+' >>';
-    const info=add('<< /Title '+pdfStr('MesHeures - Dossier probatoire')+' /Producer '+pdfStr('MesHeures '+V)+' >>');
-    const cat=add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>');
+    const info=add('<< /Title '+pdfStr(o.titre||'MesHeures - Dossier probatoire')+' /Producer '+pdfStr('MesHeures '+V)+' >>');
+    /* V39.8.0 (V40 E2) : pièces jointes (texte ASCII strict), listées dans le panneau « pièces jointes » du lecteur */
+    let noms='';
+    if(Array.isArray(o.joints)&&o.joints.length){
+      const fs=o.joints.map(j=>{const t=String(j.texte);if(/[^\x00-\x7f]/.test(t))throw new Error('pièce jointe non ASCII : '+j.nom);
+        const ef=add('<< /Type /EmbeddedFile /Subtype /'+String(j.type||'application/octet-stream').replace(/\//g,'#2F')+' /Length '+t.length+' /Params << /Size '+t.length+' >> >>\nstream\n'+t+'\nendstream');
+        return {nom:j.nom,id:add('<< /Type /Filespec /F '+pdfStr(j.nom)+' /UF '+pdfStr(j.nom)+' /Desc '+pdfStr(j.description||j.nom)+' /EF << /F '+ef+' 0 R /UF '+ef+' 0 R >> >>')}});
+      fs.sort((a,b)=>a.nom<b.nom?-1:a.nom>b.nom?1:0);
+      noms=' /Names << /EmbeddedFiles << /Names ['+fs.map(f=>pdfStr(f.nom)+' '+f.id+' 0 R').join(' ')+'] >> >> /PageMode /UseAttachments';
+    }
+    const cat=add('<< /Type /Catalog /Pages '+pagesId+' 0 R'+noms+' >>');
     let out='%PDF-1.4\n';const off=[];
     objs.forEach((s,i)=>{off.push(out.length);out+=(i+1)+' 0 obj\n'+s+'\nendobj\n'});
     const xref=out.length;
