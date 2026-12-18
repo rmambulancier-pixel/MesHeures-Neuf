@@ -7,7 +7,7 @@
  *     nature, libellé « natures différentes, brut estimé », somme des natures = brut ouvert de MHCreances (aucun calcul nouveau) ;
  *  3. écran Écarts (onglet Analyse) : panneau en tête, filtre par statut, quatre actions nommées, « Pour information » replié ;
  *     un écart chiffré n'apparaît plus en double dans les Vérifications ; une pause courte n'est jamais orange ;
- *  4. E5 : limites de la journée (amplitude 12 h / 14 h, TTE 10 h, 48 h, repos 11 h, reprise), neutres avant la limite,
+ *  4. E5 : limites de la journée ; V40.1 : lignes transmises à Android (MesHeuresAndroid.limitesSync) (amplitude 12 h / 14 h, TTE 10 h, 48 h, repos 11 h, reprise), neutres avant la limite,
  *     « Limite franchie » au-delà ; moteur et journées inchangés.
  * 0 = OK, 1 = échec, 2 = Playwright absent.
  */
@@ -99,6 +99,18 @@ srv.listen(0,async()=>{
       ok(Math.abs(vent-await pg.evaluate(()=>MHCreances.bilan().ouvert.brut))<0.005,'un écart réclamé reste dans le total ouvert (constaté et réclamé)');
       ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}
 
+    console.log('5. Sans émoji (tous les écrans), symboles seuls remplacés par un mot');
+    {const {ctx,pg,errs}=await ouvrir(b);
+      const u=await pg.evaluate(()=>[MHSansEmoji.sansPicto('🛡️ Contrôle légal · Dossier'),MHSansEmoji.sansPicto('✓'),MHSansEmoji.sansPicto(' ⚠️ '),MHSansEmoji.sansPicto('🔴'),MHSansEmoji.sansPicto('24/08 → 20/09'),MHSansEmoji.sansPicto('Écart 17h40 ⚠️')]);
+      ok(u[0]==='Contrôle légal · Dossier'&&u[1]==='OK'&&u[2].trim()==='À vérifier'&&u[3]==='À corriger'&&u[4]==='24/08 → 20/09'&&u[5].trim()==='Écart 17h40','retrait et remplacement : '+JSON.stringify(u));
+      const restes={};
+      for(const t of ['home','jour','mois','paie','analyse','audit','bul','romi','reg']){await pg.evaluate(t=>tab(t),t);await pg.waitForTimeout(500);
+        const x=await pg.evaluate(t=>{const s=document.getElementById('s-'+t);const m=(s?s.innerText:'').match(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\u2139\uFF0B]/gu);return m?[...new Set(m)].join(''):''},t);if(x)restes[t]=x}
+      ok(!Object.keys(restes).length,'aucun émoji affiché sur les 9 écrans '+JSON.stringify(restes));
+      const tape=await pg.evaluate(()=>{tab('jour');const i=document.querySelector('#s-jour textarea, #s-jour input[type=text]');if(!i)return 'aucun champ';i.value='note ✓';i.dispatchEvent(new Event('input'));return i.value});
+      ok(tape==='aucun champ'||tape==='note ✓','saisie de l’utilisateur jamais modifiée');
+      ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}
+
     console.log('4. E5 : limites de la journée');
     {const {ctx,pg,errs}=await ouvrir(b);
       const avant=await pg.evaluate(()=>JSON.stringify(DB.days));
@@ -125,6 +137,17 @@ srv.listen(0,async()=>{
           DB.days[k]={t:'T',deb:hh,p:[],running:true,startEpoch:deb.getTime()};save();MH31.renderHome();
           const el=document.querySelector('#s-home [data-k="limites"]');return {html:el?el.innerText:'',crit:el?el.querySelectorAll('[data-critique]').length:-1}});
         ok(/12 h atteintes à/.test(r.html)&&/Si tu termines maintenant/.test(r.html)&&r.crit===0,'service en cours : heure des 12 h, limite, reprise possible ; rien en rouge');
+        /* V40.1 : contrat avec Android (LimitesPlan.parse : « AAAA-MM-JJ:CODE|ms|titre|texte ») */
+        const a=await pg.evaluate(()=>{const envois=[];window.MesHeuresAndroid=Object.assign(window.MesHeuresAndroid||{},{limitesSync:l=>envois.push(l)});
+          MHConformiteJour.synchroniserAndroid();MHConformiteJour.synchroniserAndroid();
+          const k=today(),d=DB.days[k],deb=new Date(k+'T'+d.deb+':00').getTime();
+          const l1=envois[0]||'';d.fin=(()=>{const x=new Date();return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')})();d.running=false;save();
+          MHConformiteJour.synchroniserAndroid();return {n:envois.length,l1,dernier:envois[envois.length-1],deb}});
+        const L1=a.l1.split('\n'),re=/^\d{4}-\d{2}-\d{2}:[A-Z0-9_]+\|\d+\|[^|]+\|[^|]*$/;
+        const q=c=>{const x=L1.find(l=>l.includes(':'+c+'|'));return x?Number(x.split('|')[1]):null};
+        ok(L1.length>=3&&L1.every(l=>re.test(l)),'Android : lignes au format LimitesPlan ('+L1.map(l=>l.split('|')[0]).join(', ')+')');
+        ok(q('AMP12')===a.deb+(11*60+30)*60000&&q('AMP14')===a.deb+(13*60+30)*60000,'Android : alertes 30 min avant 12 h et 14 h d’amplitude');
+        ok(a.n===2&&a.dernier==='','Android : rien renvoyé tant que rien ne change ; service terminé → liste vide');
       }else ok(true,'service en cours : vérification sautée (heure proche de minuit)');
       ok(await pg.evaluate(a=>{const o=JSON.parse(a),k=today();const d=JSON.parse(JSON.stringify(DB.days));delete d[k];delete o[k];return JSON.stringify(o)===JSON.stringify(d)},avant),'aucune autre journée modifiée');
       ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}

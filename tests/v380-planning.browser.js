@@ -78,7 +78,7 @@ srv.listen(0,async()=>{
       ok(s2&&s2.niveau==='w'&&/jusqu’à/.test(s2.texte),'semaine du 09/11 : '+(s2&&s2.texte));
       await pg.waitForTimeout(200);
       const li=await pg.evaluate(()=>[...document.querySelectorAll('#s-prevu [data-k="planning-avenir"] li')].map(l=>l.dataset.niveau+' '+l.textContent));
-      ok(li.length===a.length&&li.some(x=>/^b 🔴/.test(x)),'alertes affichées dans la carte ('+li.length+')');
+      ok(li.length===a.length&&li.some(x=>/^b /.test(x)),'alertes affichées dans la carte ('+li.length+')');
       ok(!errs.length,'aucune erreur JavaScript '+errs.join(' | '));await ctx.close()}
 
     console.log('3. 360 / 412 / 448 px');

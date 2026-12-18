@@ -61,7 +61,7 @@ srv.listen(0,async()=>{
       ok(s.n===1&&!s.t.includes('"days"')&&!s.t.includes('2026-09-22')&&/"ciphertext":"/.test(s.t)&&/"kdf":"PBKDF2-SHA256"/.test(s.t),'un fichier écrit, chiffré : aucune journée en clair');
       ok(!s.ls.includes(MDP),'mot de passe absent du stockage de l’application');
       ok(s.exp==='14/10/2026','date de dernier export mise à jour (Smart Control « Sauvegarde externe ») : '+s.exp);
-      ok(/✅ Active/.test(await carte(pg))&&/MesHeures-sauvegarde-auto\.json/.test(await carte(pg))&&/14\/10\/2026 à 15:0/.test(await carte(pg)),'carte : active, fichier, dernière sauvegarde');
+      ok(/Active/.test(await carte(pg))&&/MesHeures-sauvegarde-auto\.json/.test(await carte(pg))&&/14\/10\/2026 à 15:0/.test(await carte(pg)),'carte : active, fichier, dernière sauvegarde');
       const cp=await pg.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('mesheures_v3_v30_backup_')).sort());
       ok(cp.length===2&&cp[1]==='mesheures_v3_v30_backup_1790000000005','V39.0.2 : sauvegarde réussie, copies internes réduites aux 2 plus récentes ('+cp.length+')');
       /* déchiffrement indépendant (WebCrypto, mot de passe) : mêmes journées */

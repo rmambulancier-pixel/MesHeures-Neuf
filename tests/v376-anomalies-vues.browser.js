@@ -31,7 +31,9 @@ let b,port;
 async function ouvrir(ctx){
   const pg=await ouvrirGroupes(await ctx.newPage()),errs=[];pg.on('pageerror',e=>errs.push(e.message));
   await pg.clock.setFixedTime(new Date('2026-10-16T10:00:00'));
-  await pg.goto(`http://127.0.0.1:${port}/index.html`);await pg.waitForTimeout(1500);pg.errs=errs;return pg;
+  await pg.goto(`http://127.0.0.1:${port}/index.html`);await pg.waitForTimeout(1500);
+  await pg.evaluate(()=>tab('paie'));await pg.waitForTimeout(400);   /* V39.9.8 : Smart Control dans Paie › Détail du calcul */
+  pg.errs=errs;return pg;
 }
 const sc=pg=>pg.evaluate(()=>{const c=document.querySelector('.mh37-card');if(!c)return null;const n=[...c.querySelectorAll('.mh31-count strong')].map(x=>+x.textContent);
   return {bad:n[0],warn:n[1],ok:n[2],score:(c.querySelector('.mh31-badge')||{}).textContent,vues:(c.querySelector('[data-k="vues"] summary')||{}).textContent||'',texte:c.innerText}});
@@ -54,7 +56,7 @@ async function voir(pg,groupe,id,motif){
       {s:R1.s,days:DAYS,periods:[{start:'2026-10-05',nb:1}],per:{start:'2026-10-05',nb:1},bul:{},bulletins:[],romi:{},cmp:{}});
     let pg=await ouvrir(ctx);
 
-    console.log('1. Accueil : Smart Control');
+    console.log('1. Paie › Détail du calcul : Smart Control');
     const a0=await sc(pg),b0=await badge(pg);
     ok(a0&&a0.bad>=1&&a0.warn>=2,'situation de départ : '+JSON.stringify(a0&&{bad:a0.bad,warn:a0.warn,score:a0.score})+' · pastille '+b0);
     await pg.locator('.mh37-card summary',{hasText:'13/10/2026'}).first().click();
@@ -120,7 +122,7 @@ async function voir(pg,groupe,id,motif){
     ok(!/ENT \/ DOM \/ EXT/.test(fr)&&/choisi dans la saisie de la journée/.test(fr),'Feuille de route : texte du repas à la journée');
 
     console.log('8. Fenêtre flottante et clavier (constaté sur le Pixel le 16/10 : le clavier recouvrait la fenêtre)');
-    await pg.evaluate(()=>tab('home'));await pg.waitForTimeout(500);
+    await pg.evaluate(()=>tab('paie'));   /* V39.9.8 : Smart Control dans Paie › Détail du calcul */await pg.waitForTimeout(500);
     await pg.evaluate(()=>{const s=[...document.querySelectorAll('.mh37-card summary')].find(x=>x.innerText.includes('13/10/2026'));let e=s&&s.parentElement;
       while(e&&!e.classList.contains('mh37-card')){if(e.tagName==='DETAILS')e.open=true;e=e.parentElement}});
     await pg.locator('.mh37-card [data-vu="PAUSE|2026-10-13"]').first().click();await pg.locator('[data-k="mh-dialogue"]').waitFor();await pg.waitForTimeout(200);
@@ -175,7 +177,7 @@ async function voir(pg,groupe,id,motif){
       ok(/Audit/.test(tx)&&reste.actives===0&&/Vues, rien à traiter \(\d+\)/.test(reste.vues),'Audit : une confirmation, plus aucune ligne active, tout dans « Vues » ('+reste.vues+')');
       /* V37.7-L : la Vue globale suit la liste (0 critique, 0 attention, état « vus »), score inchangé */
       const kApres=await kpi(),nV=+((reste.vues.match(/\((\d+)\)/)||[])[1]||0);
-      ok(/[1-9]\d* critique/.test(kAvant.strip)&&/🔴/.test(kAvant.etat),'Vue globale avant : critiques affichées ('+kAvant.etat.trim()+' · '+kAvant.strip.trim()+')');
+      ok(/[1-9]\d* critique/.test(kAvant.strip)&&/critique|Contrôle nécessaire/i.test(kAvant.etat)/* V39.9.8 : l'état se lit au mot, sans émoji */,'Vue globale avant : critiques affichées ('+kAvant.etat.trim()+' · '+kAvant.strip.trim()+')');
       ok(/\b0 critique\(s\)/.test(kApres.strip)&&/\b0 attention\(s\)/.test(kApres.strip)&&/Points vus, rien à traiter/.test(kApres.etat)&&kApres.score===kAvant.score,
         'Vue globale après : '+kApres.etat.trim()+' · '+kApres.strip.trim()+' · score '+kApres.score+' % (avant '+kAvant.score+' %)');
       const pApres=await preuves();

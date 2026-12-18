@@ -32,8 +32,10 @@ srv.listen(0,async()=>{
       /* V39.5.2 : « Prochaine action » retirée (doublon de la ligne Vérifications de « Ma paie ») */
       const sv=o.indexOf('prochain-service'),od=o.filter(x=>x!=='prochain-service');
       const od2=od.filter(x=>x!=='ecarts-accueil'&&x!=='verifications');   /* V39.9.7 : écarts et points à corriger, seulement s'il y en a */
-      ok(od2[1]==='ma-quatorzaine'&&od2[2]==='ma-paie'&&od2[3]==='tout-le-detail','ordre : journée, ma quatorzaine, ma paie, (écarts, vérifications, prochain service), détail du calcul : '+JSON.stringify(o));
-      const det=await pg.evaluate(()=>{const d=document.querySelector('[data-k="tout-le-detail"]');return {open:d.open,txt:d.textContent}});
+      ok(od2[1]==='ma-quatorzaine'&&od2[2]==='ma-paie'&&!o.includes('tout-le-detail'),'ordre : journée, ma quatorzaine, ma paie, (écarts, vérifications, prochain service) ; détail du calcul hors de l’Accueil : '+JSON.stringify(o));
+      /* V39.9.8 : « Détail du calcul » en bas de l'écran Paie */
+      const det=await pg.evaluate(()=>{const d=document.querySelector('#s-paie [data-k="tout-le-detail"]'),g=d.closest('[data-groupe="calcul"]');return {open:d.open,txt:(g?g.querySelector('summary').textContent:'')+d.textContent,n:document.querySelectorAll('[data-k="tout-le-detail"]').length,dernier:document.getElementById('mh40Detail').closest('section').id}});
+      ok(det.n===1&&det.dernier==='s-paie'&&/Détail du calcul/.test(det.txt),'un seul « Détail du calcul », dans l’écran Paie');
       ok(!det.open&&/SMART CONTROL/i.test(det.txt)&&/PILOTAGE/.test(det.txt)&&/INTELLIGENCE/.test(det.txt)&&/Compteur heures/i.test(det.txt),'« Tout le détail » replié, avec Smart Control, Pilotage, Intelligence, Compteur heures (rien de supprimé)');
       const q=await pg.evaluate(()=>{const q=MH31.quatorzaine(),t=document.querySelector('[data-k="ma-quatorzaine"]').innerText;return {q,t}});
       ok(new RegExp(Math.floor(q.q.actual/60)+'h'+String(Math.round(q.q.actual)%60).padStart(2,'0')).test(q.t)&&/70h00/.test(q.t)&&/05\/10 → 18\/10/.test(q.t),'ma quatorzaine = bandeau (MH31.quatorzaine) : '+q.t.replace(/\s+/g,' '));
@@ -47,9 +49,11 @@ srv.listen(0,async()=>{
       ok(p.r.debut==='2026-09-21'&&p.t.includes(net+' €')&&/net à ce jour/.test(p.t),'ma paie : en grand, net à ce jour = widget ('+net+' €)');
       ok(p.t.includes(fin+' € net')&&/Fin du relevé prévue/.test(p.t),'ma paie : fin du relevé prévue ('+fin+' €)');
       ok(!/Dernier relevé/.test(p.t)&&!/prochains jours/.test(p.t),'ma paie : un seul sujet (ni contrôle, ni alertes)');
+      await pg.evaluate(()=>tab('paie'));await pg.waitForTimeout(300);
+      await pg.locator('#s-paie details[data-groupe="calcul"] > summary').click();await pg.waitForTimeout(200);
       await pg.locator('[data-k="tout-le-detail"] > summary').click();await pg.waitForTimeout(200);
       ok(await pg.evaluate(()=>localStorage.getItem('mh38_accueil_detail')==='1'),'détail ouvert : état retenu');
-      await pg.evaluate(()=>MH31.renderHome&&MH31.renderHome());await pg.evaluate(()=>{mhRefresh&&mhRefresh('test')});await pg.waitForTimeout(300);
+      await pg.evaluate(()=>{MH31.renderHome&&MH31.renderHome();renderPay()});await pg.evaluate(()=>{mhRefresh&&mhRefresh('test')});await pg.waitForTimeout(300);
       ok(await pg.evaluate(()=>document.querySelector('[data-k="tout-le-detail"]').open),'après un nouveau rendu : toujours ouvert');
       await pg.evaluate(()=>MHAccueil38.controle('2026-08-24'));await pg.waitForTimeout(500);
       ok(await pg.evaluate(()=>DB.per.start==='2026-08-24'&&document.getElementById('s-paie').classList.contains('on')),'contrôle du relevé : écran Paie sur le relevé 24/08');

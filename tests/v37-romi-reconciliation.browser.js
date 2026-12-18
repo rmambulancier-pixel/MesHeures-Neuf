@@ -43,12 +43,12 @@ srv.listen(0,async()=>{
       await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mh38_accueil_detail','1');localStorage.setItem('mesheures_v3',JSON.stringify(d.db));localStorage.setItem('mh_romi_master_v35',JSON.stringify(d.romi));localStorage.setItem('mesheures_theme',d.t);sessionStorage.setItem('s','1')}}catch(e){}},
         {db:{s:fx.s,days:fx.days,periods:[],per:{start:'2026-08-24',nb:2},bul:{},bulletins:[],romi:{}},romi:{'2026-08-24_2026-09-20':{data:SCEN[sc]}},t:theme});
       await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(2500);
-      await pg.evaluate(()=>tab('home'));await pg.waitForTimeout(300);
+      await pg.evaluate(()=>tab('paie'));await pg.waitForTimeout(300);   /* V39.9.8 : Paie › Détail du calcul */
       const before=await pg.evaluate(()=>[localStorage.getItem('mesheures_v3'),localStorage.getItem('mh_romi_master_v35')]);
       const fold=pg.locator('#mh37Compteur details[data-fold="romi"]');
       await fold.scrollIntoViewIfNeeded();
       const sumTxt=(await fold.locator(':scope > summary').innerText()).replace(/\s+/g,' ').trim();
-      ok(/^Comparaison ROMI1 écart 17h40 ⚠️$/.test(sumTxt)&&!(await fold.evaluate(d=>d.open)),'volet fermé compact : « '+sumTxt+' »');
+      ok(/^Comparaison ROMI1 écart 17h40$/.test(sumTxt)/* V39.9.8 : sans émoji à l'écran */&&!(await fold.evaluate(d=>d.open)),'volet fermé compact : « '+sumTxt+' »');
       await fold.locator(':scope > summary').click();await pg.waitForTimeout(150);
       const m=await fold.evaluate(d=>{const t=d.innerText,r=d.getBoundingClientRect();const v=k=>(d.querySelector('[data-k="'+k+'"]')||{}).textContent;
         const over=[...d.querySelectorAll('*')].filter(e=>{const b=e.getBoundingClientRect();return b.width&&(b.right>r.right+1||b.left<r.left-1)}).map(e=>e.className||e.tagName).slice(0,3);

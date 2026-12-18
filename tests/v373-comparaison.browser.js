@@ -50,16 +50,16 @@ srv.listen(0,async()=>{
   try{
     console.log('📊 Comparaison : vue, catégories, statistiques');
     {const {ctx,pg,errs}=await open(b,412,'light');const avant=await reel(pg);await tabPrevu(pg);
-      ok(await pg.locator('#s-prevu [data-k="onglets"] button').count()===3&&/📅 Planning[\s\S]*📊 Comparaison[\s\S]*🔎 OCR \/ Validation/.test(await pg.locator('#s-prevu [data-k="onglets"]').innerText()),'📋 Prévu : 📅 Planning | 📊 Comparaison | 🔎 OCR / Validation');
+      ok(await pg.locator('#s-prevu [data-k="onglets"] button').count()===3&&/Planning[\s\S]*Comparaison[\s\S]*OCR \/ Validation/.test(await pg.locator('#s-prevu [data-k="onglets"]').innerText()),'Prévu : Planning | Comparaison | OCR / Validation');
       await pg.locator('#s-prevu [data-k="onglet-comparaison"]').click();await pg.waitForTimeout(200);
       const t0=await txt(pg);
       ok(/ANALYSE · LECTURE SEULE/.test(t0)&&/Aucune donnée réelle n’est modifiée/.test(t0),'badge « ANALYSE · LECTURE SEULE » et rappel : aucune donnée réelle modifiée');
       ok(await pg.locator('#s-prevu [data-k="cmp-titre"]').innerText()==='Octobre 2026','mois du jour : Octobre 2026');
       ok(JSON.stringify(await pg.evaluate(()=>[...document.querySelectorAll('#s-prevu [data-k="cmp-table"] th')].map(x=>x.textContent)))==='["Date","Prévu","Réel","Résultat"]','tableau Date | Prévu | Réel | Résultat');
       const l5=await ligne(pg,'2026-10-05'),l8=await ligne(pg,'2026-10-08'),l10=await ligne(pg,'2026-10-10'),l19=await ligne(pg,'2026-10-19'),l26=await ligne(pg,'2026-10-26');
-      ok(l5.res==='conforme'&&/05\/10 Jour 7h Travail 08:30–17:30/.test(l5.t)&&/🟢 Conforme/.test(l5.t),'05/10 : Jour 7h / Travail 08:30–17:30 → 🟢 Conforme');
-      ok(l8.res==='different'&&/Repos 🟠 Différent/.test(l8.t),'08/10 : Jour 7h / Repos → 🟠 Différent');
-      ok(l10.res==='conforme'&&/Repos Repos/.test(l10.t),'10/10 : Repos / Repos → 🟢 Conforme');
+      ok(l5.res==='conforme'&&/05\/10 Jour 7h Travail 08:30–17:30/.test(l5.t)&&/Conforme/.test(l5.t),'05/10 : Jour 7h / Travail 08:30–17:30 → Conforme');
+      ok(l8.res==='different'&&/Repos Différent/.test(l8.t),'08/10 : Jour 7h / Repos → Différent');
+      ok(l10.res==='conforme'&&/Repos Repos/.test(l10.t),'10/10 : Repos / Repos → Conforme');
       ok(l19.res==='prevu_sans_reel'&&/aucun réel saisi/.test(l19.t)&&!/à venir/.test(l19.t),'19/10 (passé) : 🔵 Prévu mais aucun réel');
       ok(l26.res==='prevu_sans_reel'&&/à venir/.test(l26.t),'26/10 (futur) : 🔵 « à venir »');
       const st=await pg.locator('#s-prevu [data-k="stats"]').innerText(),tx=await pg.locator('#s-prevu [data-k="taux"]').innerText();
@@ -70,10 +70,10 @@ srv.listen(0,async()=>{
       await pg.locator('#s-prevu [data-k="cmp-prec"]').click();await pg.waitForTimeout(150);
       ok(await pg.locator('#s-prevu [data-k="cmp-titre"]').innerText()==='Septembre 2026','‹ : Septembre 2026');
       const s14=await ligne(pg,'2026-09-14'),s19=await ligne(pg,'2026-09-19'),s20=await ligne(pg,'2026-09-20'),s12=await ligne(pg,'2026-09-12'),s1=await ligne(pg,'2026-09-01'),s15=await ligne(pg,'2026-09-15');
-      ok(s14.res==='reel_non_prevu'&&/🔴 Réel non prévu/.test(s14.t),'14/09 : Repos prévu / Travail → 🔴 Réel non prévu');
-      ok(s19.res==='conflit'&&/Jour 7h Repos 2 sources/.test(s19.t)&&/⚠️ Conflit prévisionnel/.test(s19.t),'19/09 : deux prévisions différentes → ⚠️ Conflit, les deux affichées');
+      ok(s14.res==='reel_non_prevu'&&/Réel non prévu/.test(s14.t),'14/09 : Repos prévu / Travail → Réel non prévu');
+      ok(s19.res==='conflit'&&/Jour 7h Repos 2 sources/.test(s19.t)&&/Conflit prévisionnel/.test(s19.t),'19/09 : deux prévisions différentes → Conflit, les deux affichées');
       ok(s20.res==='different'&&/×2 sources/.test(s20.t),'20/09 : deux prévisions identiques (×2 sources) comparées une fois');
-      ok(s12.res==='non_comparable'&&/ℹ️ Non comparable/.test(s12.t)&&s1.res==='reel_non_prevu'&&/— Travail/.test(s1.t),'12/09 Formation → ℹ️ ; 01/09 travail sans planning → 🔴');
+      ok(s12.res==='non_comparable'&&/Non comparable/.test(s12.t)&&s1.res==='reel_non_prevu'&&/— Travail/.test(s1.t),'12/09 Formation → ; 01/09 travail sans planning → ');
       ok(s15.res==='conforme'&&/Samu Travail 06:20–14:20/.test(s15.t),'15/09 : Samu / Travail → 🟢 (écarts horaires en détail)');
       await pg.locator('#s-prevu tr[data-date="2026-09-19"]').click();await pg.waitForTimeout(100);
       const d19=await pg.locator('#s-prevu [data-k="cmp-detail"]').innerText();
@@ -86,7 +86,7 @@ srv.listen(0,async()=>{
       await pg.locator('#s-prevu [data-k="onglet-ocr"]').click();await pg.waitForTimeout(100);ok(/Importer un planning/.test(await txt(pg)),'🔎 OCR / Validation toujours disponible');
       ok(await reel(pg)===avant,'Réel strictement inchangé : mesheures_v3 octet pour octet, DB.days, cd(), TTE, HS, Smart Control');
       await pg.locator('#mhV30Nav [data-nav-tab="mois"]').click();await pg.waitForTimeout(150);
-      ok(await pg.evaluate(()=>document.getElementById('mModePlan').innerText.trim())==='☰ Journées','page réelle : « Journées » inchangé');
+      ok(await pg.evaluate(()=>document.getElementById('mModePlan').innerText.trim())==='Journées','page réelle : « Journées » inchangé');
       const VER=fs.readFileSync(path.join(REPO,'version.properties'),'utf8').match(/^VERSION=(.+)$/m)[1].trim();
       ok(await pg.evaluate(()=>document.getElementById('mhVersion').textContent)==='V'+VER,'version affichée V'+VER+' (version courante de l’application)');
       ok(!errs.length,'0 erreur JS'+(errs.length?' : '+errs.slice(0,2).join(' | '):''));await ctx.close()}

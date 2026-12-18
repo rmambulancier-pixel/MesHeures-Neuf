@@ -63,7 +63,7 @@ srv.listen(0,async()=>{
       const s=pg.locator('#mh37Assistant details[data-open="nuit"] > summary');ok(await s.count()===1,'Assistant Paie : volet « 🌙 Travail de nuit (art. 9) » présent');
       await s.click();await pg.waitForTimeout(200);
       const a=await pg.evaluate(()=>{const d=document.querySelector('#mh37Assistant details[data-open="nuit"]');return {sum:d.querySelector('summary').innerText,txt:d.innerText,score:(document.querySelector('#mh37Assistant [data-k="score"]')||{}).textContent}});
-      ok(/🌙 Travail de nuit \(art\. 9\)\s*2h00/.test(a.sum)&&/2h00 \/ 270h00/.test(a.txt)&&/Statut non déterminable à ce jour/.test(a.txt),'Assistant Paie : 2h00 sur le relevé, cumul 2h00 / 270h00, statut non déterminable');
+      ok(/Travail de nuit \(art\. 9\)\s*2h00/.test(a.sum)&&/2h00 \/ 270h00/.test(a.txt)&&/Statut non déterminable à ce jour/.test(a.txt),'Assistant Paie : 2h00 sur le relevé, cumul 2h00 / 270h00, statut non déterminable');
       ok(!/€/.test(a.txt)&&/pas une majoration de salaire/.test(a.txt)&&/hors score/.test(a.txt),'Assistant Paie : information hors score, aucun montant, repos ≠ majoration');
       const ov=await overflow(pg,'#mh37Assistant details[data-open="nuit"]');ok(!ov.length,'volet nuit sans débordement'+(ov.length?' → '+ov.join(', '):''));
       const dz=await pg.evaluate(()=>{const d=MHDossier.data(),h=MHDossier.html(d,{}),pdf=MHDossier.pdf(d,{});const div=document.createElement('div');div.innerHTML=h.replace(/^[\s\S]*<body>|<\/body>[\s\S]*$/g,'');

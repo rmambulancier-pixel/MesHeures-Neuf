@@ -56,7 +56,8 @@ srv.listen(0,async()=>{
     ok(cree,'cadran d’un jour sans saisie : DB.days inchangé (aucune journée créée)');
     /* V39.5.2 : émoji de tête des titres masqué, texte intact ; aucun attribut ajouté (la carte Muse ne se redessine plus) */
     const em=await pg.evaluate(()=>{tab('paie');const h=document.querySelector('#pSimCard h2');const g=h.closest('details');if(g)g.open=true;return {txt:h.textContent,vis:h.innerText,attr:h.getAttribute('data-mh395e')}});
-    ok(/💶/.test(em.txt)&&!/💶/.test(em.vis)&&/Fiche de paie estimative/.test(em.vis)&&em.attr===null,'titre « 💶 Fiche de paie estimative » : émoji masqué, texte intact, aucun attribut');
+    /* V39.9.8 : les émojis ne sont plus affichés du tout (MHSansEmoji), texte intact */
+    ok(!/💶/.test(em.vis)&&/Fiche de paie estimative/.test(em.vis)&&em.attr===null,'titre « Fiche de paie estimative » : sans émoji, texte intact, aucun attribut');
     await pg.evaluate(()=>tab('reg'));await pg.waitForTimeout(300);
     const stable=await pg.evaluate(()=>new Promise(r=>{const a=document.querySelector('#s-reg [data-k="muse"]');setTimeout(()=>r(!!a&&a===document.querySelector('#s-reg [data-k="muse"]')),5600)}));
     ok(stable,'carte Muse : pas redessinée toutes les 5 s');

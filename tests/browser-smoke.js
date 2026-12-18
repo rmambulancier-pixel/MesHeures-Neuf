@@ -61,16 +61,17 @@ srv.listen(0,async()=>{
     tab('home');await w(400);const s=MHControl.analyze();MH31.renderHome();await w(200);
     /* V38 : Smart Control est dans « Tout le détail », replié : on l'ouvre comme l'utilisateur */
     {const td=document.querySelector('[data-k="tout-le-detail"]');if(td)td.open=true;await w(100)}
-    const card=document.querySelector('#s-home .mh37-card');const txt=card?card.innerText:'';
+    /* V39.9.8 : le détail du calcul est dans l'écran Paie */
+    const card=document.querySelector('#mh40Detail .mh37-card');const txt=card?card.innerText:'';
     const after=localStorage.getItem('mesheures_v3');
     const det=card&&card.querySelector('details.mh37-g');if(det)det.open=true;await w(100);
     const detTxt=det?det.innerText:'';
-    const homeTxt=document.getElementById('s-home').innerText;
+    const homeTxt=document.getElementById('s-home').innerText+document.getElementById('mh40Detail').innerText;
     return {present:!!card,status:card&&card.dataset.mh37,label:s.label,score:s.score,counts:s.counts,txt,
       groupsShown:card?card.querySelectorAll(':scope > details.mh37-g').length:0,groups:s.groups.length,
       hasLabel:txt.includes(s.label),has100:/100\s*\/\s*100/.test(homeTxt),explanation:txt.includes(s.counts.ok+'/'+s.counts.total),
       detTxt,unchanged:before===after,mh314:MH314.audit().score,firstAction:s.groups[0]&&s.groups[0].alerts[0].actions[0]}});
-  ok(sc.present,'Accueil : carte Smart Control affichée');
+  ok(sc.present,'Paie › Détail du calcul : carte Smart Control affichée');
   ok(!sc.has100,'Accueil : plus de « 100/100 » affiché');
   ok(sc.hasLabel&&sc.explanation,'carte : niveau « '+sc.label+' » et explication du score ('+sc.counts.ok+'/'+sc.counts.total+', '+sc.score+' %)');
   ok(sc.mh314===sc.score,'MH314.audit (ancien score) = score MHControl');

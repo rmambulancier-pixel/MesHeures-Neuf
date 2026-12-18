@@ -48,7 +48,7 @@ srv.listen(0,async()=>{
       const a=await pg.evaluate(()=>{const h=document.querySelector('#aKpi .audit-health');let ev=0,cf=0;for(let i=0;i<28;i++){const k=addD('2026-08-24',i),d=DB.days[k];if(d&&['T','NUIT'].includes(d.t)){ev++;if(!cd(k).al.length)cf++}}
         return {txt:h.innerText,score:h.dataset.score,ev,cf}});
       ok(a.ev===18&&a.score===String(Math.round(a.cf/a.ev*100))&&a.txt.includes('Journées conformes : '+a.cf+' / 18 évaluées'),'période 24/08 → 20/09 : score = '+a.cf+' / 18 journées conformes = '+a.score+' %');
-      ok(/🔴 Contrôle nécessaire/.test(a.txt),'statut réglementaire réel conservé (alertes critiques présentes → 🔴)');
+      ok(/Contrôle nécessaire/.test(a.txt),'statut réglementaire réel conservé (alertes critiques présentes → )');
       ok(errs.length===0,'0 erreur JavaScript');await ctx.close()}
 
     console.log('Lecture seule : simple ouverture des écrans');

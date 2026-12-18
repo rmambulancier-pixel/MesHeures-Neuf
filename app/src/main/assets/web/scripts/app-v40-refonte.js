@@ -10,7 +10,8 @@
  * 2. MHConformiteJour (E5) : pendant le service et après, limites à venir de la journée en cours (amplitude 12 h et
  *    14 h, TTE 10 h, 48 h dans la semaine, repos de 11 h, travail de nuit) et alertes du planning des 14 prochains jours
  *    (MHPlanningAvenir). Neutre avant la limite, rouge seulement quand elle est franchie. Lecture seule de cd(k).
- *    Notifications Android de ces limites : V40.1 (le plan natif actuel ne connaît que le début et la fin de service).
+ *    V40.1 : notifications Android avant ces limites (lignesAndroid → MesHeuresAndroid.limitesSync → LimitesPlan, Java),
+ *    30 min avant 12 h et 14 h d'amplitude, 15 min avant 10 h de travail effectif, 30 min avant 48 h dans la semaine.
  * L'apparence par défaut (thème clair, palette neutre à accent bleu) est dans app-theme.js et app-v395-couleurs.js.
  */
 (function(root){
@@ -148,12 +149,68 @@
     if(enCours&&(now>=21*60||now<7*60))out.push({code:'NUIT',critique:false,texte:now>=22*60||now<7*60?'Travail de nuit en cours (22:00 → 07:00) : casse-croûte si 4 h ou plus dans cette plage.':'Travail de nuit à partir de 22:00.'});
     return out;
   }
+  /* V40.1 : alertes Android (LimitesPlan) pour le service en cours : « id|quand ms|titre|texte », une ligne par limite à venir */
+  const nettoyer=t=>String(t).replace(/[|\n\r]/g,' ');
+  function lignesAndroid(nowMs){
+    const k=safe(()=>today(),null),d=k&&safe(()=>DB.days[k],null);
+    if(!d||!TRAV.includes(d.t)||!d.running||HM.test(String(d.fin||''))||!HM.test(String(d.deb||'')))return '';
+    const r=safe(()=>cd(k),null);if(!r)return '';
+    nowMs=nowMs==null?Date.now():nowMs;
+    const base=new Date(k+'T00:00:00').getTime(),debMs=base+enMin(d.deb)*60000,M=60000;
+    const a12=regle('ampNormal',12)*60,a14=regle('ampMax',14)*60,t10=regle('tteDaily',10)*60,sem=regle('weeklyMax',48)*60;
+    const hh=ms=>{const x=new Date(ms);return p2(x.getHours())+':'+p2(x.getMinutes())};
+    const out=[],add=(code,quand,titre,texte)=>{if(quand>0)out.push(k+':'+code+'|'+Math.round(quand/M)*M+'|'+nettoyer(titre)+'|'+nettoyer(texte))};
+    add('AMP12',debMs+(a12-30)*M,'Amplitude : 12 h à '+hh(debMs+a12*M),'Service commencé à '+d.deb+'. Au-delà de 12 h, extension à justifier.');
+    add('AMP14',debMs+(a14-30)*M,'Limite d’amplitude à '+hh(debMs+a14*M),'Dans 30 min : 14 h depuis le début du service ('+d.deb+').');
+    const tte=Number(r.tte)||0;
+    if(tte<t10){const q=nowMs+(t10-tte)*M;add('TTE10',q-15*M,'Travail effectif : 10 h vers '+hh(q),'Au-delà de 10 h : permis une fois dans la semaine.')}
+    const l=lundi(k);let total=0;for(let i=0;i<7;i++){const j=safe(()=>addD(l,i),null);if(j&&j<=k)total+=safe(()=>Number(cd(j).tte)||0,0)}
+    if(total<sem&&sem-total<=14*60){const q=nowMs+(sem-total)*M;add('SEM48',q-30*M,'48 h dans la semaine vers '+hh(q),'Semaine du '+dC(l)+' : '+hm(total)+' faites.')}
+    return out.join('\n');
+  }
+  let envoye=null;
+  function synchroniserAndroid(){
+    const b=safe(()=>root.MesHeuresAndroid,null);if(!b||typeof b.limitesSync!=='function')return false;
+    const l=safe(()=>lignesAndroid(),'');if(l===envoye)return true;
+    try{b.limitesSync(l);envoye=l;return true}catch(e){return false}
+  }
   function jourHtml(){
     const k=safe(()=>today(),null),L=limites(k),al=safe(()=>root.MHPlanningAvenir.alertes(),[])||[];
     if(!L.length&&!al.length)return '';
     const rouges=al.filter(a=>a.niveau==='b').length;
     return '<div class="mh40r-lim" data-k="limites">'+L.map(x=>'<p data-code="'+x.code+'"'+(x.critique?' data-critique="1"':'')+'>'+(x.critique?'<b>Limite franchie</b> · ':'')+esc(x.texte)+'</p>').join('')+
       (al.length?'<button type="button" class="mh40r-lien" data-k="alertes"'+(rouges?' data-critique="1"':'')+' onclick="MHAccueil38.planning()"><span>Planning, 14 jours : '+al.length+' alerte'+(al.length>1?'s':'')+' · '+esc(al[0].texte)+'</span><em>›</em></button>':'')+'</div>';
+  }
+
+  /* ================= 3. sans émoji (V39.9.8, refonte) =================
+     Apparence seule : les pictogrammes émoji des textes affichés sont retirés à l'écran, sans toucher aux modules qui les
+     écrivent (moteur et lectures figés compris) ni aux données. Un symbole seul dans une case devient un mot, pour que
+     l'information ne se perde pas : ✓ → OK, ✕ → Écart, ⚠ → À vérifier, 🔴 → À corriger. Les flèches typographiques (→ ←)
+     restent. Champs de saisie, scripts et feuilles de style ne sont jamais touchés. */
+  const PICTO=/(?:[\u{1F300}-\u{1FAFF}\u{1F000}-\u{1F2FF}\u2600-\u27BF\u2B00-\u2BFF\u2139\u3030\u303D\u3297\u3299\uFF0B\u21A9\u21AA\u21BA\u21BB\u23E9-\u23FA\u231A\u231B\u2328\u23CF\u25B6\u25C0\u25A6\u2611\u2705]\uFE0F?)/u;
+  const PICTOS=new RegExp(PICTO.source+'[\\u200d\\uFE0F]*\\s?','gu');
+  const MOT={'ℹ':'Information','✓':'OK','✔':'OK','✅':'OK','🟢':'OK','✕':'Écart','✗':'Écart','❌':'Écart','✖':'Écart','⚠':'À vérifier','🟠':'À vérifier','🔴':'À corriger','🚨':'À corriger'};
+  const EXCLUS={SCRIPT:1,STYLE:1,TEXTAREA:1,INPUT:1,NOSCRIPT:1,CODE:1,PRE:1};
+  function sansPicto(t){
+    if(!PICTO.test(t))return t;
+    const seul=t.trim().replace(/\uFE0F/g,'');
+    if(MOT[seul])return t.replace(t.trim(),MOT[seul]);
+    return t.replace(PICTOS,'').replace(/^\s+(?=\S)/,m=>m.includes('\n')?m:' ').replace(/\s+$/,m=>m);
+  }
+  function nettoyerTexte(n){
+    if(!n)return;
+    if(n.nodeType===3){const p=n.parentNode;if(!p||EXCLUS[p.nodeName]||(p.closest&&p.closest('[contenteditable],svg')))return;const v=n.nodeValue,w=sansPicto(v);if(w!==v)n.nodeValue=w;return}
+    if(n.nodeType!==1||EXCLUS[n.nodeName])return;
+    if(n.nodeName==='svg')return;
+    const it=document.createTreeWalker(n,4);let x;const l=[];while((x=it.nextNode()))l.push(x);l.forEach(nettoyerTexte);
+    ['title','aria-label','placeholder'].forEach(a=>{const v=n.getAttribute&&n.getAttribute(a);if(v&&PICTO.test(v))n.setAttribute(a,sansPicto(v).trim())});
+  }
+  function sansEmoji(){
+    if(!root.document||!document.body)return;
+    nettoyerTexte(document.body);
+    if(!root.MutationObserver)return;
+    new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')nettoyerTexte(m.target);else m.addedNodes.forEach(nettoyerTexte)}})
+      .observe(document.body,{childList:true,subtree:true,characterData:true});
   }
 
   function demarrer(){
@@ -165,13 +222,19 @@
     brancher();
     if(typeof root.tab==='function'&&!root.tab.__mh40r){const t=root.tab;root.tab=function(n){const r=t.apply(this,arguments);if(n==='analyse')safe(()=>{brancher();rendre()});return r};root.tab.__mh40r=true}
     ['mh:romi1-saved','mh:romi1-jours-saved'].forEach(e=>document.addEventListener(e,()=>setTimeout(()=>safe(rendre),200)));
+    /* V40.1 : alertes Android, à chaque changement des données et chaque minute */
+    safe(synchroniserAndroid);
+    document.addEventListener('mh30:data-invalidated',()=>setTimeout(()=>safe(synchroniserAndroid),100));
+    setInterval(()=>safe(synchroniserAndroid),60000);
     /* E5 : les limites suivent l'horloge pendant le service */
     setInterval(()=>safe(()=>{const el=document.querySelector('#s-home [data-k="limites"]');const d=DB.days[today()];
       if(d&&d.running&&el){const h=jourHtml();if(h&&el.outerHTML!==h)el.outerHTML=h}}),60000);
   }
   root.MHEcarts={version:V,NATURES,donnees,accueil,panneau,rendre,filtrer,statuer,ouvrir};
-  root.MHConformiteJour={version:V,limites,jourHtml};
+  root.MHConformiteJour={version:V,limites,jourHtml,lignesAndroid,synchroniserAndroid};
+  root.MHSansEmoji={sansPicto,nettoyerTexte};
   if(root.document&&root.document.addEventListener){
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>safe(sansEmoji),{once:true});else safe(sansEmoji);
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(demarrer,1300),{once:true});else setTimeout(demarrer,1300);
   }
 })(typeof window!=='undefined'?window:globalThis);

@@ -60,10 +60,10 @@ srv.listen(0,async()=>{
       await pg.locator('#pCmp tr[data-week="2026-09-28"] input').fill('41h00');await pg.locator('#pCmp tr[data-week="2026-09-28"] input').dispatchEvent('change');await pg.waitForTimeout(250);
       const w2=await pg.evaluate(()=>[...document.querySelectorAll('#pCmp tr[data-week]')].map(r=>[r.dataset.week,r.dataset.statut,r.lastElementChild.textContent,r.children[3].textContent]));
       const st=Object.fromEntries(w2.map(x=>[x[0],x]));
-      ok(st['2026-09-21'][1]==='ok'&&/🟢 Concordant/.test(st['2026-09-21'][2]),'12. semaine du 21/09 : TTE bulletin = TTE MesHeures ('+w1.tte+') → 🟢 Concordant');
-      ok(st['2026-09-28'][1]==='warn'&&/🟠 Écart à vérifier/.test(st['2026-09-28'][2])&&/^[+−]\d+h\d{2}$/.test(st['2026-09-28'][3]),'12. semaine du 28/09 : 41:00 (> 24 h accepté) → 🟠 Écart à vérifier '+st['2026-09-28'][3]);
-      ok(st['2026-10-05'][1]==='na'&&/⚪ Non renseigné/.test(st['2026-10-05'][2])&&st['2026-10-05'][3]==='—','7/12. cellule vide → ⚪ Non renseigné, jamais 0');
-      ok(st['2026-10-12'][1]==='nc'&&/⚫ Non comparable/.test(st['2026-10-12'][2]),'12. semaine sans journée saisie → ⚫ Non comparable');
+      ok(st['2026-09-21'][1]==='ok'&&/Concordant/.test(st['2026-09-21'][2]),'12. semaine du 21/09 : TTE bulletin = TTE MesHeures ('+w1.tte+') → Concordant');
+      ok(st['2026-09-28'][1]==='warn'&&/Écart à vérifier/.test(st['2026-09-28'][2])&&/^[+−]\d+h\d{2}$/.test(st['2026-09-28'][3]),'12. semaine du 28/09 : 41:00 (> 24 h accepté) → Écart à vérifier '+st['2026-09-28'][3]);
+      ok(st['2026-10-05'][1]==='na'&&/Non renseigné/.test(st['2026-10-05'][2])&&st['2026-10-05'][3]==='—','7/12. cellule vide → Non renseigné, jamais 0');
+      ok(st['2026-10-12'][1]==='nc'&&/Non comparable/.test(st['2026-10-12'][2]),'12. semaine sans journée saisie → Non comparable');
       /* repos compensateur */
       const rc=(await pg.locator('#pRcOut').innerText()).replace(/\s+/g,' ');
       ok(/HS calculées MesHeures/i.test(rc)&&/HS payées \(employeur\)/i.test(rc)&&/RC théorique MesHeures/i.test(rc)&&/RC employeur \(acquis\)\s*non renseigné/.test(rc)&&/Solde RC employeur\s*non renseigné/.test(rc),'10. RC : HS calculées / payées / RC théorique / RC employeur / solde employeur distincts');

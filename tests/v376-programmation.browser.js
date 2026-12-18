@@ -100,8 +100,8 @@ const relancer=async(pg)=>{await pg.reload();await pg.clock.runFor(1200)};
     const plan=await pg.evaluate(()=>localStorage.getItem('mh_planning_v372'));
     await pg.evaluate(k=>mhOpenDay('2026-10-14'),J);await pg.clock.runFor(300);
     ok(await pg.locator('[data-k="prog-prevu"]').count()===0,'« Jour 7h » (sans horaires) : pas de reprise automatique, saisie manuelle');
-    await pg.evaluate(()=>tab('home'));await pg.clock.runFor(300);
-    const h=(await pg.locator('#s-home').innerText()).replace(/\s+/g,' ');
+    await pg.evaluate(()=>tab('paie'));await pg.clock.runFor(300);   /* V39.9.8 : Pilotage dans Paie › Détail du calcul */
+    const h=(await pg.locator('#mh40Detail').innerText()).replace(/\s+/g,' ');
     const m=h.match(/SERVICES À VENIR (\d+)/i);   /* V37.7 : libellé affiché en casse de phrase */ok(m&&m[1]==='2','pilotage : 13/10 (programmé, aussi Samu dans Prévu) + 14/10 (Jour 7h) = 2 services, aucun doublon ('+(m&&m[1])+')');
     ok(await pg.evaluate(()=>localStorage.getItem('mh_planning_v372'))===plan,'stockage Prévu jamais modifié');await ctx.close();
 

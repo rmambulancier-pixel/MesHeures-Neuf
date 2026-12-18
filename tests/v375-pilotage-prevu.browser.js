@@ -53,11 +53,12 @@ async function scenario(b,{reel,fiches,now,parcours}){
   for(const t of parcours||[]){await pg.evaluate(t=>tab(t),t);await pg.waitForTimeout(300)}
   const r=await pg.evaluate(()=>{const vides=Object.entries(DB.days).filter(([k,d])=>k>'2026-10-09'&&d.t==='REPOS'&&!d.deb&&!d.fin&&!d.note&&!(d.p&&d.p.length)).length;const avant={db:localStorage.getItem('mesheures_v3'),plan:localStorage.getItem('mh_planning_v372'),days:JSON.stringify(DB.days)};
     if(typeof tab==='function')tab('home');window.MH31.renderHome();
-    const home=document.querySelector('#s-home'),card=[...home.querySelectorAll('.mh31-card')].find(c=>/PILOTAGE/.test(c.textContent));
+    /* V39.9.8 : Pilotage dans Paie › Détail du calcul */
+    const home=document.querySelector('#s-home'),ht=home.innerText;if(typeof tab==='function')tab('paie');const det=document.querySelector('#mh40Detail'),card=[...det.querySelectorAll('.mh31-card')].find(c=>/PILOTAGE/.test(c.textContent));
     const metric=l=>{const m=[...card.querySelectorAll('.mh31-metric')].find(x=>x.querySelector('span').textContent===l);return m?{v:m.querySelector('strong').textContent,s:m.querySelector('small').textContent}:null};
     const cap=card.querySelector('.mh31-bar-cap').textContent;
     return {vides,realise:(cap.match(/^(\S+) réalisées/)||[])[1],projection:metric('PROJECTION FIN DE MOIS'),restant:metric('RESTANT PLANIFIÉ'),aVenir:metric('SERVICES À VENIR'),
-      travailles:metric('JOURS TRAVAILLÉS'),pilotage:card.innerText.replace(/\s+/g,' '),quat:(card.querySelector('.mh31-quat')||{innerText:''}).innerText.replace(/\s+/g,' '),accueil:home.innerText.replace(/\s+/g,' '),
+      travailles:metric('JOURS TRAVAILLÉS'),pilotage:card.innerText.replace(/\s+/g,' '),quat:(card.querySelector('.mh31-quat')||{innerText:''}).innerText.replace(/\s+/g,' '),accueil:(ht+' '+det.innerText).replace(/\s+/g,' '),
       ecrit:avant.db!==localStorage.getItem('mesheures_v3')||avant.plan!==localStorage.getItem('mh_planning_v372')||avant.days!==JSON.stringify(DB.days)}});
   r.errs=errs;await ctx.close();return r;
 }
