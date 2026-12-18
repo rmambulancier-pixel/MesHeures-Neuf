@@ -147,14 +147,38 @@
   }
   /* V39.0.2 : copies de sécurité internes (environ 230 ko chacune). 5 par défaut ; 2 quand la sauvegarde automatique vers
      un fichier (V38, app-v38-sauvegarde.js) a réussi depuis moins de 7 jours : les données ont alors une copie hors de
-     l'application. Les plus anciennes sont retirées en premier ; la plus récente n'est jamais retirée. */
+     l'application. Les plus anciennes sont retirées en premier ; la plus récente n'est jamais retirée.
+     V40.1 (diagnostic du 18/12/2026 : deux copies, environ 500 Ko sur 867) : quand la sauvegarde chiffrée a été écrite ET
+     relue à l'identique depuis moins de 7 jours (mh38s_verifiee, posée par app-v38-sauvegarde.js après la relecture
+     Android), une seule copie est gardée, la plus récente, et elle aussi disparaît au-delà de 30 jours. Sans sauvegarde
+     vérifiée : règle d'avant, aucune purge nouvelle. Les données actuelles (mesheures_v3) ne sont jamais touchées. */
+  const JOUR_MS=86400000,AGE_MAX=30*JOUR_MS,VERIF='mh38s_verifiee';
+  const dateCle=k=>{const n=Number(String(k).slice(PREFIX.length));return Number.isFinite(n)&&n>0?n:0};
+  function verifieeRecente(now){try{const v=Number(localStorage.getItem(VERIF)||0);return v>0&&now-v>=0&&now-v<7*JOUR_MS}catch(e){return false}}
   function backupsGardees(){
     try{const ok=Number(localStorage.getItem('mh38s_ok')||0);return ok>0&&Date.now()-ok>=0&&Date.now()-ok<7*86400000?2:5}catch(e){return 5}
   }
-  function prune(){
-    const keys=Object.keys(localStorage).filter(k=>k.indexOf(PREFIX)===0).sort(),n=backupsGardees();
-    while(keys.length>n)localStorage.removeItem(keys.shift());
+  /* PURE : clés à retirer (triées de la plus ancienne à la plus récente en entrée). */
+  function aRetirer(keys,now,verifiee,garder){
+    const k=keys.slice().sort((a,b)=>dateCle(a)-dateCle(b));
+    if(verifiee){const out=k.slice(0,-1),last=k[k.length-1];if(last&&dateCle(last)>0&&now-dateCle(last)>AGE_MAX)out.push(last);return out}
+    return k.slice(0,Math.max(0,k.length-garder));
   }
+  function prune(){
+    const now=Date.now(),keys=Object.keys(localStorage).filter(k=>k.indexOf(PREFIX)===0);
+    aRetirer(keys,now,verifieeRecente(now),backupsGardees()).forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
+  }
+  /* Copie de moins de 30 jours déjà présente : un export ou un point de l'Assistant n'en crée pas d'autre. Avant un import,
+     une restauration ou un échange avec Muse, la copie est toujours refaite : c'est le retour arrière si l'écriture échoue,
+     elle doit contenir l'état de l'instant (elle remplace alors la précédente). */
+  const RAISONS_REUTILISABLES=['export','v33-assistant'];
+  function copieRecente(now){const k=listKeys()[0];return k&&now-dateCle(k)>=0&&now-dateCle(k)<AGE_MAX?k:null}
+  function copiesInternes(){
+    const keys=listKeys();let t=0;keys.forEach(k=>{try{t+=(localStorage.getItem(k)||'').length}catch(e){}});
+    return {nombre:keys.length,taille:t,tailleKo:Math.round(t/1024),plusRecente:keys[0]?new Date(dateCle(keys[0])).toISOString():null,
+      sauvegardeVerifiee:(()=>{try{const v=Number(localStorage.getItem(VERIF)||0);return v?new Date(v).toISOString():null}catch(e){return null}})()};
+  }
+  window.mhV30BackupPolitique={aRetirer,copiesInternes,AGE_MAX,PREFIX};
   window.mhV30BackupPrune=prune;
   function stamp(){
     const now=new Date().toISOString();
@@ -206,8 +230,10 @@
 
   window.mhV30Backup=function(reason){
     try{
+      const now=Date.now(),recente=RAISONS_REUTILISABLES.includes(reason)?copieRecente(now):null;
+      if(recente){const at=stamp();return {ok:true,key:recente,date:at,reutilisee:true}}   /* V40.1 : pas de copie de plus */
       const s=snapshot();s.reason=reason||'manual';
-      const key=PREFIX+Date.now(),txt=JSON.stringify(s);
+      const key=PREFIX+now,txt=JSON.stringify(s);
       localStorage.setItem(key,txt);
       if(localStorage.getItem(key)!==txt)throw new Error('copie de sécurité non relue à l’identique');   /* V37.5.0 */
       const at=stamp();
@@ -215,6 +241,9 @@
       return {ok:true,key,date:at};
     }catch(e){console.warn('MesHeures backup',e);return {ok:false,error:e.message};}
   };
+
+  /* V40.1 : au démarrage aussi (sans effet tant qu'aucune sauvegarde chiffrée vérifiée n'existe) */
+  try{prune()}catch(e){}
 
   window.mhV30BackupStatus=function(){
     const keys=listKeys();

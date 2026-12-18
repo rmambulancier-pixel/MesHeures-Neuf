@@ -78,6 +78,7 @@ public final class SauvegardeAuto {
                 erreur = e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " : " + e.getMessage());
             }
         }
+        if (erreur == null) erreur = SauvegardePlan.relecture(octets, relire(c, uri, octets.length));   /* V40.1 : vérifiée */
         if (erreur == null) {
             p.edit().putLong("ok", System.currentTimeMillis()).putString("erreur", "").apply();
             return "";
@@ -85,6 +86,19 @@ public final class SauvegardeAuto {
         p.edit().putString("erreur", erreur).apply();
         com.mesheures.app.diagnostic.Journal.e("MesHeuresSauvegarde", "écriture : " + erreur);
         return erreur;
+    }
+
+    /** Relit le fichier écrit (au plus la taille attendue + 1 octet, pour voir un reste) ; null si illisible. */
+    static byte[] relire(Context c, Uri uri, int attendu) {
+        try (java.io.InputStream in = c.getContentResolver().openInputStream(uri)) {
+            if (in == null) return null;
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(Math.max(16, attendu));
+            byte[] t = new byte[16384]; int n;
+            while ((n = in.read(t)) > 0) { b.write(t, 0, n); if (b.size() > attendu) break; }
+            return b.toByteArray();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** Arrêt : le droit durable est rendu, l'emplacement oublié (le fichier déjà écrit reste où il est). */

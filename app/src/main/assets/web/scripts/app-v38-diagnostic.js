@@ -105,6 +105,7 @@
         ecran:safe(()=>innerWidth+'x'+innerHeight+' px, ratio '+devicePixelRatio,''),theme:safe(()=>document.documentElement.getAttribute('data-theme')||'',''),
         ecranAffiche:safe(()=>{const s=document.querySelector('section.on');return s&&s.id},null)},
       android:android(),modules:modules(),stockage:stockage(),
+      copiesInternes:safe(()=>root.mhV30BackupPolitique.copiesInternes(),null),   /* V40.1 : nombre et taille des copies de sécurité */
       controles:controles(),
       programmation:{lignesAndroid:safe(()=>root.MHProgrammation.lignesAndroid(),null),actionsEnAttente:safe(()=>root.MHActions.lire().map(x=>x.ligne),null)},
       widget:safe(()=>{const w=root.MHWidget.donnees();return donnees?w:sansMontants(w)},null),

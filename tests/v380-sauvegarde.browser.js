@@ -63,7 +63,8 @@ srv.listen(0,async()=>{
       ok(s.exp==='14/10/2026','date de dernier export mise à jour (Smart Control « Sauvegarde externe ») : '+s.exp);
       ok(/Active/.test(await carte(pg))&&/MesHeures-sauvegarde-auto\.json/.test(await carte(pg))&&/14\/10\/2026 à 15:0/.test(await carte(pg)),'carte : active, fichier, dernière sauvegarde');
       const cp=await pg.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('mesheures_v3_v30_backup_')).sort());
-      ok(cp.length===2&&cp[1]==='mesheures_v3_v30_backup_1790000000005','V39.0.2 : sauvegarde réussie, copies internes réduites aux 2 plus récentes ('+cp.length+')');
+      /* V40.1 : sauvegarde écrite et relue à l'identique : une seule copie interne, la plus récente (moins de 30 jours) */
+      ok(cp.length===1&&cp[0]==='mesheures_v3_v30_backup_1790000000005'&&await pg.evaluate(()=>!!localStorage.getItem('mh38s_verifiee')),'V40.1 : sauvegarde vérifiée, copies internes réduites à la plus récente ('+cp.length+')');
       /* déchiffrement indépendant (WebCrypto, mot de passe) : mêmes journées */
       const dec=await pg.evaluate(async([t,mdp])=>{const o=JSON.parse(t),b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
         const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(mdp),'PBKDF2',false,['deriveKey']);
