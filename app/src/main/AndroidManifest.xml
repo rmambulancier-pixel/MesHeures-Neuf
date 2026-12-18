@@ -5,7 +5,14 @@
       exacte en veille profonde sans SCHEDULE_EXACT_ALARM. Application installée hors Google Play : la politique de la boutique ne s'applique pas. -->
  <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
- <application android:theme="@style/Theme.MesHeures" android:enableOnBackInvokedCallback="true" android:hardwareAccelerated="true" android:name=".MesHeuresApplication" android:label="MesHeures" android:icon="@drawable/icon_512" android:allowBackup="true" android:supportsRtl="true" android:usesCleartextTraffic="false">
+   <!-- V40.1.1 : lecteurs du centre de commandement, rendus visibles (Android 11 et plus) pour la vérification de leur
+       certificat (ResumeProvider) et pour leur adresser la diffusion de rafraîchissement (ResumeDiffusion). -->
+  <queries>
+    <package android:name="fr.vintedassistant.mobile"/>
+    <package android:name="fr.centre.app"/>
+  </queries>
+
+  <application android:theme="@style/Theme.MesHeures" android:enableOnBackInvokedCallback="true" android:hardwareAccelerated="true" android:name=".MesHeuresApplication" android:label="MesHeures" android:icon="@drawable/icon_512" android:allowBackup="true" android:supportsRtl="true" android:usesCleartextTraffic="false">
   <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>
