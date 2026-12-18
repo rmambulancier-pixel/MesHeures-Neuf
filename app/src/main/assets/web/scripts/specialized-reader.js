@@ -471,15 +471,26 @@ function bulletinNumbers(text){
     .filter(v=>v!==null);
 }
 
+/* V39.9.0 (V40 E3), bulletins réels d'août et d'octobre 2026 : apostrophe typographique (« d’amplitude ») et bruit OCR en
+   marge avant le libellé (« fe Heures supplémentaires 50% … », « ( Indemnité d'habillage … ») faisaient manquer HS 50 %,
+   habillage et dépassement d'amplitude. Texte normalisé ; le libellé sans ce bruit n'est essayé que si le texte complet ne
+   correspond pas (un ou deux caractères isolés en tête, jamais un mot). */
+function bulletinNorm(t){
+  return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\u2018\u2019\u02bc\u0060\u00b4]/g,"'").toLowerCase().replace(/\s+/g,' ').trim();
+}
+const bulletinSansBruit=n=>n.replace(/^(?:[^a-z0-9 ]{1,3} |[a-z]{1,2} )(?=[a-z]{3})/,'');
+/* texte de la ligne tel qu'il correspond au motif : complet, sinon sans le bruit de tête */
+function bulletinTexteMotif(t,re){const n=bulletinNorm(t);if(re.test(n))return n;const b=bulletinSansBruit(n);return re.test(b)?b:n}
 function bulletinLineMatch(lines,patterns){
   for(const line of lines){
-    const n=String(line.text||'')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g,'')
-      .toLowerCase()
-      .replace(/\s+/g,' ')
-      .trim();
-
+    const n=bulletinNorm(line.text);
+    for(const p of patterns){
+      if(p.test(n))return line;
+    }
+  }
+  /* second passage : bruit OCR en tête retiré */
+  for(const line of lines){
+    const n=bulletinSansBruit(bulletinNorm(line.text));
     for(const p of patterns){
       if(p.test(n))return line;
     }
@@ -519,8 +530,7 @@ function bulletinHsHeures(lines,pct){
   if(!anchor)return null;
 
   /* 1. nombres sur la ligne du libellé, après le pourcentage */
-  const n=String(anchor.text||'')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+  const n=bulletinTexteMotif(anchor.text,re);
   const m=n.match(re);
   const reste=m?n.slice(m.index+m[0].length):'';
   const surLigne=bulletinNumbers(reste);
@@ -553,7 +563,7 @@ function bulletinHsHeures(lines,pct){
 function bulletinRangee(lines,re){
   const anchor=bulletinLineMatch(lines,[re]);
   if(!anchor)return [];
-  const n=String(anchor.text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+  const n=bulletinTexteMotif(anchor.text,re);
   const m=n.match(re);
   const surLigne=bulletinNumbers(m?n.slice(m.index+m[0].length):'');
   if(surLigne.length)return surLigne;
@@ -826,6 +836,8 @@ async function readBulletin(file,lib){
     const amplitude=bulletinColonne(lines,[/^indemnite de depassement d'amplitude journaliere 100 ?%/,/^depassement d'amplitude/],0);
 
     const repas=bulletinColonne(lines,[/^indemnite de repas\b(?! unique)/],0);
+    /* V39.9.0 (V40 E3) : heures de jour férié majorées payées (« Majoration heures de jour férié 14.00 14.0200 196.28 ») */
+    const ferieH=bulletinColonne(lines,[/^majoration (?:des )?heures (?:de )?jours? ferie/],0);
 
     const repasUnique=bulletinColonne(lines,[/^indemnite de repas unique\b/],0);
 
@@ -951,6 +963,7 @@ async function readBulletin(file,lib){
       hs50H:hs50H,
 
       idajH:amplitude,
+      ferieH:ferieH,
 
       prime:primeAnciennete,
       anciennete:anciennete,
@@ -1013,6 +1026,7 @@ async function readBulletin(file,lib){
       hs25H:hs25H!=null?'ok':'missing',
       hs50H:hs50H!=null?'ok':'missing',
       idajH:amplitude!=null?'ok':'missing',
+      ferieH:ferieH!=null?'ok':'missing',
       prime:primeAnciennete!=null?'ok':'missing',
       habH:habillage!=null?'ok':'missing',
       irN:repas!=null?'ok':'missing',
@@ -1050,5 +1064,5 @@ async function readBulletin(file,lib){
   }
 }
 
-root.MHSpecializedReader={version:'1.1.0',readRomi1,readBulletin,_test:{bulletinColonne,bulletinHsHeures,bulletinRangee,bulletinTaux,classerLignesPaie,effacerTraits}};
+root.MHSpecializedReader={version:'1.1.0',readRomi1,readBulletin,_test:{bulletinColonne,bulletinHsHeures,bulletinRowNumbers,bulletinRangee,bulletinTaux,classerLignesPaie,effacerTraits}};
 })(typeof window!=='undefined'?window:globalThis);

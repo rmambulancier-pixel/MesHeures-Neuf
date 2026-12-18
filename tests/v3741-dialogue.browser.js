@@ -143,7 +143,7 @@ srv.listen(0,async()=>{
       const carte=await pg.locator('#mhV30Dossier').innerText();
       ok(/plannings prévisionnels \(référence, pas une preuve\)/.test(carte),'carte « Dossier complet » : mentionne les plannings prévisionnels');
       await pg.evaluate(()=>tab('analyse'));await pg.waitForTimeout(200);
-      ok(await pg.locator('#s-analyse button',{hasText:'🛡️ Contrôle légal · Dossier'}).count()===1,'Analyse : bouton « 🛡️ Contrôle légal · Dossier »');
+      ok(await pg.locator('#s-analyse button',{hasText:'Contrôle légal · Dossier'}).count()===1,'Écarts : bouton « Contrôle légal · Dossier » (V39.9.7 : sans émoji)');
       await pg.locator('#s-analyse button',{hasText:'Contrôle légal · Dossier'}).click();await pg.waitForTimeout(300);
       const bouton=t=>pg.locator('#mhV30Dossier button',{hasText:t});
       /* imprimable : objet saisi */

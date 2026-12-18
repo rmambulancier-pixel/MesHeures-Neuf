@@ -21,7 +21,7 @@ const CORE=()=>SRC().tesseractCore||'vendor/tesseract/core';
 const LANG=()=>SRC().tesseractLang||'vendor/tesseract/lang';
 /* colonnes du décompte (en-tête « Salariés/Jour/ Act T. Heu. Rep. Rep. Heu. Amplit. Coef T.T.E. NonC. Prim DA75 DA100 Pauses CPRTT ») */
 /* « ROMI1 » : l'OCR confond parfois 1, l, I et | */
-const ROMI1=/ROM[I1l|]\s*[1lI|L]/i;
+const ROMI1=/ROM[I1l|]\s*[1lI|LA]/i;   /* V39.9.0 : « ROMIA » (bandeau des relevés de clôture, blanc sur gris, lu par Tesseract) */
 const COLS=['jour','act','t','deb','repDeb','repFin','fin','amp','coef','tte','nonc','prim','da75','da100','pauses','cprtt'];
 /* couleurs connues si la légende n'est pas lisible */
 const COULEURS={AC:[128,255,255],HA:[255,0,0],H3:[192,192,192]};

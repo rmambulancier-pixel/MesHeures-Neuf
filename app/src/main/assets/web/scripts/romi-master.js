@@ -353,6 +353,8 @@ async function readFile(file,opts){
     res.note='PDF image : lecture spécialisée des zones ROMI1. Aucune lecture OCR pleine page.';
     res.pdfInfo=ex.info;
     res.fileName=file.name;
+    /* V39.9.0 (V40 E3) : tableau jour par jour du relevé de clôture, lu à l'enregistrement (MHClotureJours) */
+    if(root.MHClotureJours)res.lireDetail=()=>root.MHClotureJours.lire(buf.slice(),lib);
     return res;
   }
   let items=ex.items,source='pdf',note=null;
@@ -360,6 +362,7 @@ async function readFile(file,opts){
   const res=analyzeItems(items,{source});
   if(note){res.check.blocking.push({key:'coherence',why:note});res.ok=false;res.check.ok=false}
   res.source=source;res.note=note;res.pdfInfo=ex.info;res.fileName=file.name;
+  if(root.MHClotureJours)res.lireDetail=()=>root.MHClotureJours.lire(buf.slice(),lib);   /* V39.9.0 (V40 E3) */
   return res;
 }
 
@@ -440,13 +443,15 @@ function render(){
   };
   document.getElementById('mhRomiSave').onclick=()=>{
     if(!S.res||!S.res.ok)return;
-    const c=S.res.canonical,remplace=!!store.all()[c.periodStart+'_'+c.periodEnd];
+    const c=S.res.canonical,remplace=!!store.all()[c.periodStart+'_'+c.periodEnd],S0lire=S.res.lireDetail||null;
     store.save({schema:SCHEMA_ID,engine:VERSION,method:S.res.source,fileName:S.res.fileName,savedAt:new Date().toISOString(),data:S.res.canonical});
     S={res:null,err:null,busy:false,saved:{debut:c.periodStart,fin:c.periodEnd,remplace}};   /* formulaire vidé, confirmation affichée */
     try{if(typeof mhRefresh==='function')mhRefresh('romi1-saved')}catch(e){}
     try{
       document.dispatchEvent(new CustomEvent('mh:romi1-saved'));
     }catch(e){}
+    /* V39.9.0 (V40 E3) : détail jour par jour lu après l'enregistrement, sans bloquer l'écran */
+    try{if(S0lire&&root.MHClotureJours)root.MHClotureJours.detailApres(S0lire,{debut:c.periodStart,fin:c.periodEnd})}catch(e){}
     render();
     try{const e=document.querySelector('#s-romi [data-k="romi-enregistre"]');if(e&&e.scrollIntoView)e.scrollIntoView({block:'center'})}catch(e){}
     /* V36 FINAL — rafraîchir le rapprochement après enregistrement ROMI1 */

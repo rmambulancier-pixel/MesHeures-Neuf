@@ -34,7 +34,7 @@
 
   function getMode() {
     const v = localStorage.getItem(KEY);
-    return ['auto', 'light', 'dark'].includes(v) ? v : 'auto';
+    return ['auto', 'light', 'dark'].includes(v) ? v : 'light';   /* V39.9.7 : clair par défaut (refonte) */
   }
 
   function setMode(mode) {

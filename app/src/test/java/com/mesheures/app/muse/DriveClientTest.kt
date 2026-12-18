@@ -10,6 +10,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import com.mesheures.app.preuves.AncrageDrive
+import com.mesheures.app.preuves.AncrageRegles
 import java.net.InetSocketAddress
 import java.net.URLDecoder
 
@@ -125,5 +127,45 @@ class DriveClientTest {
     @Test(expected = AutorisationDriveException::class) fun accesRefuse() {
         refuser = true
         MuseEnvoiDrive.envoyer(drive, MuseEnvoiDrive.Ids(), "{}".toByteArray(), null)
+    }
+
+    /* V40 · E1 : ancrage du coffre de preuves */
+    private val H = "0123456789abcdef".repeat(4)
+    private fun charge(cle: String = "empreinte", h: String = H) =
+        "{\"format\":\"mesheures-preuves-1\",\"application\":\"MesHeures\",\"creeLe\":\"2026-12-13T14:05:09.123Z\",\"lignes\":612,\"$cle\":\"$h\"}"
+
+    @Test fun ancrageEmpreinteSeule() {
+        val ok = AncrageRegles.contenu(charge())!!
+        assertEquals("{\"format\":\"mesheures-preuves-1\",\"application\":\"MesHeures\",\"creeLe\":\"2026-12-13T14:05:09.123Z\",\"lignes\":612,\"empreinte\":\"$H\"}".length, String(ok).length)
+        // toute donnée en plus, en moins ou mal formée : refus avant envoi
+        assertEquals(null, AncrageRegles.contenu(charge().replace("}", ",\"brut\":\"2 551,44 €\"}")))
+        assertEquals(null, AncrageRegles.contenu(charge(cle = "tte")))
+        assertEquals(null, AncrageRegles.contenu(charge(h = H.uppercase())))
+        assertEquals(null, AncrageRegles.contenu(charge(h = H.dropLast(1))))
+        assertEquals(null, AncrageRegles.contenu(charge().replace("612", "\"612\"")))
+        assertEquals(null, AncrageRegles.contenu(charge().replace("612", "0")))
+        assertEquals(null, AncrageRegles.contenu(charge().replace("2026-12-13T14:05:09.123Z", "13/12/2026")))
+        assertEquals(null, AncrageRegles.contenu("pas du json"))
+        assertEquals(null, AncrageRegles.contenu(null))
+        assertEquals("ancrage-2026-12-13T14-05-09Z.json", AncrageRegles.nom("2026-12-13T14:05:09.123Z"))
+    }
+
+    @Test fun ancrageDepotSansRemplacementNiPartage() {
+        val c = AncrageRegles.contenu(charge())!!
+        val r1 = AncrageDrive.deposer(drive, null, "ancrage-2026-12-13T14-05-09Z.json", c)
+        val dossier = fichiers[r1.dossier]!!
+        assertEquals("MesHeures Preuves", dossier.nom); assertEquals(DriveClient.DOSSIER, dossier.mime)
+        assertNotEquals("MesHeures Exports", dossier.nom)
+        assertEquals(String(c), String(fichiers[r1.fichier]!!.contenu))
+        // même nom : jamais remplacé ; nouveau dépôt : nouveau fichier dans le même dossier
+        val r2 = AncrageDrive.deposer(drive, r1.dossier, "ancrage-2026-12-13T14-05-09Z.json", "{}".toByteArray())
+        assertEquals(r1.fichier, r2.fichier); assertEquals(String(c), String(fichiers[r1.fichier]!!.contenu))
+        val r3 = AncrageDrive.deposer(drive, r1.dossier, "ancrage-2026-12-20T09-00-00Z.json", c)
+        assertNotEquals(r1.fichier, r3.fichier); assertEquals(r1.dossier, r3.dossier)
+        assertTrue(requetes.none { it.startsWith("PATCH") || it.contains("permissions") })
+        // dossier mis à la corbeille : recréé
+        fichiers[r1.dossier]!!.corbeille = true
+        val r4 = AncrageDrive.deposer(drive, r1.dossier, "ancrage-2026-12-27T09-00-00Z.json", c)
+        assertNotEquals(r1.dossier, r4.dossier)
     }
 }

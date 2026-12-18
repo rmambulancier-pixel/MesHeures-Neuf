@@ -37,8 +37,9 @@ const CONTRASTE=()=>{const rgb=s=>{const m=s.match(/[\d.]+/g)||[];return m.map(N
     console.log('1. Police, navigation, bascule Planning');
     {const pg=await ouvrir(b,412,'dark');
       ok(await pg.evaluate(async()=>{await document.fonts.ready;return document.fonts.check('16px "MH Sans"')&&[...document.fonts].some(f=>f.family.replace(/"/g,'')==='MH Sans'&&f.status==='loaded')}),'Google Sans Flex embarquée chargée');
+      ok(await pg.evaluate(()=>/tabular-nums/.test(getComputedStyle(document.body).fontVariantNumeric)),'V39.9.7 : chiffres tabulaires');
       const nav=await pg.evaluate(()=>[...document.querySelectorAll('#mhV30Nav button')].map(x=>({t:x.dataset.navTab,l:x.innerText.trim(),svg:!!x.querySelector('svg.mhi'),h:x.getBoundingClientRect().height})));
-      ok(nav.length===5&&nav.map(x=>x.l).join(',')==='Accueil,Saisie,Planning,Paie,Analyse'&&nav.every(x=>x.svg&&x.h>=48),'5 onglets avec icônes, zones tactiles ≥ 48 px : '+nav.map(x=>x.l).join(' · '));
+      ok(nav.length===5&&nav.map(x=>x.l).join(',')==='Accueil,Saisie,Planning,Paie,Écarts'&&nav.every(x=>x.svg&&x.h>=48),'5 onglets avec icônes, zones tactiles ≥ 48 px : '+nav.map(x=>x.l).join(' · '));
       await pg.locator('#mhV30Nav [data-nav-tab="mois"]').click();await pg.waitForTimeout(300);
       ok(await pg.evaluate(()=>document.querySelector('#s-mois [data-k="seg-reel"]').getAttribute('aria-pressed')==='true'),'Planning : bascule visible, « Réel » sélectionné');
       await pg.locator('#s-mois [data-k="seg-prevu"]').click();await pg.waitForTimeout(400);
