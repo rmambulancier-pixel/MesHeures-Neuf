@@ -128,3 +128,6 @@ button.mh40r-sec[aria-pressed="true"]{background:var(--m-p)!important;color:var(
 :root:not(#_) body #s-paie #mh40Detail>details.mh38h-det{padding:0!important;border:0!important;background:transparent!important;margin:0!important}
 :root:not(#_) body #s-paie #mh40Detail>details.mh38h-det>summary{border:1px solid var(--m-outv)!important;border-radius:12px!important;margin-bottom:8px}
 :root:not(#_) body #s-paie #mh40Detail .mh31-card{padding:12px!important;margin:0 0 8px!important}
+/* V40.1.3 : détail de l'écart « à ce jour » → « fin prévue » */
+.mh40r-expl,.mh395p-expl{margin:4px 0 0;padding:0 0 0 16px;font-size:13px;line-height:1.4;color:var(--m-onv)}
+.mh40r-expl li,.mh395p-expl li{margin:2px 0}

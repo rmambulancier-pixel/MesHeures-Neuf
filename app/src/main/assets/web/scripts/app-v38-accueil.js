@@ -39,7 +39,10 @@
     if(r.bulletinNetCents!=null)h+='<div class="mh40r-fait"><b class="mh38h-big" data-k="net">'+eur(r.bulletinNetCents)+'</b><span>net payé</span></div>';
     else if(E&&!E.termine&&E.aCeJour.net!=null){
       h+='<div class="mh40r-fait" data-k="a-ce-jour"><b class="mh38h-big">'+eur(Math.round(E.aCeJour.net*100))+'</b><span>net à ce jour, pour '+hm(E.aCeJour.tte)+' faites</span></div>';
-      if(E.fin.net!=null)h+='<div class="mh40r-ligne" data-k="net"><span>Fin du relevé prévue le '+dC(r.fin)+'</span><b>'+eur(Math.round(E.fin.net*100))+' net</b></div>';
+      if(E.fin.net!=null){h+='<div class="mh40r-ligne" data-k="net"><span>Fin du relevé prévue le '+dC(r.fin)+'</span><b>'+eur(Math.round(E.fin.net*100))+' net</b></div>';
+        /* V40.1.3 : d'où vient l'écart entre les deux montants (hypothèses affichées) */
+        const X=safe(()=>root.MHPaieBulletin.explication(E),[]);
+        if(X.length)h+='<ul class="mh40r-expl" data-k="ecart-fin">'+X.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';}
     }
     else if(E&&E.fin.net!=null)h+='<div class="mh40r-fait"><b class="mh38h-big" data-k="net">'+eur(Math.round(E.fin.net*100))+'</b><span>'+(E.termine?'net estimé':'net, fin prévue')+'</span></div>';
     else if(r.totalCents!=null)h+='<div class="mh40r-fait"><b class="mh38h-big" data-k="net">'+eur(r.totalCents)+'</b><span>net estimé</span></div>';
