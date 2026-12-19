@@ -212,6 +212,39 @@ public class WidgetAndroidTest {
         ok(v.brut.equals("3 122 €"), "3 121,96 € → « 3 122 € » (espace fine insécable) : « " + v.brut + " »");
         ok(WidgetModele.construire(resume("2026-10-22", 0, arrete, prochain.replace("2026-10-23", "2026-10-24")), t("2026-10-22T12:10:00"), Z, Collections.emptyList()).prochain.equals("Prochain : Sam. 24/10 · Travail · 8h00 → 18h00"), "prochain service à J+2 : « Sam. 24/10 »");
 
+        System.out.println("V40.1.2 (constaté le 19/12) : résumé de la veille, ligne du jour préparée d'avance par l'application");
+        {
+            String hier = "{\"date\":\"2026-12-18\",\"type\":\"T\",\"libelle\":\"Service\",\"deb\":\"09:30\",\"fin\":\"18:30\",\"enService\":false,\"debutEpoch\":0,\"tteMin\":480,\"ampMin\":540,\"pauseMin\":60}";
+            String sem = "\"semaine\":{\"debut\":\"2026-12-14\",\"fin\":\"2026-12-20\",\"tteMin\":2400,\"maxMin\":2880,\"jourMaxMin\":600,\"jours\":[]}";
+            String quat = "\"quatorzaine\":{\"debut\":\"2026-12-07\",\"fin\":\"2026-12-20\",\"tteMin\":3990,\"objectifMin\":4200,\"restantMin\":210,\"hs25Min\":0,\"hs50Min\":0}";
+            String jour19 = "{\"date\":\"2026-12-19\",\"type\":\"T\",\"libelle\":\"Service\",\"deb\":\"06:20\",\"fin\":\"18:30\",\"enService\":false,\"debutEpoch\":0,\"tteMin\":0,\"ampMin\":0,\"pauseMin\":0}";
+            String base = "{\"schema\":\"mesheures.widget.v378\",\"version\":\"40.1.2\",\"date\":\"2026-12-18\",\"genereLe\":" + t("2026-12-18T18:40:00") + ",\"jour\":" + hier
+                + ",\"prochain\":{\"date\":\"2026-12-19\",\"libelle\":\"Service\",\"deb\":\"06:20\",\"fin\":\"18:30\"}," + sem + "," + quat;
+            String avance = ",\"avance\":[{\"date\":\"2026-12-19\",\"jour\":" + jour19 + ",\"prochain\":{\"date\":\"2026-12-20\",\"libelle\":\"Service\",\"deb\":\"07:00\",\"fin\":\"19:00\"}," + sem + "," + quat + "}]";
+            List<ProgrammationPlan.Item> demarre = prog("2026-12-19|" + t("2026-12-19T06:20:00") + "|" + t("2026-12-19T18:30:00") + "|demarre|Service");
+
+            WidgetModele.Vue s0 = WidgetModele.construire(base + "}", t("2026-12-19T06:25:00"), Z, demarre);
+            ok(s0.perime && s0.principal.equals("En service depuis 6h20") && s0.prochain.isEmpty(),
+               "cause (avant V40.1.2) : sans ligne préparée, résumé de la veille = périmé, barres et prochain masqués (Sem. " + s0.semainePourcent + " %, Quat. " + s0.quatorzainePourcent + " % pourtant calculés)");
+
+            WidgetModele.Vue m = WidgetModele.construire(base + avance + "}", t("2026-12-19T05:30:00"), Z, Collections.emptyList());
+            ok(!m.perime && m.prepare && m.principal.equals("Service · 6h20 → 18h30") && m.prochain.equals("Prochain : Demain · Service · 7h00 → 19h00"),
+               "5 h 30, application pas encore ouverte : « " + m.principal + " », « " + m.prochain + " »");
+            ok(m.semainePourcent == 83 && m.quatorzainePourcent == 95 && m.semaineTotal.equals("40h00 / 48h00") && m.quatorzaineTotal.equals("66h30 / 70h00"),
+               "barres sans estimation avant le service : Sem. " + m.semaineTotal + " (" + m.semainePourcent + " %), Quat. " + m.quatorzaineTotal + " (" + m.quatorzainePourcent + " %)");
+
+            WidgetModele.Vue e = WidgetModele.construire(base + avance + "}", t("2026-12-19T06:25:00"), Z, demarre);
+            ok(!e.perime && "EN SERVICE".equals(e.etat) && e.principal.equals("En service depuis 6h20") && e.prochain.equals("Prochain : Demain · Service · 7h00 → 19h00"),
+               "6 h 25, service démarré par Android : « " + e.principal + " », « " + e.prochain + " »");
+            ok(e.semainePourcent == 84 && e.quatorzainePourcent == 95 && e.semaineTotal.startsWith("≈ ") && e.quatorzaineTotal.startsWith("≈ "),
+               "barres avec l'estimation du service en cours : Sem. " + e.semaineTotal + " (" + e.semainePourcent + " %), Quat. " + e.quatorzaineTotal + " (" + e.quatorzainePourcent + " %)");
+
+            WidgetModele.Vue autre = WidgetModele.construire(base + avance.replace("2026-12-19\",\"jour", "2026-12-21\",\"jour") + "}", t("2026-12-19T05:30:00"), Z, Collections.emptyList());
+            ok(autre.perime && autre.principal.equals("Ouvre MesHeures pour mettre à jour"), "ligne préparée pour un autre jour : jamais utilisée pour aujourd'hui");
+            WidgetModele.Vue veille = WidgetModele.construire(base + avance + "}", t("2026-12-18T20:00:00"), Z, Collections.emptyList());
+            ok(!veille.prepare && veille.principal.equals("Service · 9h30 → 18h30"), "résumé du jour : la ligne préparée n'est pas consultée");
+        }
+
         if (a.length > 0 && Files.exists(Paths.get(a[0]))) {
             System.out.println("Résumé produit par l'application réelle (référence 10/09/2026)");
             String reel = new String(Files.readAllBytes(Paths.get(a[0])), "UTF-8");
