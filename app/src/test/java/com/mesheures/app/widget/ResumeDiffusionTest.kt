@@ -40,4 +40,21 @@ class ResumeDiffusionTest {
         assertEquals("fr.vintedassistant.mobile.action.CENTRE_REFRESH", ResumeDiffusion.ACTION)
         assertEquals("fr.vintedassistant.mobile", ResumeProvider.ETAL_PAQUET)
     }
+
+    @Test fun centrePrevenuEnPlusDEtal() {
+        val d = ResumeDiffusion.diffusions()
+        assertEquals(2, d.size)
+        assertEquals(listOf("fr.vintedassistant.mobile.action.CENTRE_REFRESH", "fr.vintedassistant.mobile"), d[0].toList())
+        assertEquals(listOf("fr.centre.app.action.REFRESH", "fr.centre.app"), d[1].toList())
+    }
+
+    @Test fun lecteursAutorisesEtalEtCentreAvecLeurCertificat() {
+        assertEquals("2D2CCBDE97AEA0B61FBAB26C09CAFAA6878E9581A0FD1F90FA58382C625517D2", ResumeProvider.certificatAttendu("fr.vintedassistant.mobile"))
+        assertEquals("C67076FD165E1AE765CA0247A96CB2677C80CC564584C7105E153B48F1CADF49", ResumeProvider.certificatAttendu("fr.centre.app"))
+        assertEquals(null, ResumeProvider.certificatAttendu("com.autre.app"))
+        assertEquals(null, ResumeProvider.certificatAttendu(null))
+        val o = ResumeProvider.octets(ResumeProvider.CENTRE_CERT_SHA256)
+        assertEquals(32, o.size)
+        assertEquals(0xC6.toByte(), o[0]); assertEquals(0x49.toByte(), o[31])
+    }
 }

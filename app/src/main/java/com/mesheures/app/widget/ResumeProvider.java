@@ -12,8 +12,8 @@ import android.os.Build;
 import java.time.OffsetDateTime;
 
 /**
- * Centre de commandement d'Étal (Coffre#26) : content://com.mesheures.app.resume/ligne, en lecture seule, réservé à
- * Étal (nom de paquet et certificat vérifiés). Rien ne sort du téléphone. Contenu : ResumeLigne (celui du widget Service).
+ * Centre de commandement (Coffre#26) : content://com.mesheures.app.resume/ligne, en lecture seule, réservé à Étal et,
+ * depuis V40.1.1, à Centre, l'application dédiée au centre de commandement (nom de paquet et certificat vérifiés). Rien ne sort du téléphone. Contenu : ResumeLigne (celui du widget Service).
  */
 public class ResumeProvider extends ContentProvider {
     static final String ETAL_PAQUET = "fr.vintedassistant.mobile";
@@ -22,18 +22,36 @@ public class ResumeProvider extends ContentProvider {
 
     @Override public boolean onCreate() { return true; }
 
-    static boolean etalDeConfiance(Context ctx, String paquet) {
-        if (!ETAL_PAQUET.equals(paquet) || Build.VERSION.SDK_INT < 28) return false;
-        byte[] empreinte = new byte[ETAL_CERT_SHA256.length() / 2];
-        for (int i = 0; i < empreinte.length; i++) empreinte[i] = (byte) Integer.parseInt(ETAL_CERT_SHA256.substring(2 * i, 2 * i + 2), 16);
-        try { return ctx.getPackageManager().hasSigningCertificate(paquet, empreinte, PackageManager.CERT_INPUT_SHA256); }
+    /** V40.1.1 : le centre de commandement devient une application dédiée, Centre. Étal reste lecteur pour l'instant. */
+    static final String CENTRE_PAQUET = "fr.centre.app";
+    static final String CENTRE_CERT_SHA256 = "C67076FD165E1AE765CA0247A96CB2677C80CC564584C7105E153B48F1CADF49";
+
+    /** Certificat attendu du lecteur (SHA-256, hexadécimal), null si ce paquet n'est pas autorisé à lire la ligne. */
+    static String certificatAttendu(String paquet) {
+        if (ETAL_PAQUET.equals(paquet)) return ETAL_CERT_SHA256;
+        if (CENTRE_PAQUET.equals(paquet)) return CENTRE_CERT_SHA256;
+        return null;
+    }
+
+    static byte[] octets(String hex) {
+        byte[] b = new byte[hex.length() / 2];
+        for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16);
+        return b;
+    }
+
+    /** Lecteur autorisé : paquet connu (Étal ou Centre) ET signé par le certificat attendu pour ce paquet. */
+    static boolean lecteurDeConfiance(Context ctx, String paquet) {
+        String cert = certificatAttendu(paquet);
+        if (cert == null || Build.VERSION.SDK_INT < 28) return false;
+        try { return ctx.getPackageManager().hasSigningCertificate(paquet, octets(cert), PackageManager.CERT_INPUT_SHA256); }
         catch (RuntimeException e) { return false; }
     }
+
 
     @Override public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
         Context ctx = getContext();
         if (ctx == null) return null;
-        if (!etalDeConfiance(ctx, getCallingPackage())) throw new SecurityException("Réservé à Étal");
+        if (!lecteurDeConfiance(ctx, getCallingPackage())) throw new SecurityException("Réservé à Étal et à Centre");
         if (!"ligne".equals(uri.getLastPathSegment())) return null;
         MatrixCursor c = new MatrixCursor(new String[]{"json"});
         try {
