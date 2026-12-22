@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const V = '40.1.1';
+  const V = '40.1.2';
   const WORK = ['T', 'NUIT'];
   const WINDOW_DAYS = 28;
   const NB = '\u00a0';
@@ -752,10 +752,11 @@
   }
 
   /* V37.8.0 : prochain service (même règle que « Prochaine action »), en lecture seule, pour le widget Android. */
-  function prochainService() {
+  /* V40.1.2 : depuis un jour donné (lignes préparées d'avance pour le widget et le centre de commandement) */
+  function prochainService(depuis) {
     const data = db();
     if (!data) return null;
-    return collectNextService(today(), data.days, prevuIndex());
+    return collectNextService(depuis || today(), data.days, prevuIndex());
   }
 
   /* V37.8.1-B : bandeau « Quatorzaine » de l'Accueil (même calcul, collectPeriod), en lecture seule, pour le widget Android. */

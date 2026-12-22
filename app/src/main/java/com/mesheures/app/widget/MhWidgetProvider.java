@@ -75,7 +75,8 @@ public class MhWidgetProvider extends AppWidgetProvider {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, MhWidgetProvider.class));
             for (int id : ids) updateOne(context, manager, id);
-            if (ids.length > 0) programmerMinuit(context);
+            /* V40.1.2 : toujours, widget posé ou non : la ligne du centre de commandement change aussi à minuit */
+            programmerMinuit(context);
         } catch (RuntimeException e) {
             com.mesheures.app.diagnostic.Journal.e("MesHeuresWidget", "refreshAll", e);
         }
@@ -246,7 +247,9 @@ public class MhWidgetProvider extends AppWidgetProvider {
             if (am == null) return;
             long minuit = ZonedDateTime.now(ZoneId.systemDefault()).toLocalDate().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 60_000L;
             Intent i = new Intent(context, MhWidgetProvider.class).setAction(ACTION_REFRESH);
-            am.set(AlarmManager.RTC, minuit, PendingIntent.getBroadcast(context, 3780, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            /* V40.1.2 : réveil (une fois par jour) : la ligne du nouveau jour et le signal au centre de commandement sont prêts
+               avant le déverrouillage, pas seulement après */
+            am.set(AlarmManager.RTC_WAKEUP, minuit, PendingIntent.getBroadcast(context, 3780, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         } catch (RuntimeException e) {
             com.mesheures.app.diagnostic.Journal.e("MesHeuresWidget", "minuit", e);
         }

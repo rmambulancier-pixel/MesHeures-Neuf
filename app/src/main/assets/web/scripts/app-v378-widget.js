@@ -16,7 +16,7 @@
  */
 (function(root){
   'use strict';
-  const V='40.1.1';
+  const V='40.1.2';
   const SCHEMA='mesheures.widget.v378';
   const TYPES={T:'Travail',REPOS:'Repos',NUIT:'Nuit',RC:'Repos compensateur',CP:'Congés payés',MAL:'Maladie',FORMATION:'Formation',
     MISE_A_NIVEAU:'Mise à niveau diplôme',VISITE_MEDICALE:'Visite médicale',REUNION:'Réunion',AUTRE_ACTIVITE:'Autre activité'};
@@ -148,11 +148,56 @@
     },null);
   }
 
+  /* V40.1.2 : lignes des prochains jours, préparées d'avance à partir de ce qui est déjà saisi ou prévu (saisie, service
+     programmé, planning Prévu), pour qu'au changement de jour Android affiche la journée du jour, ses barres et le
+     prochain service sans attendre l'ouverture de l'application (constaté le 19/12 : « Ouvre MesHeures pour mettre à
+     jour », puis ni barres ni statut après une prise de service à 6 h 20). Mêmes calculs que pour aujourd'hui (semaine,
+     quatorzaine, relevé, prochain service de l'Accueil) appliqués à chaque jour ; rien d'inventé : un jour sans rien de
+     saisi ni de prévu est publié comme tel, un service au-delà de l'horizon n'est pas annoncé. */
+  const AVANCE_JOURS=7;
+  function planDuJour(x){
+    const D=jours(),d=D[x]||null,r=calc(x);
+    const veille=safe(()=>addD(x,-1),null),n=veille?safe(()=>root.MH31.prochainService(veille),null):null;
+    let type=d&&d.t?String(d.t):'',libelle=type?(TYPES[type]||type):'',deb=d&&HM.test(String(d.deb||''))?d.deb:null,fin=d&&HM.test(String(d.fin||''))?d.fin:null;
+    if(n&&n.k===x&&!(d&&d.t&&!travail(d))){
+      if(n.programme){type=type||'T';libelle=TYPES[type]||'Service';deb=n.programme.deb||deb;fin=n.programme.fin||fin}
+      else if(n.prevu){type='T';libelle=n.prevu.libelle||'Service prévu';deb=n.prevu.horaires&&n.prevu.horaires.debut||null;fin=n.prevu.horaires&&n.prevu.horaires.fin||null}
+    }
+    if(!type){type='INCONNU';libelle='Rien de prévu'}
+    return {date:x,type,libelle,deb,fin,enService:false,debutEpoch:0,tteMin:mn(r.tte),ampMin:mn(r.amp),pauseMin:mn(r.pz),
+      pauses:[],ttePlancherMin:safe(()=>DB.s.min?270:0,0),debMin:null,repas:null,ferie:false};
+  }
+  function quatorzaineDu(x,cache){
+    const start=safe(()=>mhQuatorzaine.start(x),null);if(!start)return null;
+    if(cache[start]!==undefined)return cache[start];
+    const res=safe(()=>calcPer(start,1),null),q=res&&res.Q&&res.Q[0];
+    if(!q)return cache[start]=null;
+    let brut=null;try{const b=brutOf(res.G||{});if(Number.isFinite(Number(b&&b.tot))&&Number(b.tot)>0)brut=Number(b.tot)}catch(e){}
+    const actual=num(q.seuil!=null?q.seuil:q.tte),obj=num(safe(()=>DB.s.base,35)||35)*120;
+    return cache[start]={debut:start,fin:safe(()=>addD(start,13),start),tteMin:mn(actual),objectifMin:mn(obj),restantMin:mn(obj-actual),
+      hs25Min:mn(q.h25),hs50Min:mn(q.h50),brutCents:brut!=null?Math.round(brut*100):null,hs25MaxMin:mn(safe(()=>DB.s.pl*60,0)),tauxHeureCents:tauxHeure(start)};
+  }
+  function avance(k,qAuj){
+    const out=[],plans=[],cacheQ={},cacheR={};
+    if(qAuj&&qAuj.debut)cacheQ[qAuj.debut]=qAuj;   /* même quatorzaine qu'aujourd'hui : mêmes chiffres que le bandeau */
+    for(let i=1;i<=AVANCE_JOURS+1;i++){const x=safe(()=>addD(k,i),null);if(x)plans.push(planDuJour(x))}
+    for(let i=0;i<AVANCE_JOURS&&i<plans.length;i++){
+      const pl=plans[i],x=pl.date,suiv=plans.slice(i+1).find(p=>p.type==='T'||p.type==='NUIT');
+      const pr=suiv?{date:suiv.date,libelle:suiv.libelle,deb:suiv.deb,fin:suiv.fin,source:'avance'}:null;
+      const pd=safe(()=>root.MHPeriode.courante(x).debut,null);
+      if(pd&&cacheR[pd]===undefined)cacheR[pd]=releve(x);
+      out.push({date:x,jour:pl,prochain:pr,semaine:semaine(x),quatorzaine:quatorzaineDu(x,cacheQ),releve:pd?cacheR[pd]:releve(x)});
+    }
+    return out;
+  }
+
   function donnees(){
     const k=safe(()=>today(),null);
     if(!k)return null;
+    const q=quatorzaine();
     return {schema:SCHEMA,version:V,date:k,genereLe:Date.now(),
-      jour:aujourdhui(k),prochain:prochain(),semaine:semaine(k),quatorzaine:quatorzaine(),releve:releve(k),regles:regles()};
+      jour:aujourdhui(k),prochain:prochain(),semaine:semaine(k),quatorzaine:q,releve:releve(k),regles:regles(),
+      avance:safe(()=>avance(k,q),[])};
   }
 
   /* Envoi au widget : uniquement si le contenu a changé (l'heure de génération n'est pas comparée). */
@@ -167,5 +212,5 @@
   }
   function forcer(){dernier='';return envoyer()}
 
-  root.MHWidget={version:V,schema:SCHEMA,donnees,envoyer,forcer,TYPES};
+  root.MHWidget={version:V,schema:SCHEMA,donnees,envoyer,forcer,TYPES,planDuJour,AVANCE_JOURS};
 })(typeof window!=='undefined'?window:globalThis);

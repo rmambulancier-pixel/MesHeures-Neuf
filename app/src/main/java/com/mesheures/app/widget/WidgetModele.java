@@ -60,6 +60,8 @@ public final class WidgetModele {
         public String releveNet = "";           /* « ≈ 1 872 € net » ou « 1 872 € net payé » */
         public String pied = "";
         public boolean perime = false;
+        /** V40.1.2 : journée tirée des lignes préparées d'avance (application pas encore ouverte aujourd'hui). */
+        public boolean prepare = false;
         public String semaineTitre = "";    /* « Semaine du 19/10 » */
         public String semaineTotal = "";    /* « 22h41 / 48h00 » */
         public List<Jour> jours = new ArrayList<>();
@@ -200,6 +202,18 @@ public final class WidgetModele {
     }
     static final String E = "≈ ";
 
+    /** V40.1.2 : entrée « avance » du résumé pour ce jour, null si absente. */
+    static Map<String, Object> avance(Map<String, Object> o, LocalDate jour) {
+        Object l = o.get("avance");
+        if (!(l instanceof List)) return null;
+        for (Object x : (List<?>) l) {
+            if (!(x instanceof Map)) continue;
+            Map<String, Object> e = cast(x);
+            if (jour.equals(date(texte(e, "date"))) && e.get("jour") instanceof Map) return e;
+        }
+        return null;
+    }
+
     public static Vue construire(String json, long maintenant, ZoneId zone, List<ProgrammationPlan.Item> programmes) {
         return construire(json, maintenant, zone, programmes, null);
     }
@@ -223,6 +237,16 @@ public final class WidgetModele {
         Map<String, Object> jour = objet(o, "jour");
         /* V37.8.1-D : un service en cours au dernier calcul reste le service du moment après minuit (nuit), 24 h au plus */
         boolean frais = auj.equals(date) || (jour != null && bool(jour, "enService") && genere > 0 && maintenant - genere < JOUR_MS && maintenant >= genere);
+        /* V40.1.2 : résumé d'un jour précédent, mais l'application a préparé d'avance la ligne d'aujourd'hui (journée saisie ou
+           prévue, semaine, quatorzaine, relevé, prochain service, mêmes calculs) : elle tient lieu de résumé du jour. */
+        if (!frais && date != null && auj.isAfter(date)) {
+            Map<String, Object> av = avance(o, auj);
+            if (av != null) {
+                Map<String, Object> m = new java.util.HashMap<>(o);
+                for (String c : new String[]{"jour", "prochain", "semaine", "quatorzaine", "releve"}) m.put(c, av.get(c));
+                o = m; jour = objet(o, "jour"); date = auj; frais = true; v.prepare = true;
+            }
+        }
 
         /* Aujourd'hui */
         if (frais && jour != null) {
