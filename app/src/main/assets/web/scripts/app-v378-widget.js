@@ -16,7 +16,7 @@
  */
 (function(root){
   'use strict';
-  const V='40.1.3';
+  const V='40.2.0';
   const SCHEMA='mesheures.widget.v378';
   const TYPES={T:'Travail',REPOS:'Repos',NUIT:'Nuit',RC:'Repos compensateur',CP:'Congés payés',MAL:'Maladie',FORMATION:'Formation',
     MISE_A_NIVEAU:'Mise à niveau diplôme',VISITE_MEDICALE:'Visite médicale',REUNION:'Réunion',AUTRE_ACTIVITE:'Autre activité'};
@@ -96,8 +96,25 @@
   }
 
   /* Relevé en cours (4 semaines contenant aujourd'hui), indépendant de DB.per (écran Paie). */
-  function releve(k){
-    const p=safe(()=>root.MHPeriode.courante(k),null);
+  function releve(k){return releveDe(safe(()=>root.MHPeriode.courante(k),null),k)}
+
+  /* V40.2.0 : les 3 derniers relevés terminés, pour MoneyPilot (net attendu à comparer aux virements reçus) :
+     mêmes calculs que le relevé en cours, période précédente par période précédente (MHPeriode.courante de la veille
+     du début). Aucun écart n'est calculé ici : MoneyPilot compare, MesHeures garde le détail par mécanisme. */
+  function paies(k){
+    const out=[];let p=safe(()=>root.MHPeriode.courante(k),null);
+    for(let i=0;i<3&&p&&p.debut;i++){
+      const prev=safe(()=>root.MHPeriode.courante(addD(p.debut,-1)),null);
+      if(!prev||!prev.debut||prev.debut>=p.debut)break;
+      const r=releveDe(prev,k);
+      /* relevé sans aucune heure saisie (avant le début du suivi) : pas de net attendu, on n'invente pas un salaire de base */
+      if(r&&r.tteMin>0)out.push({debut:r.debut,fin:r.fin,totalCents:r.totalCents,bulletinNetCents:r.bulletinNetCents});
+      p=prev;
+    }
+    return out;
+  }
+
+  function releveDe(p,k){
     if(!p||!p.debut||typeof calcPer!=='function')return null;
     const nb=p.nb||2,res=safe(()=>calcPer(p.debut,nb),null),G=res&&res.G;   /* V39.3.3 : 2 ou 3 quatorzaines */
     if(!G)return null;
@@ -196,7 +213,7 @@
     if(!k)return null;
     const q=quatorzaine();
     return {schema:SCHEMA,version:V,date:k,genereLe:Date.now(),
-      jour:aujourdhui(k),prochain:prochain(),semaine:semaine(k),quatorzaine:q,releve:releve(k),regles:regles(),
+      jour:aujourdhui(k),prochain:prochain(),semaine:semaine(k),quatorzaine:q,releve:releve(k),paies:paies(k),regles:regles(),
       avance:safe(()=>avance(k,q),[])};
   }
 

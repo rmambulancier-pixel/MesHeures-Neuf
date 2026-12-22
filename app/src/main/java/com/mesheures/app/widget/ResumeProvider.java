@@ -14,6 +14,7 @@ import java.time.OffsetDateTime;
 /**
  * Centre de commandement (Coffre#26) : content://com.mesheures.app.resume/ligne, en lecture seule, réservé à Étal et,
  * depuis V40.1.1, à Centre, l'application dédiée au centre de commandement (nom de paquet et certificat vérifiés). Rien ne sort du téléphone. Contenu : ResumeLigne (celui du widget Service).
+ * V40.2.0 : content://com.mesheures.app.resume/paie, réservé à MoneyPilot : net attendu des derniers relevés (PaieAttendue).
  */
 public class ResumeProvider extends ContentProvider {
     static final String ETAL_PAQUET = "fr.vintedassistant.mobile";
@@ -30,6 +31,7 @@ public class ResumeProvider extends ContentProvider {
     static String certificatAttendu(String paquet) {
         if (ETAL_PAQUET.equals(paquet)) return ETAL_CERT_SHA256;
         if (CENTRE_PAQUET.equals(paquet)) return CENTRE_CERT_SHA256;
+        if (MONEYPILOT_PAQUET.equals(paquet)) return MONEYPILOT_CERT_SHA256;
         return null;
     }
 
@@ -37,6 +39,17 @@ public class ResumeProvider extends ContentProvider {
         byte[] b = new byte[hex.length() / 2];
         for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16);
         return b;
+    }
+
+    /** V40.2.0 : MoneyPilot lit le net attendu des derniers relevés (content://com.mesheures.app.resume/paie), rien d'autre. */
+    static final String MONEYPILOT_PAQUET = "app.moneypilot";
+    static final String MONEYPILOT_CERT_SHA256 = "C83F229DDEF599144FF4DB1AE285BA8E0115216FDC8463EDDB970EB021AD0CC0";
+
+    /** Chemin autorisé pour un lecteur : « ligne » pour Étal et Centre, « paie » pour MoneyPilot seul. */
+    static boolean cheminAutorise(String paquet, String chemin) {
+        if ("paie".equals(chemin)) return MONEYPILOT_PAQUET.equals(paquet);
+        if ("ligne".equals(chemin)) return ETAL_PAQUET.equals(paquet) || CENTRE_PAQUET.equals(paquet);
+        return false;
     }
 
     /** Lecteur autorisé : paquet connu (Étal ou Centre) ET signé par le certificat attendu pour ce paquet. */
@@ -51,9 +64,22 @@ public class ResumeProvider extends ContentProvider {
     @Override public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
         Context ctx = getContext();
         if (ctx == null) return null;
-        if (!lecteurDeConfiance(ctx, getCallingPackage())) throw new SecurityException("Réservé à Étal et à Centre");
-        if (!"ligne".equals(uri.getLastPathSegment())) return null;
+        String paquet = getCallingPackage(), chemin = uri.getLastPathSegment();
+        if (!lecteurDeConfiance(ctx, paquet)) throw new SecurityException("Réservé à Étal, Centre et MoneyPilot");
+        if (!cheminAutorise(paquet, chemin)) {
+            if ("ligne".equals(chemin) || "paie".equals(chemin)) throw new SecurityException("Chemin non autorisé pour ce lecteur");
+            return null;
+        }
         MatrixCursor c = new MatrixCursor(new String[]{"json"});
+        if ("paie".equals(chemin)) {
+            try {
+                String resume = ctx.getSharedPreferences(MhWidgetProvider.PREFS, Context.MODE_PRIVATE).getString(MhWidgetProvider.KEY_PAYLOAD, null);
+                c.addRow(new Object[]{PaieAttendue.json(resume, OffsetDateTime.now().withNano(0).toString()).toString()});
+            } catch (Exception e) {
+                com.mesheures.app.diagnostic.Journal.e("MesHeuresResume", "paie", e);
+            }
+            return c;
+        }
         try {
             WidgetModele.Vue v = MhWidgetProvider.modele(ctx, System.currentTimeMillis());
             c.addRow(new Object[]{ResumeLigne.json(v, OffsetDateTime.now().withNano(0).toString()).toString()});
