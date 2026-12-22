@@ -12,7 +12,7 @@
  */
 (function(root){
   'use strict';
-  const V='1.1.0';
+  const V='1.2.0';
   const safe=(f,d)=>{try{return f()}catch(e){return d}};
   const num=v=>v!==null&&v!==''&&v!==undefined&&Number.isFinite(Number(v));
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -38,30 +38,70 @@
      heures déjà comptées + services prévus restants (calendrier Prévu : durée connue), même règle que le moteur
      (base × 2 semaines, HS 25 % jusqu'à S.pl heures, HS 50 % au-delà). Lecture seule. */
   const vide=d=>!!d&&d.t==='REPOS'&&!d.deb&&!d.fin&&!d.note&&!(Array.isArray(d.p)&&d.p.length);
+  const HM=/^\d{1,2}:\d{2}$/,enMin=h=>{const x=String(h).split(':');return Number(x[0])*60+Number(x[1])};
+  /* V40.1.3 (audit du 19/12/2026) : durée d'un service programmé = début → fin programmés (auparavant 0, « sans durée ») */
+  function dureeProg(s){if(!s||!HM.test(String(s.deb||''))||!HM.test(String(s.fin||'')))return 0;let m=enMin(s.fin)-enMin(s.deb);if(m<=0)m+=1440;return m}
   function prevu(k){
-    if(safe(()=>root.MHProgrammation&&root.MHProgrammation.service(k),null))return {tte:0};
-    const d=DB.days[k];if(d&&!vide(d))return null;
+    const s=safe(()=>root.MHProgrammation&&root.MHProgrammation.service(k),null);   /* journée libre seulement (non saisie) */
+    if(s)return {tte:dureeProg(s),src:'programme',deb:s.deb||null,fin:s.fin||null};
+    const d=DB.days[k];if(d&&!vide(d))return null;   /* journée saisie (travail, congé, repos…) : déjà dans calcPer, jamais ajoutée */
     const idx=safe(()=>root.MHPrevuCalendrier.index(),null),e=idx&&idx.get(k);
     if(!e||e.etat==='conflit'||!Array.isArray(e.valeurs)||!e.valeurs.length)return null;
     const v=e.valeurs[0];if(safe(()=>root.MHComparaison.naturePrevu(v).nature,null)!=='travail')return null;
-    const t=Number(v.dureeMin);return {tte:t>0?t:0};
+    const t=Number(v.dureeMin);return {tte:t>0?t:0,src:'prevu'};
   }
-  function estimations(start,nb){
+  /* V40.1.3 : reste du service en cours, jusqu'à la fin programmée ; sans fin connue, rien d'ajouté (dit à l'écran) */
+  function resteEnCours(k,maintenant){
+    const d=DB.days[k];if(!d||!d.running||HM.test(String(d.fin||'')))return null;
+    const p=d.prog,fin=p&&p.etat==='demarre'&&HM.test(String(p.fin||''))?p.fin:null;
+    if(!fin)return {min:0,fin:null};
+    const n=maintenant||new Date(),now=n.getHours()*60+n.getMinutes(),deb=HM.test(String(d.deb||''))?enMin(d.deb):null;
+    let f=enMin(fin);if(deb!=null&&f<=deb)f+=1440;let nowA=now;if(deb!=null&&nowA<deb)nowA+=1440;
+    return {min:Math.max(0,f-nowA),fin};
+  }
+  /* « À ce jour » : heures faites, valorisées par le moteur (heures normales = heures faites).
+     « Fin du relevé prévue » : comme le bulletin, salaire de base mensuel (base × 52 / 12) au lieu des heures normales
+     faites, plus les heures sup. projetées par quatorzaine (même règle que le moteur) avec : le reste du service en cours
+     jusqu'à sa fin programmée, les services programmés ou prévus des jours libres à venir (jamais une journée saisie :
+     congé, repos, ou travail saisi d'avance, déjà compté). Aucune journée type, aucune moyenne. Le détail de l'écart entre
+     les deux montants est rendu (detail) et affiché. Lecture seule. */
+  function estimations(start,nb,maintenant){
     const p=start?{start,nb:nb||2,end:addD(start,(nb||2)*14-1)}:pp(DB.per.start);
     const R=safe(()=>calcPer(p.start,p.nb||2),null);if(!R)return null;
     const G=R.G,S=DB.s,auj=today(),termine=p.end<auj,coef=Number(S.net)>0;
     const ajd=brutOf(G);
-    let jours=0,inconnus=0,minutes=0;
+    let jours=0,inconnus=0,minutes=0;const prevus=[];
+    const enCours=termine?null:resteEnCours(auj,maintenant);
     const Q=R.Q.map((o,i)=>{let plus=0;const a=addD(p.start,i*14);
-      for(let j=0;j<14;j++){const k=addD(a,j);if(k<=auj)continue;const f=prevu(k);if(!f)continue;jours++;if(f.tte>0){plus+=f.tte;minutes+=f.tte}else inconnus++}
+      for(let j=0;j<14;j++){const k=addD(a,j);if(k<auj)continue;
+        if(k===auj){if(enCours){plus+=enCours.min;minutes+=enCours.min;continue}
+          const dj=DB.days[k];if(dj&&!vide(dj))continue;}   /* aujourd'hui saisi (fait ou commencé) : déjà dans calcPer */
+        const f=prevu(k);if(!f)continue;jours++;prevus.push({date:k,min:f.tte,src:f.src});if(f.tte>0){plus+=f.tte;minutes+=f.tte}else inconnus++}
       const N=S.base*120,seuil=o.seuil+plus;
       return {h25:Math.min(Math.max(seuil-N,0),S.pl*60),h50:Math.max(seuil-N-S.pl*60,0)}});
     const Gp=Object.assign({},G,{h25:Q.reduce((t,q)=>t+q.h25,0),h50:Q.reduce((t,q)=>t+q.h50,0),trav:G.trav+jours});
     Gp.hab=Gp.trav*S.hab;
-    const fin=brut(Gp);
+    const fin=brut(Gp),base=brut(G);   /* base : mêmes heures qu'à ce jour, salaire de base mensuel */
+    const nv=b=>coef?b.netEst:null,dn=(x,y)=>x!=null&&y!=null?Math.round((x-y)*100)/100:null;
     return {periode:p,termine,coef,
-      aCeJour:{brut:ajd.tot,net:coef?ajd.netEst:null,tte:G.tte,trav:G.trav},
-      fin:{brut:fin.tot,net:coef?fin.netEst:null,jours,inconnus,minutes,h25:Gp.h25,h50:Gp.h50}};
+      aCeJour:{brut:ajd.tot,net:nv(ajd),tte:G.tte,trav:G.trav},
+      fin:{brut:fin.tot,net:nv(fin),jours,inconnus,minutes,h25:Gp.h25,h50:Gp.h50},
+      detail:{baseMensuelleMin:baseMensuelleMin(),normalesMin:G.nor,
+        base:{min:baseMensuelleMin()-G.nor,brut:Math.round((base.tot-ajd.tot)*100)/100,net:dn(nv(base),nv(ajd))},
+        projection:{brut:Math.round((fin.tot-base.tot)*100)/100,net:dn(nv(fin),nv(base)),h25:Gp.h25-G.h25,h50:Gp.h50-G.h50,minutes,jours,prevus,
+          enCours:enCours?{min:enCours.min,fin:enCours.fin}:null}}};
+  }
+  /* Texte court de l'écart « à ce jour » → « fin prévue », pour l'Accueil et l'écran Paie */
+  function explication(E){
+    if(!E||!E.detail)return [];
+    const D=E.detail,L=[];
+    if(Math.abs(D.base.min)>=1&&D.base.net!=null&&Math.abs(D.base.net)>=0.01)
+      L.push((D.base.net>=0?'+':'−')+eur(Math.abs(D.base.net))+' de salaire de base mensuel : '+hm(D.baseMensuelleMin)+' payées au bulletin pour '+hm(D.normalesMin)+' normales faites');
+    const P=D.projection;
+    if(P.enCours)L.push(P.enCours.fin?'service en cours compté jusqu’à '+P.enCours.fin+' (+'+hm(P.enCours.min)+', sans pause)':'service en cours compté jusqu’à maintenant : fin non programmée');
+    L.push(P.jours?P.jours+' service'+(P.jours>1?'s':'')+' prévu'+(P.jours>1?'s':'')+' d’ici le '+dC(E.periode.end)+(E.fin.inconnus?' (dont '+E.fin.inconnus+' sans durée)':''):'aucun service prévu d’ici le '+dC(E.periode.end));
+    if(P.net!=null&&Math.abs(P.net)>=0.01)L.push((P.net>=0?'+':'−')+eur(Math.abs(P.net))+' d’heures à venir'+(P.h25||P.h50?' (HS 25 % +'+hm(P.h25)+(P.h50?', HS 50 % +'+hm(P.h50):'')+')':''));
+    return L;
   }
 
   /* ---------- 2. relevés réels ---------- */
@@ -121,8 +161,8 @@
       h+='<div class="mh395p-hero" data-k="fin-prevue"><div><small>Fin de relevé prévue · '+dC(p.end)+'</small><b data-k="net">'+eur(E.fin.net)+'</b>'+
         '<small>net, si le planning est tenu : salaire de base + heures sup. prévues</small></div>'+fiche()+'</div>'+
         '<div class="mh395p-ajd" data-k="a-ce-jour"><div><small>À ce jour · '+dC(auj)+'</small><b>'+eur(E.aCeJour.net)+'</b></div>'+
-        '<p>net pour les '+hm(E.aCeJour.tte)+' déjà faites ('+E.aCeJour.trav+' jour'+(E.aCeJour.trav>1?'s':'')+')'+
-        (E.fin.jours?' · '+E.fin.jours+' service'+(E.fin.jours>1?'s':'')+' prévu'+(E.fin.jours>1?'s':'')+' d’ici le '+dC(p.end)+(E.fin.inconnus?' (dont '+E.fin.inconnus+' sans durée)':''):' · aucun service prévu d’ici le '+dC(p.end))+'</p></div>';
+        '<p>net pour les '+hm(E.aCeJour.tte)+' déjà faites ('+E.aCeJour.trav+' jour'+(E.aCeJour.trav>1?'s':'')+')</p>'+
+        '<ul class="mh395p-expl" data-k="ecart-fin">'+explication(E).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';
       if(!E.coef)h+='<p class="mh395p-n">Net : règle le coefficient du net dans Réglages.</p>';
     }
     const m=(x,f)=>x&&num(x.mh)?f(x.mh):'—',r=(x,f)=>x&&num(x.ref)?f(x.ref):'—';
@@ -183,7 +223,7 @@
     '.mh395p-docs>div:first-child{border-radius:20px 20px 6px 6px}.mh395p-docs>div:last-child{border-radius:6px 6px 20px 20px}.mh395p-docs em{font-style:normal;font-weight:700;color:var(--m-onv)}.mh395p-docs [data-ok="1"] em{color:var(--m-p)}';
     document.head.appendChild(s)}
 
-  root.MHPaieBulletin={version:V,brut,estimations,baseMensuelleMin,aligner,allerA,html,poser,cestBon,voirJours};
+  root.MHPaieBulletin={version:V,brut,estimations,explication,baseMensuelleMin,aligner,allerA,html,poser,cestBon,voirJours};
   function brancher(){css();envelopper();if((root.curTab||'')==='paie')safe(()=>renderPay())}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',brancher,{once:true});else brancher();
 })(window);
