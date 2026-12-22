@@ -252,6 +252,43 @@ public final class ProgrammationAndroidTest {
         t("avant Android 13 : aucune demande", Activity.dernieresPermissions == null);
         Build.VERSION.SDK_INT = 37;
 
+        System.out.println("V40.1 (E5) : alertes de limites de la journée");
+        {
+            String K = "2026-12-14";
+            String L = K + ":AMP12|" + ms(K + " 17:30") + "|Amplitude : 12 h à 18:00|Service commencé à 06:00.\n"
+                     + K + ":AMP14|" + ms(K + " 19:30") + "|Limite d’amplitude à 20:00|Dans 30 min : 14 h depuis 06:00.\n"
+                     + "n'importe quoi\n2026-12-14|123|sans code|x\n" + K + ":AMP12|" + ms(K + " 17:31") + "|doublon|x";
+            List<com.mesheures.app.programmation.LimitesPlan.Item> li = com.mesheures.app.programmation.LimitesPlan.parse(L);
+            t("lignes invalides et doublons ignorés : 2 alertes", li.size() == 2);
+            Map<String, Object> dl = new HashMap<>(); Tel tl = new Tel(dl);
+            horloge(K + " 10:00"); ProgrammationNative.synchroniserLimites(tl, L);
+            t("10:00 : aucune notification, alarme exacte à 17:30", tl.notifs.affichees.isEmpty() && tl.alarme.mode.equals("exacte") && tl.alarme.quand == ms(K + " 17:30"));
+            horloge(K + " 17:30"); ProgrammationNative.appliquer(tl, "alarme");
+            Notification n = tl.notifs.affichees.values().iterator().next();
+            t("17:30 : « Amplitude : 12 h à 18:00 », canal « Limites de la journée » en importance haute, effaçable",
+                tl.notifs.affichees.size() == 1 && "Amplitude : 12 h à 18:00".contentEquals(n.titre) && "mh_limites_journee".equals(n.canal) && !n.ongoing && n.autoCancel
+                && tl.notifs.canaux.get("mh_limites_journee") != null && tl.notifs.canaux.get("mh_limites_journee").importance == android.app.NotificationManager.IMPORTANCE_HIGH);
+            t("alarme suivante : 19:30", tl.alarme.quand == ms(K + " 19:30"));
+            horloge(K + " 17:45"); ProgrammationNative.appliquer(tl, "alarme");
+            t("rejouer l'alarme : pas de seconde notification", tl.notifs.journal.stream().filter(x -> x.startsWith("notify:")).count() == 1);
+            Tel tr = tl.redemarre(); horloge(K + " 18:00"); ProgrammationNative.appliquer(tr, "demarrage");
+            t("redémarrage : déjà notifiée, non répétée ; alarme 19:30 réarmée", tr.notifs.affichees.isEmpty() && tr.alarme.quand == ms(K + " 19:30"));
+            horloge(K + " 22:00"); ProgrammationNative.appliquer(tr, "alarme");
+            t("téléphone éteint jusqu'à 22:00 : l'alerte de 19:30, périmée (plus de 2 h), n'est pas notifiée", tr.notifs.affichees.isEmpty() && tr.alarme.quand == 0);
+            Map<String, Object> dv = new HashMap<>(); Tel tv = new Tel(dv);
+            horloge(K + " 10:00"); ProgrammationNative.synchroniserLimites(tv, L); ProgrammationNative.synchroniserLimites(tv, "");
+            t("service terminé (liste vide) : alarme annulée, rien notifié", tv.alarme.quand == 0 && tv.notifs.affichees.isEmpty());
+            Map<String, Object> dm = new HashMap<>(); Tel tm = new Tel(dm);
+            horloge(K + " 06:00"); ProgrammationNative.synchroniser(tm, ligne(K, K + " 07:00", K + " 20:00", "programme", "Samu"));
+            ProgrammationNative.synchroniserLimites(tm, L);
+            t("avec un service programmé : une seule alarme, sur la plus proche (07:00)", tm.alarme.quand == ms(K + " 07:00"));
+            horloge(K + " 07:00"); ProgrammationNative.appliquer(tm, "alarme");
+            t("après le début du service : alarme sur la limite de 17:30 (avant la fin de 20:00) ; canal du service inchangé",
+                tm.alarme.quand == ms(K + " 17:30") && "mh_service_programme".equals(tm.notifs.canal.id));
+            tl.notifs.autorise = false;
+        }
+        Build.VERSION.SDK_INT = 37;
+
         String fichier = System.getProperty("mh.lignes");
         if (fichier != null) {
             System.out.println("Contrat avec le JavaScript (lignes produites par MHProgrammation.lignesAndroid)");

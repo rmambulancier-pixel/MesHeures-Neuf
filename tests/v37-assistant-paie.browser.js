@@ -49,11 +49,11 @@ srv.listen(0,async()=>{
       ok(await pg.locator('#mh37Assistant').count()===1,'Assistant Paie présent dans l’onglet Paie');
       const m=await metrics(pg);
       ok(!/Assistant paie V33/i.test(m.page)&&/(🧠 )?Assistant Paie/.test(m.txt)/* V39.5.2 : émoji de titre masqué à l'affichage */&&/Bulletin — septembre 2026/.test(m.txt),'en-tête V37 « Assistant Paie · Bulletin — septembre 2026 », plus aucun « Assistant paie V33 »');
-      ok(m.verdict==='🔴 BULLETIN BLOQUÉ'&&m.score==='58 % prêt'&&m.bad==='1'&&m.warn==='4'&&m.ok==='7','verdict 🔴 BULLETIN BLOQUÉ · 58 % prêt · 1 / 4 / 7');
+      ok(m.verdict==='BULLETIN BLOQUÉ'&&m.score==='58 % prêt'&&m.bad==='1'&&m.warn==='4'&&m.ok==='7','verdict BULLETIN BLOQUÉ · 58 % prêt · 1 / 4 / 7');
       ok(m.brut==='3 463,54 €'&&m.net==='2 725,81 €'&&m.total==='2 880,39 €','brut 3 463,54 €, net salaire 2 725,81 € et total versé 2 880,39 € visibles');
       ok(m.estBottom<1000,'verdict et estimation visibles sans ouvrir de volet ('+Math.round(m.estBottom)+' px)');
       ok(/HS payées non renseignées/.test(m.txt)&&/Écart ROMI1 17h40/.test(m.txt),'bloquant et écart ROMI1 affichés d’emblée');
-      ok(m.romi==='🟠 Écart ROMI1 : 17h40','volet ROMI1 fermé : « 🟠 Écart ROMI1 : 17h40 »');
+      ok(m.romi==='Écart ROMI1 : 17h40','volet ROMI1 fermé : « Écart ROMI1 : 17h40 »');
       ok(!BAD.test(m.txt),'aucune valeur invalide');
       ok(m.docW<=m.vw&&!m.over.length,'aucun débordement horizontal'+(m.over.length?' : '+m.over.join(', '):''));
       ok(m.minH>=40,'boutons tactiles ≥ 40 px ('+Math.round(m.minH)+' px)');
@@ -83,7 +83,7 @@ srv.listen(0,async()=>{
           for(let i=0,y0=-1;i<20;i++){const y=await pg.evaluate(()=>scrollY);if(y===y0)break;y0=y;await pg.waitForTimeout(100)}
           ok(await pg.evaluate(check),label)};
         await nav('.mh37p-tools button:has-text("Détail paie")',()=>document.getElementById('s-paie').classList.contains('on')&&Math.abs(document.getElementById('pSimCard').getBoundingClientRect().top)<200,'navigation → Détail paie (fiche estimative)');
-        await nav('.mh37p-tools button:has-text("Compteur")',()=>document.getElementById('s-home').classList.contains('on')&&Math.abs(document.getElementById('mh37Compteur').getBoundingClientRect().top)<200,'navigation → Compteur heures');
+        await nav('.mh37p-tools button:has-text("Compteur")',()=>document.getElementById('s-paie').classList.contains('on')/* V39.9.8 : compteur dans Paie › Détail du calcul */&&Math.abs(document.getElementById('mh37Compteur').getBoundingClientRect().top)<200,'navigation → Compteur heures');
         await nav('.mh37p-tools button:has-text("Audit")',()=>document.getElementById('s-audit').classList.contains('on'),'navigation → Audit');
         await nav('.mh37p-tools button:has-text("ROMI1")',()=>document.getElementById('s-romi').classList.contains('on'),'navigation → ROMI1');
         await nav('.mh37p-item[data-key="hsPayees"] .mh37p-go',()=>document.getElementById('s-paie').classList.contains('on'),'bloquant « HS payées » → Paie');

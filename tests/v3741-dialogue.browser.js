@@ -178,7 +178,7 @@ srv.listen(0,async()=>{
       await okBtn(pg).click();
       /* sauvegarde chiffrée */
       const nC=await pg.evaluate(()=>window.__exports.length);
-      await pg.locator('button',{hasText:'🔐 Backup chiffré'}).click();await attendre(pg);
+      await pg.locator('button',{hasText:'Backup chiffré'}).click();await attendre(pg);
       const ins=pg.locator('[data-k="mh-dialogue"] input');
       ok(await ins.count()===2&&await pg.evaluate(()=>[...document.querySelectorAll('[data-k="mh-dialogue"] input')].every(i=>i.type==='password')),'sauvegarde chiffrée : une fenêtre, deux champs mot de passe masqués');
       await ins.nth(0).fill('abc123');await ins.nth(1).fill('abc124');await okBtn(pg).click();await pg.waitForTimeout(150);
@@ -188,12 +188,12 @@ srv.listen(0,async()=>{
       await okBtn(pg).click();
       /* événement */
       const nE=await pg.evaluate(()=>(DB.events||[]).length);
-      await pg.locator('button',{hasText:'＋ Événement'}).click();await attendre(pg);
+      await pg.locator('button',{hasText:'Événement'}).click();await attendre(pg);
       const f=pg.locator('[data-k="mh-dialogue"] input, [data-k="mh-dialogue"] textarea');
       ok(await f.count()===3&&await pg.evaluate(()=>document.querySelector('[data-k="mh-dialogue"] input').type==='date'),'événement : une seule fenêtre (date avec sélecteur, type, description)');
       await annBtn(pg).click();await pg.waitForTimeout(80);
       ok(await pg.evaluate(n=>(DB.events||[]).length===n,nE),'événement annulé : rien ajouté');
-      await pg.locator('button',{hasText:'＋ Événement'}).click();await attendre(pg);await f.nth(2).fill('Courrier de relance envoyé');await okBtn(pg).click();await pg.waitForTimeout(200);
+      await pg.locator('button',{hasText:'Événement'}).click();await attendre(pg);await f.nth(2).fill('Courrier de relance envoyé');await okBtn(pg).click();await pg.waitForTimeout(200);
       ok(await pg.evaluate(n=>(DB.events||[]).length===n+1&&DB.events[DB.events.length-1].text==='Courrier de relance envoyé'&&DB.events[DB.events.length-1].type==='Courrier',nE),'événement ajouté (date du jour, type « Courrier », description)');
       await vider(pg);
       ok(!natifs.length&&!errs.length,'dossier, PDF, sauvegarde chiffrée, événement : aucune fenêtre native, 0 erreur JS'+(natifs.length?' : '+natifs.join(' | '):'')+(errs.length?' : '+errs.slice(0,2).join(' | '):''));
@@ -244,11 +244,11 @@ srv.listen(0,async()=>{
       /* Effacer tout : annulation, puis confirmation */
       await pg.evaluate(()=>tab('reg'));await pg.waitForTimeout(150);
       const d2=await db(pg);
-      await pg.locator('button',{hasText:'🗑 Effacer tout'}).click();await attendre(pg);
+      await pg.locator('button',{hasText:'Effacer tout'}).click();await attendre(pg);
       ok((await okBtn(pg).textContent())==='Effacer tout'&&await pg.evaluate(()=>document.activeElement.getAttribute('data-k')==='mh-dialogue-annuler'),'Effacer tout : confirmation explicite, focus sur « Annuler »');
       await pg.evaluate(()=>MHDialogue.retour());await pg.waitForTimeout(100);
       ok(await db(pg)===d2,'Effacer tout annulé (Retour Android) : données inchangées');
-      await pg.locator('button',{hasText:'🗑 Effacer tout'}).click();await attendre(pg);await okBtn(pg).click();await pg.waitForTimeout(250);
+      await pg.locator('button',{hasText:'Effacer tout'}).click();await attendre(pg);await okBtn(pg).click();await pg.waitForTimeout(250);
       ok(await pg.evaluate(()=>Object.keys(DB.days).length===0)&&/Données locales effacées/.test(await pg.locator('[data-k="mh-dialogue"]').innerText()),'Effacer tout confirmé : données effacées, message affiché');
       await okBtn(pg).click();
       ok(!natifs.length&&!errs.length,'import, restauration, journée, ROMI1, Effacer tout : aucune fenêtre native, 0 erreur JS'+(natifs.length?' : '+natifs.join(' | '):'')+(errs.length?' : '+errs.slice(0,2).join(' | '):''));

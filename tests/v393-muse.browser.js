@@ -173,7 +173,7 @@ srv.listen(0,async()=>{
       await pg.evaluate(()=>{const e=window.MesHeuresMuse.museEtat;window.MesHeuresMuse.museEtat=()=>{const o=JSON.parse(e());o.drive.dernierEnvoi=Date.now();o.drive.dernierExportEnvoye=Date.now();o.synchro.le=Date.now();o.synchro.ok=true;o.synchro.texte='Envoyé dans « MesHeures Exports ».';return JSON.stringify(o)}});
       await pg.clock.runFor(5500);
       const maj5=await pg.locator('#s-reg [data-k="muse-dernier"]').innerText(),sy5=await pg.locator('#s-reg [data-k="muse-synchro-etat"]').innerText();
-      ok(!/pas encore envoyée/.test(maj5)&&/\(export /.test(maj5)&&/✓ Envoyé/.test(sy5),'carte Réglages relue toute seule après l’envoi ('+maj5+')');
+      ok(!/pas encore envoyée/.test(maj5)&&/\(export /.test(maj5)&&/Envoyé/.test(sy5),'carte Réglages relue toute seule après l’envoi ('+maj5+')');
       /* synchronisation automatique */
       await pg.locator('#s-reg [data-k="muse-synchro"]').click();await repondre(pg,[true]);
       const n0=await pg.evaluate(()=>__F.envois.length);

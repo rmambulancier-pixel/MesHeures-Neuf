@@ -516,6 +516,17 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             }
         }
 
+        /* V40.1 (E5) — alertes de limites de la journée (amplitude, travail effectif, 48 h) calculées par le web ; Android
+         * les notifie à l'heure, même application fermée. Aucune journée écrite. */
+        @JavascriptInterface
+        public void limitesSync(String lignes) {
+            try {
+                com.mesheures.app.programmation.ProgrammationNative.synchroniserLimites(LegacyWebViewActivity.this, lignes);
+            } catch (Exception e) {
+                com.mesheures.app.diagnostic.Journal.e("MesHeuresProgrammation", "limitesSync", e);
+            }
+        }
+
         /* V38.0.0 — actions faites hors de l'application (boutons de la notification et du widget) : journal lu, appliqué
          * aux journées par le JavaScript, puis acquitté. actionsAjouter : mêmes boutons depuis l'application. */
         @JavascriptInterface

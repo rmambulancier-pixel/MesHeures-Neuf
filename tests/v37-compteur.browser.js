@@ -32,10 +32,10 @@ srv.listen(0,async()=>{
          le test échouait dès le 19/10 (nouveau relevé), sans aucun changement de l'application. */
       await pg.clock.setFixedTime(new Date('2026-10-15T12:00:00'));
       await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(2500);
-      await pg.evaluate(()=>tab('home'));await pg.waitForTimeout(300);
+      await pg.evaluate(()=>tab('paie'));await pg.waitForTimeout(300);   /* V39.9.8 : Paie › Détail du calcul */
       const before=await pg.evaluate(()=>localStorage.getItem('mesheures_v3'));
       const card=pg.locator('#mh37Compteur');
-      ok(await card.count()===1,'bloc « Compteur heures » présent sur l’Accueil');
+      ok(await card.count()===1,'bloc « Compteur heures » présent dans Paie › Détail du calcul');
       await card.scrollIntoViewIfNeeded();
       const hClosed=await card.evaluate(c=>c.getBoundingClientRect().height);
       const fs0=await pg.evaluate(()=>{const n=document.querySelector('#mh37Compteur .mh37c-note'),cs=getComputedStyle(n);return {size:parseFloat(cs.fontSize),op:+cs.opacity}});

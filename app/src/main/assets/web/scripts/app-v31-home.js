@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const V = '39.9.8';
+  const V = '40.1.0';
   const WORK = ['T', 'NUIT'];
   const WINDOW_DAYS = 28;
   const NB = '\u00a0';
@@ -668,14 +668,9 @@
           /* V39.9.7 (refonte) : ce qui cloche, seulement s'il y a quelque chose : écarts chiffrés ouverts, points à corriger */
           block('Écarts', () => (window.MHEcarts ? window.MHEcarts.accueil() : '')) +
           block('Vérifications', () => verifBlock()) +
-          block('Prochain service', () => serviceBlock(c)) +
-          /* V39.5.2 : « Prochaine action » remplacée par le seul prochain service : ses alertes répétaient la ligne Vérifications.
-             Intelligence reste dans le détail replié (services planifiés de la quatorzaine). */
-          window.MHAccueil38.detail(
-            block('Smart Control', () => dossierBlock(c)) +
-            block('Pilotage', () => pilotBlock(c)) +
-            block('Intelligence', () => intelBlock(c)) +
-            block('Compteur heures', () => (window.MHCompteur ? window.MHCompteur.html() : '')))
+          block('Prochain service', () => serviceBlock(c))
+          /* V39.9.8 (refonte) : Smart Control, pilotage, intelligence et compteur descendent dans Paie › Détail du calcul
+             (renderDetail ci-dessous) ; mêmes blocs, mêmes données. */
         : block('Smart Control', () => dossierBlock(c)) +
           block('Prochaine action', () => nextBlock(c)) +
           block('Pilotage', () => pilotBlock(c)) +
@@ -683,6 +678,37 @@
           block('Compteur heures', () => (window.MHCompteur ? window.MHCompteur.html() : ''))) +   /* V37.0-E : lecture seule */
       footerBlock() +
     '</div>';
+  }
+
+  /* V39.9.8 (refonte) : « Détail du calcul » en bas de l'écran Paie (replié, état retenu comme avant) */
+  function detailHtml(c) {
+    return window.MHAccueil38.detail(
+      block('Smart Control', () => dossierBlock(c)) +
+      block('Pilotage', () => pilotBlock(c)) +
+      block('Intelligence', () => intelBlock(c)) +
+      block('Compteur heures', () => (window.MHCompteur ? window.MHCompteur.html() : '')));
+  }
+  let lastDetail = '';
+  function renderDetail(c) {
+    const sec = $('s-paie');
+    if (!sec || !db() || !window.MHAccueil38) return;
+    let host = document.getElementById('mh40Detail');
+    if (!host) { host = document.createElement('div'); host.id = 'mh40Detail'; host.className = 'mh31-home mh40-detail'; }
+    if (!sec.contains(host)) sec.appendChild(host);   /* rangé ensuite dans le groupe « Détail du calcul » (app-v39-rangement.js) */
+    let html;
+    try { html = iconesMaterial(detailHtml(c || collect())); } catch (e) { console.error('MesHeures · Détail du calcul', e); return; }
+    if (html !== lastDetail || !host.firstElementChild) { host.innerHTML = html; lastDetail = html; }
+    /* détail retenu ouvert : son groupe aussi (sans changer le choix retenu pour le groupe) */
+    const g = host.closest('details[data-groupe="calcul"]'), d = host.querySelector('details[data-k="tout-le-detail"]');
+    if (g && d && d.open && !g.open) { g.__auto = true; g.open = true; }
+    safe(() => window.MH30Live?.render?.(), null);
+  }
+  function brancherPaie() {
+    if (typeof window.renderPay !== 'function' || window.renderPay.__mh40d) return;
+    const o = window.renderPay;
+    const w = function () { const r = o.apply(this, arguments); safe(() => renderDetail(), null); return r; };
+    Object.keys(o).forEach(k => { w[k] = o[k]; });
+    w.__mh40d = true; window.renderPay = w;
   }
 
   /* V37.7.0 : les pictogrammes des lignes (émojis) deviennent des icônes Material Symbols ; le texte ne change pas. */
@@ -720,6 +746,9 @@
 
     /* Les valeurs « live » sont remplies par le module Live existant. */
     safe(() => window.MH30Live?.render?.(), null);
+    /* V39.9.8 : le détail du calcul (écran Paie) suit les mêmes données */
+    brancherPaie();
+    safe(() => renderDetail(), null);
   }
 
   /* V37.8.0 : prochain service (même règle que « Prochaine action »), en lecture seule, pour le widget Android. */
@@ -736,7 +765,7 @@
     return safe(() => collectPeriod(today(), data.days, prevuIndex()), null);
   }
 
-  window.MH31 = { version: V, renderHome, prochainService, quatorzaine };
+  window.MH31 = { version: V, renderHome, renderDetail, prochainService, quatorzaine };
 
   if ((window.curTab || 'home') === 'home') renderHome();
 })();

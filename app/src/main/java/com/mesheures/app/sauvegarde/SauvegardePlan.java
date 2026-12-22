@@ -26,5 +26,14 @@ public final class SauvegardePlan {
     public static String etat(boolean choisi, String nom, long ok, String erreur) {
         return (choisi ? "1" : "0") + "|" + propre(nom) + "|" + ok + "|" + propre(erreur);
     }
+    /** V40.1 : la sauvegarde n'est comptée réussie que si le fichier relu est identique, octet pour octet, à ce qui a été
+     *  écrit (« sauvegarde chiffrée vérifiée ») ; renvoie null si conforme, sinon la raison. Les copies internes de
+     *  l'application ne sont réduites qu'après une sauvegarde ainsi vérifiée. */
+    public static String relecture(byte[] ecrit, byte[] relu) {
+        if (relu == null) return "relecture impossible";
+        if (ecrit == null || relu.length != ecrit.length) return "relecture différente (taille)";
+        return java.util.Arrays.equals(ecrit, relu) ? null : "relecture différente (contenu)";
+    }
+
     static String propre(String s) { return s == null ? "" : s.replace('|', ' ').replace('\n', ' ').replace('\r', ' '); }
 }

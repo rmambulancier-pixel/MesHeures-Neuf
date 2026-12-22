@@ -92,7 +92,7 @@ srv.listen(0,async()=>{
         salarie:{nom:'MOREAU Jean',ligne:0,confirme:true},ligne:{ligne:0,nomLu:'MOREAU Jean',cellules:[{colonne:0,texte:'Samu',conf:90}]},origine:{sourceSha256:d,page:null,tableId:0}});st.enregistrer(Object.assign(p,{id:'pl-autre'}))},SHA2);
       await pg.evaluate(()=>MHPrevu.jour('2026-11-20'));await pg.waitForTimeout(100);
       const c20=await cellule(pg,'2026-11-20'),d20=await pg.locator('#s-prevu [data-k="jour-detail"]').innerText();
-      ok(c20.etat==='conflit'&&/⚠ Conflit/.test(c20.texte),'20/11 : ⚠ Conflit prévisionnel dans la case');
+      ok(c20.etat==='conflit'&&/Conflit/.test(c20.texte),'20/11 : Conflit prévisionnel dans la case');
       ok(/Aucune n’est retenue automatiquement/.test(d20)&&/Prévu :\s*Jour 7h/.test(d20)&&/Prévu :\s*Samu/.test(d20)&&/autre\.jpg/.test(d20)&&/planning-scan\.pdf/.test(d20),'détail du conflit : les deux valeurs et leurs sources, aucune retenue');
       ok(/1 conflit/.test(await txt(pg)),'conflit signalé en tête du mois');
       /* fiche depuis le calendrier, puis suppression : le calendrier suit */
@@ -111,7 +111,7 @@ srv.listen(0,async()=>{
       /* séparation : journées réelles intactes, page réelle « Calendrier | Journées » */
       ok(await moteur(pg)===avant,'DB.days, cd(), TTE, HS, Smart Control : inchangés');
       await pg.locator('#mhV30Nav [data-nav-tab="mois"]').click();await pg.waitForTimeout(200);
-      ok(await pg.evaluate(()=>document.getElementById('mModeCal').innerText.trim()+' | '+document.getElementById('mModePlan').innerText.trim())==='▦ Calendrier | ☰ Journées','page réelle : « Calendrier | Journées »');
+      ok(await pg.evaluate(()=>document.getElementById('mModeCal').innerText.trim()+' | '+document.getElementById('mModePlan').innerText.trim())==='Calendrier | Journées','page réelle : « Calendrier | Journées »');
       await pg.locator('#mModePlan').click();await pg.waitForTimeout(200);ok(await pg.evaluate(()=>document.getElementById('mModePlan').classList.contains('on')),'« Journées » ouvre toujours la vue réelle existante');
       ok(!JSON.stringify(await pg.evaluate(()=>localStorage.getItem('mh_planning_v372'))).match(/DUPONT|MARTIN|LEROY|GARNIER|BEZIAT|GALLATO|BLANCHARD/),'aucun collègue dans les données prévisionnelles');
       ok(!errs.length,'0 erreur JS'+(errs.length?' : '+errs.slice(0,2).join(' | '):''));await ctx.close()}

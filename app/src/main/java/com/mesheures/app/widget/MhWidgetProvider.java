@@ -60,6 +60,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
         for (int id : ids) updateOne(context, manager, id);
         programmerMinuit(context);
         programmerMinute(context);
+        ResumeDiffusion.signaler(context, System.currentTimeMillis());
     }
 
     @Override public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
@@ -78,6 +79,7 @@ public class MhWidgetProvider extends AppWidgetProvider {
         } catch (RuntimeException e) {
             com.mesheures.app.diagnostic.Journal.e("MesHeuresWidget", "refreshAll", e);
         }
+        ResumeDiffusion.signaler(context, System.currentTimeMillis());   /* Étal 1.73.0 : relire la ligne si elle a changé */
     }
 
     /* Android 11 et avant : taille annoncée (portrait : largeur MIN, hauteur MAX). Android 12 et plus : non utilisée,

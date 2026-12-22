@@ -53,12 +53,15 @@
   /* un lien vers un bloc du détail (Compteur heures depuis l'Assistant paie, Smart Control…) l'ouvre avant de défiler */
   if(root.Element&&root.Element.prototype&&!root.Element.prototype.scrollIntoView.__mh38h){
     const o=root.Element.prototype.scrollIntoView;
-    const w=function(){try{const d=this.closest&&this.closest('details[data-k="tout-le-detail"]');if(d&&!d.open){ouvertSession=true;d.open=true}}catch(e){}return o.apply(this,arguments)};
+    const w=function(){try{const d=this.closest&&this.closest('details[data-k="tout-le-detail"]');if(d&&!d.open){ouvertSession=true;d.open=true}
+      /* V39.9.8 : le détail est dans l'écran Paie : y aller d'abord */
+      const sp=d&&d.closest('#s-paie');if(sp&&!sp.classList.contains('on')&&typeof root.tab==='function')root.tab('paie');
+      const g=d&&d.closest('details[data-groupe]');if(g&&!g.open){g.__auto=true;g.open=true}}catch(e){}return o.apply(this,arguments)};
     w.__mh38h=true;root.Element.prototype.scrollIntoView=w;
   }
   function detail(contenu){
     return '<details class="mh38h-det" data-k="tout-le-detail"'+(ouvert()?' open':'')+' ontoggle="MHAccueil38.retenir(this.open)">'+
-      '<summary>Détail du calcul <small>Smart Control, pilotage, intelligence, compteur d’heures</small></summary>'+contenu+'</details>';
+      '<summary>Contrôle et pilotage <small>Smart Control, pilotage, intelligence, compteur d’heures</small></summary>'+contenu+'</details>';
   }
   function retenir(o){if(!o)ouvertSession=false;if(o&&ouvertSession)return;safe(()=>localStorage.setItem(CLE,o?'1':'0'))}
 

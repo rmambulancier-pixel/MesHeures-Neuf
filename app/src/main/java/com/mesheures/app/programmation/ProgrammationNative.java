@@ -31,6 +31,7 @@ public final class ProgrammationNative {
     public static final String PREFS = "mh_programmation";
     public static final String ACTION_ECHEANCE = "com.mesheures.app.programmation.ECHEANCE";
     static final String CANAL = "mh_service_programme";
+    static final String CANAL_LIMITES = "mh_limites_journee";   /* V40.1 (E5) */
     static final int CODE_ALARME = 3760;
 
     /** Horloge remplaçable pour les tests JVM. */
@@ -41,6 +42,12 @@ public final class ProgrammationNative {
     /** Appelé par le pont JavaScript à chaque changement des programmations. */
     public static synchronized void synchroniser(Context c, String lignes) {
         prefs(c).edit().putString("lignes", lignes == null ? "" : lignes).apply();
+        appliquer(c, "sync");
+    }
+
+    /** V40.1 (E5) : le JavaScript transmet les alertes de limites de la journée (LimitesPlan). Liste vide : plus rien à prévenir. */
+    public static synchronized void synchroniserLimites(Context c, String lignes) {
+        prefs(c).edit().putString("limites", lignes == null ? "" : lignes).apply();
         appliquer(c, "sync");
     }
 
@@ -85,6 +92,17 @@ public final class ProgrammationNative {
         if ("alarme".equals(origine)) ed.putLong("derniereAlarme", now);
         if ("demarrage".equals(origine)) ed.putLong("dernierDemarrage", now);
         long prochaine = ProgrammationPlan.prochaine(items, now, marques);
+        /* V40.1 (E5) : alertes de limites, sur la même alarme unique (la plus proche des deux échéances) */
+        try {
+            List<LimitesPlan.Item> lim = LimitesPlan.parse(p.getString("limites", ""));
+            Set<String> faites = LimitesPlan.purger(LimitesPlan.lire(p.getString("limitesMarques", "")), lim);
+            for (LimitesPlan.Item it : LimitesPlan.perimees(lim, now, faites)) faites.add(it.id);
+            for (LimitesPlan.Item it : LimitesPlan.dues(lim, now, faites)) { notifierLimite(c, nm, it); faites.add(it.id); }
+            ed.putString("limitesMarques", LimitesPlan.ecrire(faites));
+            prochaine = LimitesPlan.min(prochaine, LimitesPlan.prochaine(lim, now, faites));
+        } catch (RuntimeException e) {
+            com.mesheures.app.diagnostic.Journal.e("MesHeuresProgrammation", "limites", e);
+        }
         ed.putLong("prochaine", prochaine).apply();
         armer(c, prochaine);
         /* V37.8.0 : le widget suit le service démarré ou terminé par l'alarme, sans attendre l'ouverture de l'application. */
@@ -92,6 +110,20 @@ public final class ProgrammationNative {
     }
 
     static int idNotification(String k) { return 3000 + Math.abs(k.hashCode() % 90000); }
+    static int idLimite(String id) { return 100000 + Math.abs(id.hashCode() % 90000); }
+
+    /** V40.1 (E5) : une alerte de limite, canal à part (« Limites de la journée »), importance haute, effacée au toucher. */
+    private static void notifierLimite(Context c, NotificationManager nm, LimitesPlan.Item it) {
+        if (nm == null) return;
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CANAL_LIMITES, "Limites de la journée", NotificationManager.IMPORTANCE_HIGH));
+        if (Build.VERSION.SDK_INT >= 24 && !nm.areNotificationsEnabled()) return;
+        Intent ouvrir = new Intent(c, MainActivity.class);
+        PendingIntent pi = PendingIntent.getActivity(c, idLimite(it.id), ouvrir, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = new Notification.Builder(c, CANAL_LIMITES).setSmallIcon(R.drawable.ic_programmation).setContentIntent(pi)
+                .setCategory(Notification.CATEGORY_STATUS).setContentTitle(it.titre).setContentText(it.texte)
+                .setWhen(it.quand).setShowWhen(true).setOngoing(false).setAutoCancel(true);
+        nm.notify(idLimite(it.id), b.build());
+    }
 
     private static void notifier(Context c, NotificationManager nm, ProgrammationPlan.Action a, java.util.Map<String, String> affiches,
                                  List<ActionsPlan.Entree> journal, String[] demande) {
