@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * V37.6.0-D — Non-régression de la lecture des PDF après le passage de pdf.js 3.11.174 (vulnérable, CVE-2024-4367) à 6.4.299.
+ * V37.6.0-D — Non-régression de la lecture des PDF après le passage de pdf.js 3.11.174 (vulnérable, CVE-2024-4367) à 6.5.438.
  *
  * Application réelle servie localement, Chromium. Pour chaque PDF de test (tests/fixtures/planning et tests/fixtures/pdf, tous
  * synthétiques) et pour CHAQUE point d'entrée de MesHeures qui lit un PDF, le résultat est comparé à celui que produisait
@@ -80,14 +80,14 @@ async function mesurer(pg,fichier,genre){
     if(ENREG)ref.pdfjs=version;
     else{
       console.log('V37.6.0-D : version et intégration');
-      ok(version==='6.4.299','pdf.js 6.4.299 chargé (au lieu de 3.11.174) : '+version);
+      ok(version==='6.5.438','pdf.js 6.5.438 chargé (au lieu de 3.11.174) : '+version);
       const v=await pg.evaluate(async()=>{const l=window.pdfjsLib,av=l;try{window.pdfjsLib={getDocument(){}}}catch(e){}
         let ecritureRefusee=window.pdfjsLib===av;
         await mhLoadLib('pdf');const meme=window.pdfjsLib===av;
         return {facade:!!l.__mhChargeur,ecritureRefusee,meme,alias:window['pdfjs-dist/build/pdf']===av,worker:l.GlobalWorkerOptions.workerSrc,
           workerForce:(l.GlobalWorkerOptions.workerSrc='vendor/pdfjs/pdf.worker.min.js',l.GlobalWorkerOptions.workerSrc),util:l.Util.transform([1,0,0,1,0,0],[2,0,0,2,3,4]).join(',')}}).catch(e=>({erreur:String(e)}));
       ok(v.facade&&v.ecritureRefusee&&v.meme&&v.alias,'façade unique : non remplaçable, conservée après rechargement par mhLoadLib, alias UMD identique');
-      ok(/pdf-6\.4\.299\.worker\.module\.js$/.test(v.worker||'')&&v.workerForce===v.worker,'worker imposé : pdf-6.4.299.worker.module.js, même si un module demande l’ancien worker');
+      ok(/pdf-6\.5\.438\.worker\.module\.js$/.test(v.worker||'')&&v.workerForce===v.worker,'worker imposé : pdf-6.5.438.worker.module.js, même si un module demande l’ancien worker');
       ok(v.util==='2,0,0,2,3,4','Util.transform disponible (lecture ROMI1)');
     }
     for(const [f,genre] of PDFS){
@@ -121,5 +121,5 @@ async function mesurer(pg,fichier,genre){
     await ctx.close();
   }finally{await b.close();srv.close()}
   if(ENREG){fs.writeFileSync(REF,JSON.stringify(ref,null,1)+'\n');console.log('Référence écrite : '+REF+' (pdf.js '+ref.pdfjs+')');process.exit(0)}
-  console.log(fails?`\n${fails} échec(s)`:'\nTest navigateur V37.6.0-D (lecture des PDF, pdf.js 6.4.299) : OK');process.exit(fails?1:0);
+  console.log(fails?`\n${fails} échec(s)`:'\nTest navigateur V37.6.0-D (lecture des PDF, pdf.js 6.5.438) : OK');process.exit(fails?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});

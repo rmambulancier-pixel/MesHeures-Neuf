@@ -63,13 +63,16 @@ const dernier=pg=>pg.evaluate(()=>{const w=window.__W||[];return w.length?JSON.p
       const fh=m=>Math.floor(m/60)+'h'+String(m%60).padStart(2,'0');
       ok(!!acc&&!!w.quatorzaine&&w.quatorzaine.debut==='2026-09-07'&&w.quatorzaine.fin==='2026-09-20','V37.8.1-B : quatorzaine en cours 07/09 → 20/09 transmise (Accueil : « '+(acc&&acc.tete)+' »)');
       if(acc&&w.quatorzaine){const q=w.quatorzaine;
-        ok(acc.tete.includes(fh(q.tteMin)+' / '+fh(q.objectifMin))&&q.objectifMin===4200,'V37.8.1-B : '+fh(q.tteMin)+' / '+fh(q.objectifMin)+' = Accueil');
+        /* V40.3.0 : le bandeau du détail montre la base des HS (congés payés compris) : baseHsMin ; tteMin = travail seul */
+        ok(acc.tete.includes(fh(q.baseHsMin)+' / '+fh(q.objectifMin))&&q.objectifMin===4200,'V37.8.1-B : '+fh(q.baseHsMin)+' / '+fh(q.objectifMin)+' = Accueil (base des HS)');
         const nb=t=>t.replace(/[\s\u00a0\u202f]+/g,' ');
         ok(nb(acc.ligne).includes('Restant '+fh(q.restantMin))&&nb(acc.ligne).includes('25 % '+fh(q.hs25Min))&&nb(acc.ligne).includes('50 % '+fh(q.hs50Min)),'V37.8.1-B : restant '+fh(q.restantMin)+', HS 25 % '+fh(q.hs25Min)+', HS 50 % '+fh(q.hs50Min)+' = Accueil (« '+nb(acc.ligne)+' »)');
         const brutAcc=Math.round(parseFloat(nb(acc.brut).replace(/[^0-9,]/g,'').replace(',','.'))*100);
         ok(q.brutCents===brutAcc&&q.brutCents>0,'V37.8.1-B : brut '+q.brutCents/100+' € = Accueil (« '+acc.brut.trim()+' »)');
         const per=await pg.evaluate(()=>{const r=calcPer('2026-09-07',1).Q[0];return Math.round(r.seuil??r.tte)});
-        ok(q.tteMin===per,'V37.8.1-B : TTE retenu pour les HS = calcPer de la quatorzaine ('+q.tteMin+' min)')}
+        ok(q.baseHsMin===per,'V37.8.1-B : TTE retenu pour les HS = calcPer de la quatorzaine ('+q.baseHsMin+' min)');
+        const trav=await pg.evaluate(()=>Math.round(calcPer('2026-09-07',1).Q[0].tte));
+        ok(q.tteMin===trav&&q.congesMin===q.baseHsMin-q.tteMin,'V40.3.0 : barre Quat. = travail seul ('+q.tteMin+' min), congés comptés à part ('+q.congesMin+' min)')}
       /* lecture seule : construire les données ne crée ni ne modifie aucune journée */
       const ro=await pg.evaluate(()=>{const a=localStorage.getItem('mesheures_v3'),n=Object.keys(DB.days).length;for(let i=0;i<5;i++)MHWidget.donnees();return a===localStorage.getItem('mesheures_v3')&&n===Object.keys(DB.days).length});
       ok(ro,'lecture seule : stockage et journées inchangés');

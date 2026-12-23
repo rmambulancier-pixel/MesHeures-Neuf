@@ -186,7 +186,10 @@
      Apparence seule : les pictogrammes émoji des textes affichés sont retirés à l'écran, sans toucher aux modules qui les
      écrivent (moteur et lectures figés compris) ni aux données. Un symbole seul dans une case devient un mot, pour que
      l'information ne se perde pas : ✓ → OK, ✕ → Écart, ⚠ → À vérifier, 🔴 → À corriger. Les flèches typographiques (→ ←)
-     restent. Champs de saisie, scripts et feuilles de style ne sont jamais touchés. */
+     restent. Champs de saisie, scripts et feuilles de style ne sont jamais touchés.
+     V40.3.0 : une croix seule dans un bouton est une suppression (pause, bulletin, relevé, décompte) : elle devient
+     « Supprimer », et non « Écart » (constaté sur l'écran ROMI1 : un bouton « Écart » supprimait le relevé). */
+  const CROIX=/^\s*[\u2715\u2716\u2717\u274C]\uFE0F?\s*$/;
   const PICTO=/(?:[\u{1F300}-\u{1FAFF}\u{1F000}-\u{1F2FF}\u2600-\u27BF\u2B00-\u2BFF\u2139\u3030\u303D\u3297\u3299\uFF0B\u21A9\u21AA\u21BA\u21BB\u23E9-\u23FA\u231A\u231B\u2328\u23CF\u25B6\u25C0\u25A6\u2611\u2705]\uFE0F?)/u;
   const PICTOS=new RegExp(PICTO.source+'[\\u200d\\uFE0F]*\\s?','gu');
   const MOT={'ℹ':'Information','✓':'OK','✔':'OK','✅':'OK','🟢':'OK','✕':'Écart','✗':'Écart','❌':'Écart','✖':'Écart','⚠':'À vérifier','🟠':'À vérifier','🔴':'À corriger','🚨':'À corriger'};
@@ -199,7 +202,7 @@
   }
   function nettoyerTexte(n){
     if(!n)return;
-    if(n.nodeType===3){const p=n.parentNode;if(!p||EXCLUS[p.nodeName]||(p.closest&&p.closest('[contenteditable],svg')))return;const v=n.nodeValue,w=sansPicto(v);if(w!==v)n.nodeValue=w;return}
+    if(n.nodeType===3){const p=n.parentNode;if(!p||EXCLUS[p.nodeName]||(p.closest&&p.closest('[contenteditable],svg')))return;const v=n.nodeValue,w=CROIX.test(v)&&p.closest&&p.closest('button')?v.replace(v.trim(),'Supprimer'):sansPicto(v);if(w!==v)n.nodeValue=w;return}
     if(n.nodeType!==1||EXCLUS[n.nodeName])return;
     if(n.nodeName==='svg')return;
     const it=document.createTreeWalker(n,4);let x;const l=[];while((x=it.nextNode()))l.push(x);l.forEach(nettoyerTexte);
