@@ -37,7 +37,7 @@ async function ouvrir(b,o){
     const F={appels:[],fichiers:{},envois:[],synchro:false,serveur:false,props:[],retirees:[],enCours:null,tampon:''};window.__F=F;
     window.MesHeuresMuse={
       museEtat:()=>JSON.stringify({drive:{autorise:true,dossier:'MesHeures Exports',dernierEnvoi:0,dernierExportEnvoye:0},synchro:{active:F.synchro,le:0,ok:false,texte:'',enAttente:false},
-        serveur:{actif:F.serveur,adresse:F.serveur?'100.120.214.90':null,port:8767,le:0,ok:true,texte:'',jetonLisible:true},client:{le:0,ok:false,texte:''},propositions:F.props.length}),
+        serveur:{actif:F.serveur,adresse:F.serveur?'100.64.0.1':null,port:8767,le:0,ok:true,texte:'',jetonLisible:true},client:{le:0,ok:false,texte:''},propositions:F.props.length}),
       museFichierDebut:n=>{F.enCours=n;F.tampon='';return true},museFichierMorceau:t=>{F.tampon+=t},museFichierFin:()=>{F.fichiers[F.enCours]=F.tampon;F.appels.push('fichier:'+F.enCours);return true},
       museEnvoyer:m=>{F.envois.push({manuel:m,export:JSON.parse(F.fichiers.export).export})},
       museSynchroActiver:a=>{F.synchro=a;F.appels.push('synchro:'+a)},museServeurActiver:a=>{F.serveur=a;F.appels.push('serveur:'+a)},
@@ -192,9 +192,9 @@ srv.listen(0,async()=>{
       ok(nv>0,'nouvelle vérification : événement « verification-nouvelle »');
       /* accès direct : proposition reçue, examinée au retour dans l'application, retirée ensuite */
       await pg.locator('#s-reg [data-k="muse-direct"]').click();await repondre(pg,[true]);await pg.clock.runFor(1000);
-      ok(await pg.evaluate(()=>__F.serveur)===true&&/100\.120\.214\.90:8767/.test(await pg.locator('#s-reg [data-k="muse-adresse"]').innerText()),'accès direct activé : adresse Tailscale et port affichés');
+      ok(await pg.evaluate(()=>__F.serveur)===true&&/100\.64\.0\.1:8767/.test(await pg.locator('#s-reg [data-k="muse-adresse"]').innerText()),'accès direct activé : adresse Tailscale et port affichés');
       const exp=await pg.evaluate(()=>JSON.parse(__F.fichiers.export).export);
-      await pg.evaluate(c=>{__F.props=[{id:'1765400000000-abcdef12',recueLe:Date.now(),source:'Muse (100.66.105.9)',corps:c}]},
+      await pg.evaluate(c=>{__F.props=[{id:'1765400000000-abcdef12',recueLe:Date.now(),source:'Muse (100.64.0.2)',corps:c}]},
         maj(exp,[{jour:'2026-12-05',champ:'panier',valeur:'ENT'}]));
       const p=pg.evaluate(()=>MHMuse.reprise());const vus=await repondre(pg,[true,true,true,true]);await p;await pg.clock.runFor(500);
       const d=await pg.evaluate(()=>({pan:DB.days['2026-12-05'].panier,ret:__F.retirees,src:MHMuse.journal().pop().source}));

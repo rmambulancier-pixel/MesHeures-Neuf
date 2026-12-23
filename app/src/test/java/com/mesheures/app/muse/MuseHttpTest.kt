@@ -33,15 +33,15 @@ class MuseHttpTest {
 
     @Test fun limiteDesEssais() {
         val t = MuseHttp.Throttle(5, 60_000)
-        repeat(5) { assertFalse(t.blocked("100.66.105.9", 1000L + it)); t.fail("100.66.105.9", 1000L + it) }
-        assertTrue(t.blocked("100.66.105.9", 2000))
-        assertFalse("autre adresse non bloquée", t.blocked("100.66.105.10", 2000))
-        assertFalse("débloqué après une minute", t.blocked("100.66.105.9", 70_000))
+        repeat(5) { assertFalse(t.blocked("100.64.0.2", 1000L + it)); t.fail("100.64.0.2", 1000L + it) }
+        assertTrue(t.blocked("100.64.0.2", 2000))
+        assertFalse("autre adresse non bloquée", t.blocked("100.64.0.3", 2000))
+        assertFalse("débloqué après une minute", t.blocked("100.64.0.2", 70_000))
     }
 
     @Test fun adressesTailscale() {
-        assertTrue(MuseHttp.estTailnet(InetAddress.getByName("100.120.214.90")))  // Pixel 10 Pro XL
-        assertTrue(MuseHttp.estTailnet(InetAddress.getByName("100.66.105.9")))    // Muse
+        assertTrue(MuseHttp.estTailnet(InetAddress.getByName("100.64.0.1")))  // téléphone (exemple)
+        assertTrue(MuseHttp.estTailnet(InetAddress.getByName("100.64.0.2")))  // Muse (exemple)
         assertFalse(MuseHttp.estTailnet(InetAddress.getByName("192.168.1.20")))
         assertFalse(MuseHttp.estTailnet(InetAddress.getByName("100.128.0.1")))
         assertFalse(MuseHttp.estTailnet(InetAddress.getByName("127.0.0.1")))
