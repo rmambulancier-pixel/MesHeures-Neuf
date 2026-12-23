@@ -394,7 +394,7 @@ function renderBulHist(){
 <td class="n">${b.net?EUR(b.net):'?'}</td>
 <td class="n">${b.hs25H!=null?b.hs25H.toFixed(2)+' h':'—'}</td>
 <td class="n">${b.hs50H!=null?b.hs50H.toFixed(2)+' h':'—'}</td>
-<td><button class="r" style="padding:4px 8px;font-size:11px" onclick="DB.bulletins.splice(${i},1);save();mhRefresh('bulletin-delete')">✕</button></td>
+<td><button class="r" style="padding:4px 8px;font-size:11px" onclick="mhSupprimerBulletin(${i})">Supprimer</button></td>
 </tr>`;
   });
   h+='</table>';
@@ -601,6 +601,21 @@ function loadRomi(start){
 function deleteRomi(start){
   delete DB.romi[start];save();mhRefresh('romi-save');
 }
+/* V40.3.0 : suppression confirmée. Avant : un seul appui sur « ✕ » (affiché « Écart » par le filtre des pictogrammes de la
+   refonte) retirait un bulletin ou un relevé importé, sans confirmation. */
+function mhConfirmerSuppression(titre,message,faire){
+  const D=window.MHDialogue;
+  if(!D||typeof D.confirmer!=='function'){if(confirm(titre+'\n'+message))faire();return}
+  D.confirmer({titre,message,action:'Supprimer',danger:true}).then(ok=>{if(ok)faire()});
+}
+function mhSupprimerBulletin(i){
+  const b=DB.bulletins[i];if(!b)return;
+  mhConfirmerSuppression('Supprimer ce bulletin ?','Le bulletin '+(b.mois||'')+' importé sera retiré de MesHeures. Tes journées ne changent pas.',()=>{
+    const k=DB.bulletins.indexOf(b);if(k>=0){DB.bulletins.splice(k,1);save();mhRefresh('bulletin-delete')}});
+}
+function mhSupprimerRomi(start){
+  mhConfirmerSuppression('Supprimer ce relevé ?','Le relevé importé du '+start+' sera retiré de MesHeures. Tes journées ne changent pas.',()=>deleteRomi(start));
+}
 
 function afficherRomi(e){
   $('romiResultCard').style.display='';
@@ -655,7 +670,7 @@ function renderRomiHist(){
     h+=`<tr><td><a href="#" onclick="loadRomi('${k}');return false" style="color:var(--blue)">${short(e.start)}→${short(e.end)}</a></td>
 <td class="n">${e.tteH?e.tteH.toFixed(2)+' h':'—'}</td>
 <td class="n">${e.rcSolde?e.rcSolde.toFixed(2)+' h':'—'}</td>
-<td><button class="r" style="padding:4px 8px;font-size:11px" onclick="deleteRomi('${k}')">✕</button></td></tr>`;
+<td><button class="r" style="padding:4px 8px;font-size:11px" onclick="mhSupprimerRomi('${k}')">Supprimer</button></td></tr>`;
   });
   h+='</table>';
   $('romiHist').innerHTML=h;

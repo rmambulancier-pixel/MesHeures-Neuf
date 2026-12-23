@@ -11,10 +11,22 @@
  * Rien n'est deviné : chaque journée est contrôlée (amplitude = fin − début ; TTE = amplitude − pause), puis chaque
  * semaine (somme des journées = total de la semaine), puis la période (somme des semaines = total du document).
  * Un seul écart et le décompte est bloqué, avec la ligne en cause. Aucune journée de MesHeures n'est modifiée.
+ *
+ * V40.3.0 (moteur 2.0.0), constaté sur les relevés de clôture réels de septembre et de novembre 2026 (tableau lu à
+ * 43 et 68 lignes, mais « lecture partielle », donc invisible dans les décomptes) :
+ *  - page suivante sans ligne d'en-tête : sa première ligne (« Semaine 45 ») était sautée comme un en-tête, et les
+ *    journées de la semaine 45 comptées dans la semaine 44 ;
+ *  - dernière ligne d'une page coupée par le saut de page (pas de trait du bas) : ignorée ;
+ *  - libellés des totaux de semaine abîmés par l'OCR (« Amol. », « Amopl. », « 35hN00 ») : total illisible ;
+ *  - codes de même couleur (FN férié et HA habillage, tous deux rouges) et codes chiffrés (26, 30 : gardes) : la case
+ *    est désormais lue (OCR de son texte) quand sa couleur ne suffit pas ;
+ *  - journée travaillée = TTE renseigné (colonne T.T.E. du document), et plus seulement le code AC : une garde (26, 30)
+ *    ou un férié travaillé comptent dans la comparaison, un congé ou un férié chômé n'y comptent pas.
+ * Les contrôles (ligne, semaine, période) sont inchangés : une lecture tolérante qui se tromperait est bloquée par eux.
  */
 (function(root){
 'use strict';
-const VERSION='1.0.0',STORE='mh_romi_jours_v1',SCALE=4;   /* version du module (introduit en V37.9.1), indépendante de celle de l'application */
+const VERSION='2.0.0',STORE='mh_romi_jours_v1',SCALE=4;   /* version du moteur de lecture (1.0.0 en V37.9.1, 2.0.0 en V40.3.0) ; clé de stockage inchangée */
 const SRC=()=>(typeof _mhLibSrc!=='undefined'&&_mhLibSrc)||{};   /* app-core.js : chemins des bibliothèques embarquées */
 const TESS=()=>SRC().tesseractWorker||'vendor/tesseract/worker.min.js';
 const CORE=()=>SRC().tesseractCore||'vendor/tesseract/core';
@@ -32,6 +44,28 @@ const duree=s=>{const m=String(s||'').match(/(\d{1,3})\s*h\s*(\d{2})/i);return m
 const euro=s=>{const m=String(s||'').replace(/\s/g,'').match(/^(\d{1,4})[,.](\d{1,2})$/);return m?Math.round(Number(m[1]+'.'+m[2])*100):null};
 const dateIso=s=>{const m=String(s||'').match(/(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})/);return m?m[3]+'-'+m[2]+'-'+m[1]:null};
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+
+/* V40.3.0 : ligne de semaine (« Semaine 36 Prévu:35hN00 Amol.:52h50 TTE :50h00 NonC. : 29h10 Diff. : -15h00 H.Supp. : 26h25 »).
+   Chaque durée est rattachée au libellé qui la précède, lu avec tolérance (l'OCR abîme « Ampl. » en « Amol. », « Amopl. » ;
+   une lettre parasite peut s'insérer entre « h » et les minutes). Les trois premières durées sans libellé reconnu sont,
+   dans l'ordre du document, prévu, amplitude et TTE. Les totaux restent contrôlés par la somme des journées. */
+const SEMAINE=/S\s*[eé]\s*m\s*a\s*[il1|]\s*n\s*e\s*(\d{1,2})\b/i;
+function semaineDe(texte){
+  const s=String(texte||''),num=s.match(SEMAINE);if(!num)return null;
+  const apres=s.slice(num.index+num[0].length),re=/(-?)\s*(\d{1,3})\s*[hH]\s*[A-Za-z]?\s*(\d{2})\b/g,out={numero:+num[1],prevu:null,amp:null,tte:null,nonc:null,diff:null,hs:null,hnorm:null};
+  let m,fin=0,ordre=0;
+  while((m=re.exec(apres))){
+    const lib=apres.slice(fin,m.index).toLowerCase().replace(/[^a-zé]/g,''),v=(+m[2])*60+(+m[3]);fin=re.lastIndex;
+    if(+m[3]>59)continue;
+    const k=/^pr|vu$/.test(lib)?'prevu':/supp/.test(lib)?'hs':/norm/.test(lib)?'hnorm':/non|^nc/.test(lib)?'nonc':/dif/.test(lib)?'diff':/^am|mp|pl/.test(lib)?'amp':/tt|te$/.test(lib)?'tte':null;
+    const cle=k||(['prevu','amp','tte'][ordre]||null);ordre++;
+    if(cle&&out[cle]==null)out[cle]=v;   /* « Diff. » gardée en valeur absolue (contrôle : |TTE − prévu|) */
+  }
+  return out;
+}
+/* journée travaillée : ligne AC (comme avant), ou toute autre ligne dont le TTE est renseigné dans le document (férié
+   travaillé J1, gardes 26 ou 30…) ; habillage, repos, congé et férié chômé n'ont pas de TTE */
+const travail=j=>!!j&&(j.act==='AC'||(j.act!=='HA'&&j.act!=='H3'&&(j.tte||0)>0));
 
 /* ---------- rendu et grille ---------- */
 async function rendre(buf,lib){
@@ -72,10 +106,15 @@ function casesLegende(c){
       const v=(x<W&&!blanc&&!noir)?kk:null;if(v!==k){if(k&&x-x0>=150)runs.push({x0,x1:x,k});k=v;x0=x}}
     const larges=runs.filter(r=>r.x1-r.x0<W*0.5);
     if(larges.length>=2&&new Set(larges.map(r=>r.k)).size>=2){
-      return larges.map(r=>{let y0=y,y1=y;const i0=(x)=>(x*4);
-        const xb=r.x0+6;   /* bord gauche de la case : pas de texte, la hauteur de la case n'est pas coupée par une lettre */
-        while(y0>0&&cle(((y0-1)*W+xb)*4)===r.k)y0--;
-        while(y1<H-1&&cle(((y1+1)*W+xb)*4)===r.k)y1++;
+      return larges.map(r=>{let y0=y,y1=y;
+        /* V40.3.0 : hauteur de la case mesurée sur trois colonnes (bord gauche, milieu, bord droit) : une lettre collée au
+           bord gauche arrêtait la mesure (case réduite à quelques pixels, texte de la légende illisible) ; un trait de
+           cadre traverse les trois colonnes et arrête la mesure comme avant */
+        const xs=[r.x0+6,Math.round((r.x0+r.x1)/2),r.x1-6],dans=yy=>xs.some(xb=>cle((yy*W+xb)*4)===r.k);
+        /* une ligne de texte peut couvrir toute la largeur de la case : jusqu'à 40 rangées (10 pt) sans la couleur de la
+           case sont admises si la couleur reprend ensuite (texte) ; un trait de cadre suivi d'autre chose arrête la mesure */
+        for(let yy=y0-1,der=y0;yy>=0&&der-yy<=40;yy--)if(dans(yy)){y0=yy;der=yy}
+        for(let yy=y1+1,der=y1;yy<H&&yy-der<=40;yy++)if(dans(yy)){y1=yy;der=yy}
         return {x0:r.x0,x1:r.x1,y0,y1,couleur:r.k.split(',').map(v=>(+v<<4)+8)}});
     }
   }
@@ -88,6 +127,25 @@ function binariser(c,z){
   lum.sort((a,b)=>a-b);const fond=lum[Math.floor(lum.length/2)];
   for(let i=0;i<p.length;i+=4){const l=p[i]*0.3+p[i+1]*0.59+p[i+2]*0.11;p[i]=p[i+1]=p[i+2]=Math.abs(l-fond)>28?0:255;   /* texte blanc sur cyan clair : écart faible */p[i+3]=255}
   x.putImageData(im,0,0);return o;
+}
+/* V40.3.0 : texte d'une case de code (blanc sur rouge, vert, magenta…), binarisé par rapport à son propre fond, avec une
+   marge blanche (Tesseract lit mal un texte collé au bord) */
+function caseTexte(c,z){
+  const b=binariser(c,z),m=16,o=document.createElement('canvas');o.width=b.width+2*m;o.height=b.height+2*m;
+  const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(b,m,m);return o;
+}
+/* V40.3.0 : dernière ligne d'une page coupée par le saut de page : sous le dernier trait horizontal, le cadre du tableau
+   continue (traits verticaux) et la colonne de la date porte du texte. Hauteur retenue : la hauteur courante d'une ligne. */
+function ligneCoupee(g){
+  const dif=[];for(let i=2;i<g.h.length;i++){const d=g.h[i]-g.h[i-1];if(d>=20)dif.push(d)}
+  if(!dif.length)return null;
+  dif.sort((a,b)=>a-b);const pas=dif[Math.floor(dif.length/2)],y0=g.h[g.h.length-1],y1=Math.min(g.H-1,y0+pas);
+  if(y1-y0<0.5*pas)return null;
+  const W=g.W,d=g.data,sombre=(x,y)=>{const i=(y*W+x)*4;return d[i]<110&&d[i+1]<110&&d[i+2]<110};
+  let cadre=0,essais=0;for(let y=y0+4;y<y0+Math.min(y1-y0,pas)*0.6;y+=2){essais++;if(sombre(g.v[1],y)||sombre(g.v[1]-1,y)||sombre(g.v[1]+1,y))cadre++}
+  if(!essais||cadre<0.7*essais)return null;   /* le tableau s'arrête au dernier trait */
+  let encre=0;for(let y=y0+4;y<y1-2;y+=2)for(let x=g.v[0]+6;x<g.v[1]-6;x+=2)if(sombre(x,y))encre++;
+  return encre>=40?[y0,y1]:null;
 }
 /* bande d'image d'une ligne, traits verticaux et colonnes masquées effacés, fond sombre inversé, binarisée */
 function bande(c,g,y0,y1,effacer,sansTraits){
@@ -146,30 +204,47 @@ async function lire(buf,lib,suivi){
     for(let p=pages.length-1;p>=0&&!Object.keys(res.legende).length;p--){
       for(const z of casesLegende(pages[p])){
         const l=await lireMots(w,binariser(pages[p],z),6,'');
-        const m=l.texte.match(/^\W*([A-Z][A-Z0-9]{1,3})\s*:\s*(.+)$/);
+        const m=l.texte.match(/^\W*([A-Z0-9]{2,3})\s*[:;*]\s*(.+)$/);   /* V40.3.0 : codes chiffrés (« 26 : GARDE DÉPARTEMENTALE SAMU », « 30 : GARDE COMMERCIALE… ») ; « : » lu « * » */
         if(m)res.legende[m[1]]={libelle:m[2].trim(),couleur:z.couleur};
       }
     }
     const codes={...COULEURS,...Object.fromEntries(Object.entries(res.legende).map(([k,v])=>[k,v.couleur]))};   /* légende du document, sinon couleurs connues */
-    const code=rgb=>{let best=null,dm=1e9;for(const [k,c] of Object.entries(codes)){const d=dist(rgb,c);if(d<dm){dm=d;best=k}}return dm<90?best:null};
-    /* 3. lignes */
+    /* V40.3.0 : code d'une ligne. La couleur de la case suffit quand elle n'appartient qu'à un code ; sinon (FN et HA rouges)
+       ou si elle n'est pas dans la légende, le texte de la case est lu et rapproché des codes de la légende. */
+    const variantes=t=>[t,t.replace(/O/g,'0'),t.replace(/0/g,'O'),t.replace(/I/g,'1'),t.replace(/1/g,'I'),t.replace(/S/g,'5'),t.replace(/5/g,'S'),t.replace(/B/g,'8')];
+    const code=async(p,g,y0,y1)=>{
+      const rgb=couleur(g,g.v[1],g.v[2],y0,y1),blanc=[255,255,255];
+      if(dist(rgb,blanc)<40&&!Object.values(codes).some(c=>dist(c,blanc)<40))return null;   /* case blanche : ligne sans code (avant : prise pour H3, gris clair proche) */
+      const proches=Object.entries(codes).map(([k,c])=>[k,dist(rgb,c)]).sort((a,b)=>a[1]-b[1]);
+      const meme=proches.length&&proches[0][1]<90?proches.filter(([k,d])=>d<90&&dist(codes[k],codes[proches[0][0]])<40).map(x=>x[0]):[];
+      if(meme.length===1)return meme[0];
+      const lu=(await lireMots(w,caseTexte(pages[p],{x0:g.v[1]+5,x1:g.v[2]-4,y0:y0+5,y1:y1-4}),7,'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')).texte.replace(/[^A-Z0-9]/g,'');
+      const connus=meme.length?meme:Object.keys(res.legende);
+      for(const v of variantes(lu))if(connus.includes(v))return v;
+      if(!meme.length&&/^[A-Z0-9]{2,3}$/.test(lu))return lu;   /* code imprimé, absent de la légende lue */
+      if(meme.length)res.avertissements.push('Code illisible (« '+lu+' ») : '+meme.join(' ou ')+', même couleur');
+      return null;
+    };
+    /* 3. lignes ; V40.3.0 : une page suivante peut commencer sans ligne d'en-tête (première ligne = « Semaine … » ou une
+          journée), et la dernière ligne d'une page peut être coupée par le saut de page (pas de trait du bas) */
     let semaine=null,n=0,total=pages.reduce((a,_,p)=>a+(grilles[p]?grilles[p].h.length:0),0);
     for(let p=0;p<pages.length;p++){
       const g=grilles[p];if(!g||g.v.length<COLS.length)continue;
-      for(let i=2;i<g.h.length;i++){
-        n++;if(typeof suivi==='function')suivi(n/total);
-        const y0=g.h[i-1],y1=g.h[i];if(y1-y0<20)continue;
+      const lignes=[];for(let i=p===0?2:1;i<g.h.length;i++)lignes.push([g.h[i-1],g.h[i]]);
+      const coupee=ligneCoupee(g);if(coupee)lignes.push(coupee);
+      for(const L of lignes){
+        const [y0,y1]=L;n++;if(typeof suivi==='function')suivi(Math.min(1,n/total));
+        if(y1-y0<20)continue;
         const fondLigne=couleur(g,g.v[g.v.length-3],g.v[g.v.length-2],y0,y1),semaineLigne=fondLigne[0]<240&&Math.abs(fondLigne[0]-fondLigne[2])<20&&fondLigne[0]>150;
         const act=[g.v[1],g.v[2]],l=semaineLigne?await lireMots(w,bande(pages[p],g,y0,y1,null,true),7,''):await lireMots(w,bande(pages[p],g,y0,y1,[act]),7,'');
-        if(/Semaine\s*\d{1,2}\b/i.test(l.texte)){   /* le trait gauche du tableau peut être lu « | » devant */
-          const s=l.texte,get=re=>duree((s.match(re)||[])[1]);
-          semaine={numero:+((s.match(/Semaine\s*(\d{1,2})/i)||[])[1]||0),prevu:get(/Pr[ée]vu\s*:?\s*(\d+\s*h\s*\d{2})/i),amp:get(/Ampl\w*\.?\s*:?\s*(\d+\s*h\s*\d{2})/i),
-            tte:get(/T\.?T\.?E\.?\s*:?\s*(\d+\s*h\s*\d{2})/i),diff:get(/Diff\.?\s*:?\s*-?\s*(\d+\s*h\s*\d{2})/i),hs:get(/H\.?\s*Supp\.?\s*:?\s*(\d+\s*h\s*\d{2})/i),lignes:[],texte:s};
+        if(SEMAINE.test(l.texte)){   /* le trait gauche du tableau peut être lu « | » devant */
+          semaine={...semaineDe(l.texte),lignes:[],texte:l.texte};
           res.semaines.push(semaine);continue;
         }
         const c=enColonnes(l.mots,g.v),date=dateIso(c.jour);
         if(!date)continue;
-        const j={date,act:code(couleur(g,g.v[1],g.v[2],y0,y1)),t:c.t||'',deb:hm(c.deb),repDeb:hm(c.repDeb),repFin:hm(c.repFin),fin:hm(c.fin),amp:hm(c.amp),coef:c.coef?+String(c.coef).replace(/\D/g,''):null,tte:hm(c.tte),prim:euro(c.prim),brut:c,page:p+1};
+        const j={date,act:await code(p,g,y0,y1),t:c.t||'',deb:hm(c.deb),repDeb:hm(c.repDeb),repFin:hm(c.repFin),fin:hm(c.fin),amp:hm(c.amp),coef:c.coef?+String(c.coef).replace(/\D/g,''):null,tte:hm(c.tte),prim:euro(c.prim),brut:c,page:p+1};
+        if(L===coupee)j.coupee=true;   /* ligne coupée par le saut de page : lue, puis contrôlée comme les autres */
         /* contrôle de la ligne ; en cas d'écart, relecture case par case (une case, une valeur) */
         if(!coherente(j)){
           for(const k of ['deb','repDeb','repFin','fin','amp','tte','prim']){
@@ -178,7 +253,7 @@ async function lire(buf,lib,suivi){
           }
           j.relu=true;
         }
-        if(!coherente(j))bloque('Journée du '+fr(date)+' ('+(j.act||'?')+') : '+raisonIncoherence(j));
+        if(!coherente(j)){j.incoherente=true;bloque('Journée du '+fr(date)+' ('+(j.act||'?')+') : '+raisonIncoherence(j))}
         j.semaine=semaine?semaine.numero:null;
         if(semaine)semaine.lignes.push(j);
         res.jours.push(j);
@@ -200,31 +275,38 @@ function raisonIncoherence(j){
   if(j.tte!=null&&j.tte!==j.amp-pause)return 'TTE '+hhmm(j.tte)+' ≠ amplitude '+hhmm(j.amp)+' − pause '+hhmm(pause);
   return '';
 }
+/* V40.3.0 : deux niveaux de contrôle.
+   - complet (res.ok) : chaque ligne, chaque semaine et la période retombent sur le document, amplitude et TTE ;
+   - TTE contrôlé (res.tteOk) : toutes les lignes avec du TTE sont cohérentes, et le TTE de chaque semaine et de la période
+     retombe exactement sur le document ; seule l'amplitude est incomplète (ligne sans TTE illisible, par exemple une
+     ligne d'habillage coupée par le saut de page). Les journées de travail sont alors toutes lues : la comparaison et la
+     recherche des journées absentes restent sûres. L'écart d'amplitude est affiché, jamais comblé. */
 function verifier(res,bloque){
-  if(!res.jours.length){bloque('aucune journée lue');return}
+  if(!res.jours.length){bloque('aucune journée lue');res.controle='partiel';return}
   const somme=(l,k)=>l.reduce((a,j)=>a+(j[k]||0),0);
+  let tteOk=res.semaines.length>0&&!res.jours.some(j=>j.incoherente&&travail(j));
   for(const s of res.semaines){
-    if(s.amp==null||s.tte==null){bloque('Semaine '+s.numero+' : totaux illisibles (« '+s.texte.slice(0,60)+' »)');continue}
-    const a=somme(s.lignes,'amp'),t=somme(s.lignes,'tte');
-    if(a!==s.amp)bloque('Semaine '+s.numero+' : amplitude des journées '+hhmm(a)+' ≠ total '+hhmm(s.amp));
-    if(t!==s.tte)bloque('Semaine '+s.numero+' : TTE des journées '+hhmm(t)+' ≠ total '+hhmm(s.tte));
-    if(s.prevu!=null&&s.diff!=null&&Math.abs(s.tte-s.prevu)!==s.diff)res.avertissements.push('Semaine '+s.numero+' : différence '+hhmm(s.diff)+' ≠ TTE − prévu');
+    if(s.amp==null||s.tte==null)bloque('Semaine '+s.numero+' : totaux illisibles (« '+s.texte.slice(0,60)+' »)');
+    if(s.amp!=null){const a=somme(s.lignes,'amp');if(a!==s.amp){bloque('Semaine '+s.numero+' : amplitude des journées '+hhmm(a)+' ≠ total '+hhmm(s.amp));(res.semainesAmp=res.semainesAmp||[]).push(s.numero)}}
+    if(s.tte!=null){const t=somme(s.lignes,'tte');if(t!==s.tte){bloque('Semaine '+s.numero+' : TTE des journées '+hhmm(t)+' ≠ total '+hhmm(s.tte));tteOk=false}}
+    else tteOk=false;
+    /* « Diff. » : TTE + heures non contingentées (férié chômé, congé) − prévu */
+    if(s.tte!=null&&s.prevu!=null&&s.diff!=null&&Math.abs(s.tte+(s.nonc||0)-s.prevu)!==s.diff)res.avertissements.push('Semaine '+s.numero+' : différence '+hhmm(s.diff)+' ≠ TTE − prévu');
   }
-  if(!res.total||res.total.amp==null||res.total.tte==null)bloque('total de la période illisible (en-tête « Amplitude : … T.T.E. : … »)');
-  else{
-    const a=somme(res.jours,'amp'),t=somme(res.jours,'tte');
-    if(a!==res.total.amp)bloque('amplitude des journées '+hhmm(a)+' ≠ total du document '+hhmm(res.total.amp));
-    if(t!==res.total.tte)bloque('TTE des journées '+hhmm(t)+' ≠ total du document '+hhmm(res.total.tte));
-  }
+  if(!res.total||res.total.amp==null||res.total.tte==null){bloque('total de la période illisible (en-tête « Amplitude : … T.T.E. : … »)');if(!res.total||res.total.tte==null)tteOk=false}
+  if(res.total&&res.total.amp!=null){const a=somme(res.jours,'amp');res.ampManquante=res.total.amp-a;if(a!==res.total.amp)bloque('amplitude des journées '+hhmm(a)+' ≠ total du document '+hhmm(res.total.amp))}
+  if(res.total&&res.total.tte!=null){const t=somme(res.jours,'tte');if(t!==res.total.tte){bloque('TTE des journées '+hhmm(t)+' ≠ total du document '+hhmm(res.total.tte));tteOk=false}}
   const dates=res.jours.map(j=>j.date).sort();
   res.debut=dates[0];res.fin=dates[dates.length-1];
   res.resume=resumer(res);
   res.ok=!res.blocages.length;
+  res.tteOk=res.ok||tteOk;
+  res.controle=res.ok?'complet':res.tteOk?'tte':'partiel';
 }
 /* Paniers et habillage (colonne Prim) : montants par code ; HS par quatorzaine (« H.Supp. » sur la 2e semaine) */
 function resumer(res){
   const prim={},jours=new Set();
-  for(const j of res.jours){if(j.act==='AC')jours.add(j.date);if(j.prim)prim[j.act+'|'+j.prim]=(prim[j.act+'|'+j.prim]||0)+1}
+  for(const j of res.jours){if(travail(j))jours.add(j.date);if(j.prim)prim[j.act+'|'+j.prim]=(prim[j.act+'|'+j.prim]||0)+1}
   const lignes=Object.entries(prim).map(([k,n])=>{const [act,c]=k.split('|');return {act,montantCents:+c,nombre:n}}).sort((a,b)=>b.montantCents-a.montantCents);
   return {joursTravailles:jours.size,amp:res.total&&res.total.amp,tte:res.total&&res.total.tte,primes:lignes,
     primesCents:lignes.reduce((a,l)=>a+l.montantCents*l.nombre,0),hs:res.semaines.filter(s=>s.hs!=null).map(s=>({semaine:s.numero,hs:s.hs}))};
@@ -234,7 +316,7 @@ function resumer(res){
 const jours=()=>{try{return (typeof DB!=='undefined'&&DB&&DB.days)||{}}catch(e){return {}}};   /* DB : déclaré par let dans app-core.js, hors de window */
 function comparer(res){
   if(!res||!res.jours)return [];
-  const par={};for(const j of res.jours){if(j.act!=='AC')continue;(par[j.date]=par[j.date]||[]).push(j)}
+  const par={};for(const j of res.jours){if(!travail(j))continue;(par[j.date]=par[j.date]||[]).push(j)}   /* V40.3.0 : gardes et fériés travaillés compris */
   const dates=[...new Set(res.jours.map(j=>j.date))].sort(),out=[];
   for(const k of dates){
     const r=(par[k]||[]),d=jours()[k]||null,c=typeof cd==='function'?cd(k):null;
@@ -248,8 +330,8 @@ function comparer(res){
 /* ---------- stockage ---------- */
 const stock={
   tous(){try{return JSON.parse(localStorage.getItem(STORE)||'{}')}catch(e){return {}}},
-  enregistrer(res){if(!res||!res.ok)return false;const a=stock.tous();
-    a[res.debut+'_'+res.fin]={version:VERSION,debut:res.debut,fin:res.fin,nom:res.nom,total:res.total,semaines:res.semaines.map(({lignes,...s})=>s),jours:res.jours.map(({brut,...j})=>j),resume:res.resume,luLe:new Date().toISOString()};
+  enregistrer(res){if(!res||!(res.ok||res.tteOk))return false;const a=stock.tous();   /* V40.3.0 : complet, ou TTE contrôlé (amplitude incomplète, signalée) */
+    a[res.debut+'_'+res.fin]={version:VERSION,debut:res.debut,fin:res.fin,nom:res.nom,total:res.total,controle:res.ok?'complet':'tte',blocages:res.ok?[]:(res.blocages||[]).slice(0,10),legende:res.legende||{},semaines:res.semaines.map(({lignes,...s})=>s),jours:res.jours.map(({brut,...j})=>j),resume:res.resume,luLe:new Date().toISOString()};
     try{localStorage.setItem(STORE,JSON.stringify(a));return true}catch(e){return false}},
   supprimer(cle){const a=stock.tous();delete a[cle];try{localStorage.setItem(STORE,JSON.stringify(a))}catch(e){}}
 };
@@ -262,7 +344,7 @@ function releves(){
     const par={};
     for(const j of d.jours){
       const x=par[j.date]=par[j.date]||{date:j.date,presence:false,debut:null,fin:null,pauseMin:0,tteMin:0,ac:0};
-      if(j.act==='AC'){x.presence=true;x.ac++;if(x.debut==null)x.debut=hhmm(j.deb);x.fin=hhmm(j.fin);
+      if(travail(j)){x.presence=true;x.ac++;if(x.debut==null)x.debut=hhmm(j.deb);x.fin=hhmm(j.fin);
         x.pauseMin+=(j.repDeb!=null&&j.repFin!=null)?ecart(j.repDeb,j.repFin):0;x.tteMin+=j.tte||0}
     }
     const jours=Object.values(par).map(({ac,...x})=>x).sort((a,b)=>a.date.localeCompare(b.date));
@@ -283,23 +365,25 @@ function quatorzaines(res){
   for(let k=res.debut;k<=res.fin;k=addD(k,14)){
     const fin=addD(k,13),j=res.jours.filter(x=>x.date>=k&&x.date<=fin),P=calcPer(k,1),q=(P.Q||[])[0]||{},G=P.G||{};
     const s=res.semaines.find(x=>x.hs!=null&&j.some(y=>y.semaine===x.numero));
-    out.push({debut:k,fin,romi:{tte:j.reduce((a,x)=>a+(x.tte||0),0),hs:s?s.hs:null,ir:j.filter(x=>x.act==='AC'&&x.prim===1554).length,iru:j.filter(x=>x.act==='AC'&&x.prim===959).length,ha:j.filter(x=>x.act==='HA').length},
+    out.push({debut:k,fin,romi:{tte:j.reduce((a,x)=>a+(x.tte||0),0),hs:s?s.hs:null,ir:j.filter(x=>travail(x)&&x.prim===1554).length,iru:j.filter(x=>travail(x)&&x.prim===959).length,ha:j.filter(x=>x.act==='HA').length},
       mh:{tte:Math.round(q.tte||0),seuil:Math.round(q.seuil||0),hs:Math.round((q.h25||0)+(q.h50||0)),ir:G.ir||0,iru:G.iru||0,trav:q.trav||0}});
   }
   return out;
 }
 function html(res){
   if(!res)return '';
-  const bloque=!res.ok,ent='<div class="card"><h2>Décompte journalier ROMI1</h2>';
+  const bloque=!(res.ok||res.tteOk),ent='<div class="card"><h2>Décompte journalier ROMI1</h2>';
   if(res.type!=='journalier')return ent+'<div class="al w">Document non reconnu.</div></div>';
   const R=res.resume||{},per='<b>'+fr(res.debut)+' → '+fr(res.fin)+'</b>'+(res.nom?' · '+esc(res.nom):'');
   let o=ent+'<div class="al i">'+per+'</div>'
-    +(bloque?'<div class="al w">🔴 Décompte non enregistrable : la lecture ne retombe pas sur les totaux du document.<br>'+res.blocages.map(esc).join('<br>')+'</div>'
-      :'<div class="al ok">🟢 Décompte lu et contrôlé : chaque journée, chaque semaine et le total de la période retombent sur les chiffres du document.</div>')
-    +(res.avertissements.length?'<div class="al i">⚠️ '+res.avertissements.map(esc).join('<br>⚠️ ')+'</div>':'')
+    +(bloque?'<div class="al w" data-k="romij-etat" data-controle="partiel">Décompte non enregistrable : la lecture ne retombe pas sur les totaux du document.<br>'+res.blocages.map(esc).join('<br>')+'</div>'
+      :res.ok?'<div class="al ok" data-k="romij-etat" data-controle="complet">Décompte lu et contrôlé : chaque journée, chaque semaine et le total de la période retombent sur les chiffres du document.</div>'
+      :'<div class="al ok" data-k="romij-etat" data-controle="tte">TTE contrôlé : chaque journée travaillée, chaque semaine et le total de la période retombent sur le TTE du document.</div>'
+        +'<div class="al i">Amplitude incomplète, signalée et non comblée : '+(res.blocages||[]).map(esc).join(' ; ')+'.</div>')
+    +((res.avertissements||[]).length?'<div class="al i">'+res.avertissements.map(esc).join('<br>')+'</div>':'')
     +'<div class="grid"><div><label>Amplitude (habillage compris)</label><input readonly value="'+h(R.amp)+'"></div><div><label>TTE</label><input readonly value="'+h(R.tte)+'"></div>'
     +'<div><label>Jours travaillés</label><input readonly value="'+(R.joursTravailles||0)+'"></div><div><label>Primes (colonne Prim)</label><input readonly value="'+eur(R.primesCents||0)+'"></div></div>'
-    +'<div class="al i">'+(R.primes||[]).map(p=>p.nombre+' × '+eur(p.montantCents)+' ('+esc(p.act==='HA'?'habillage':p.act==='AC'?'journée':p.act||'?')+')').join(' · ')+'</div>';
+    +'<div class="al i">'+(R.primes||[]).map(p=>p.nombre+' × '+eur(p.montantCents)+' ('+esc(p.act==='HA'?'habillage':p.act==='AC'?'journée':res.legende&&res.legende[p.act]?String(res.legende[p.act].libelle).toLowerCase():p.act||'?')+')').join(' · ')+'</div>';
   /* comparaison par quatorzaine */
   const Q=quatorzaines(res);
   if(Q.length){
@@ -321,31 +405,49 @@ function html(res){
     o+='<tr'+(c.ecartTte?' style="color:var(--danger,#ff6b6b)"':'')+'><td>'+fr(c.date).slice(0,5)+'</td><td style="white-space:nowrap">'+hor+'</td><td>'+(c.romi.tte?h(c.romi.tte):'—')+'</td><td>'+(c.mh.tte?h(c.mh.tte):'—')+'</td><td>'+signe(c.ecartTte)+'</td></tr>';
   }
   o+='</table></div>'
-    +(res.luLe?'<button id="mhRomiJRetour" style="margin-top:9px;width:100%">← Retour à l’écran ROMI1</button><div class="al i" style="font-size:12px">Enregistré le '+esc(new Date(res.luLe).toLocaleDateString('fr-FR'))+'. Comparaison recalculée avec les journées actuelles de MesHeures.</div>'
-      :'<button id="mhRomiJSave" class="ok" style="margin-top:9px;width:100%"'+(bloque?' disabled':'')+'>💾 Enregistrer le décompte</button>')
+    +(res.luLe?'<button id="mhRomiJRetour" style="margin-top:9px;width:100%">← Retour à l’écran ROMI1</button><div class="al i" style="font-size:12px">'+(bloque?'Lu le ':'Enregistré le ')+esc(new Date(res.luLe).toLocaleDateString('fr-FR'))+'. Comparaison recalculée avec les journées actuelles de MesHeures.</div>'
+      :'<button id="mhRomiJSave" class="ok" style="margin-top:9px;width:100%"'+(bloque?' disabled':'')+'>Enregistrer le décompte</button>')
     +'<div class="al i" style="font-size:12px">Comparaison seulement : aucune journée de MesHeures n’est modifiée.</div></div>';
   return o+(res.luLe?'':historique());
 }
+/* V40.3.0 : chaque décompte dit son niveau de contrôle ; une lecture partielle d'un relevé de clôture (gardée à part par
+   MHClotureJours, utilisée par les écarts pour ses seules lignes lues) est montrée aussi, au lieu de rester invisible */
+function partiels(){
+  const det=(()=>{try{return (root.MHClotureJours&&root.MHClotureJours.details())||{}}catch(e){return {}}})(),st=stock.tous();
+  return Object.entries(det).filter(([k,d])=>d&&!st[k]&&!d.ok&&Array.isArray(d.jours)&&d.jours.length).sort((x,y)=>y[0].localeCompare(x[0]));
+}
 function historique(){
-  const a=Object.entries(stock.tous()).sort((x,y)=>y[0].localeCompare(x[0]));
-  if(!a.length)return '';
-  return '<div class="card"><h2>Décomptes journaliers enregistrés</h2>'+a.map(([k,d])=>'<div class="al i"><b>'+fr(d.debut)+' → '+fr(d.fin)+'</b> · amplitude '+h(d.total&&d.total.amp)+' · TTE '+h(d.total&&d.total.tte)
-    +' · '+((d.resume&&d.resume.joursTravailles)||0)+' j <button data-romij-del="'+esc(k)+'" style="float:right">✕</button>'
-    +'<br><button data-romij-voir="'+esc(k)+'" style="margin-top:6px">Voir la comparaison jour par jour</button></div>').join('')+'</div>';
+  const a=Object.entries(stock.tous()).sort((x,y)=>y[0].localeCompare(x[0])),p=partiels();
+  if(!a.length&&!p.length)return '';
+  return '<div class="card"><h2>Décomptes journaliers enregistrés</h2>'+a.map(([k,d])=>'<div class="al i" data-controle="'+esc(d.controle||'complet')+'"><b>'+fr(d.debut)+' → '+fr(d.fin)+'</b> · amplitude '+h(d.total&&d.total.amp)+' · TTE '+h(d.total&&d.total.tte)
+    +' · '+((d.resume&&d.resume.joursTravailles)||0)+' j <button data-romij-del="'+esc(k)+'" style="float:right">Supprimer</button>'
+    +'<br><span class="sub">'+(d.controle==='tte'?'TTE contrôlé, amplitude incomplète':'lu et contrôlé')+'</span>'
+    +'<br><button data-romij-voir="'+esc(k)+'" style="margin-top:6px">Voir la comparaison jour par jour</button></div>').join('')
+    +p.map(([k,d])=>'<div class="al w" data-k="romij-partiel" data-controle="partiel"><b>'+fr(d.debut)+' → '+fr(d.fin)+'</b> · lecture partielle du relevé de clôture ('+d.jours.length+' lignes) <button data-romij-oubli="'+esc(k)+'" style="float:right">Oublier</button>'
+      +'<br><span class="sub">'+esc((d.blocages||[]).join(' ; '))+'</span><br>Les écarts n’utilisent que les lignes lues. Enregistre à nouveau le relevé de clôture pour relancer la lecture.'
+      +'<br><button data-romij-voirp="'+esc(k)+'" style="margin-top:6px">Voir les lignes lues</button></div>').join('')+'</div>';
 }
 function brancher(el,res,rafraichir){
   const b=el.querySelector('#mhRomiJSave');
-  if(b&&res)b.onclick=()=>{if(stock.enregistrer(res)){try{document.dispatchEvent(new CustomEvent('mh:romi1-jours-saved'))}catch(e){}b.textContent='✅ Décompte enregistré';b.disabled=true;rafraichir&&setTimeout(rafraichir,600)}};
+  if(b&&res)b.onclick=()=>{if(stock.enregistrer(res)){try{document.dispatchEvent(new CustomEvent('mh:romi1-jours-saved'))}catch(e){}b.textContent='Décompte enregistré';b.disabled=true;rafraichir&&setTimeout(rafraichir,600)}};
   /* décompte enregistré : comparaison rouverte, recalculée avec les journées actuelles de MesHeures */
   el.querySelectorAll('[data-romij-voir]').forEach(x=>x.onclick=()=>{const d=stock.tous()[x.getAttribute('data-romij-voir')];if(!d)return;
-    const r={type:'journalier',ok:true,blocages:[],avertissements:[],...d};
-    el.innerHTML='<div class="card"><h2>📋 ROMI1</h2><div class="al i">Décompte enregistré</div></div>'+html(r);
+    const r={type:'journalier',ok:d.controle!=='tte',tteOk:true,avertissements:[],...d,blocages:d.blocages||[]};
+    el.innerHTML='<div class="card"><h2>Relevé ROMI1</h2><div class="al i">Décompte enregistré</div></div>'+html(r);
     const ret=el.querySelector('#mhRomiJRetour');if(ret)ret.onclick=()=>rafraichir&&rafraichir();
     try{el.scrollIntoView({block:'start'})}catch(e){}});
+  el.querySelectorAll('[data-romij-voirp]').forEach(x=>x.onclick=()=>{const d=(partiels().find(([k])=>k===x.getAttribute('data-romij-voirp'))||[])[1];if(!d)return;
+    const r={type:'journalier',ok:false,tteOk:false,avertissements:[],semaines:[],total:null,nom:'',...d,blocages:d.blocages||[]};r.resume=resumer(r);
+    el.innerHTML='<div class="card"><h2>Relevé ROMI1</h2><div class="al i">Lecture partielle du relevé de clôture</div></div>'+html(r);
+    const ret=el.querySelector('#mhRomiJRetour');if(ret)ret.onclick=()=>rafraichir&&rafraichir();
+    try{el.scrollIntoView({block:'start'})}catch(e){}});
+  el.querySelectorAll('[data-romij-oubli]').forEach(x=>x.onclick=()=>{const id=x.getAttribute('data-romij-oubli'),D=root.MHDialogue,oubli=()=>{try{root.MHClotureJours.oublier(id)}catch(e){}rafraichir&&rafraichir()};
+    if(!D){if(confirm('Oublier cette lecture partielle ?'))oubli();return}
+    D.confirmer({titre:'Oublier cette lecture partielle ?',message:'Les lignes lues dans le relevé de clôture ne serviront plus aux écarts. Le relevé ROMI1 enregistré et tes journées ne changent pas.',action:'Oublier',danger:true}).then(ok=>{if(ok)oubli()})});
   el.querySelectorAll('[data-romij-del]').forEach(x=>x.onclick=()=>{const id=x.getAttribute('data-romij-del'),D=root.MHDialogue,suppr=()=>{stock.supprimer(id);rafraichir&&rafraichir()};
     if(!D){if(confirm('Supprimer ce décompte ?'))suppr();return}
     D.confirmer({titre:'Supprimer ce décompte journalier ?',message:'Le décompte enregistré dans MesHeures sera supprimé. Tes journées ne changent pas.',action:'Supprimer',danger:true}).then(ok=>{if(ok)suppr()})});
 }
 
-root.MHRomiJournalier={version:VERSION,lire,comparer,stock,hhmm,html,historique,brancher,quatorzaines,releves,_test:{hm,duree,euro,dateIso,raisonIncoherence,verifier,resumer,rendre,grille,bande,casesLegende,binariser}};
+root.MHRomiJournalier={version:VERSION,lire,comparer,stock,hhmm,html,historique,brancher,quatorzaines,releves,_test:{hm,duree,euro,dateIso,raisonIncoherence,verifier,resumer,rendre,grille,bande,casesLegende,binariser,semaineDe,travail,ligneCoupee,caseTexte}};
 })(typeof window!=='undefined'?window:globalThis);

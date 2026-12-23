@@ -50,6 +50,8 @@ const CAS={
       ['Heures supplémentaires à 150 %','12,00','','','12,00'],["Prime d'ancienneté",'','','2,000'],['Indemnité Habillage / Déshabillage','','18,00'],
       ['Indemnité de repas','','13,00'],['Indemnité de repas unique','','2,00'],['Acompte','','']]}
 };
+/* V40.3.0 : maquette réutilisée par fabriquer-cloture-tableau.js (relevé de clôture avec tableau jour par jour) */
+if(require.main!==module){module.exports={page,CAS};return}
 (async()=>{
   const b=await chromium.launch(),pg=await (await b.newContext({viewport:{width:595,height:842},deviceScaleFactor:4})).newPage();
   for(const [nom,d] of Object.entries(CAS)){

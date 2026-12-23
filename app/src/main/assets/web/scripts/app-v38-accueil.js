@@ -24,8 +24,13 @@
     const q=safe(()=>root.MH31.quatorzaine(),null);if(!q||!q.start)return '';
     const pct=q.objective>0?Math.min(100,Math.max(0,q.actual/q.objective*100)):0;
     const hs=(q.h25||0)+(q.h50||0);
+    /* V40.3.0 : « de travail effectif » montrait la base des HS (congés payés compris, saisis d'avance compris : 35h00 de plus
+       pour une semaine de congés). Travail seul en grand ; congés comptés pour les HS sur une ligne à part (Cass. soc.
+       10/09/2025, n° 23-14.455 ; décompte sur deux semaines : 07/01/2026, n° 24-19.410) ; la barre reste la base des HS. */
+    const trav=q.travail!=null?q.travail:q.actual,cong=Math.max(0,(q.actual||0)-trav);
     return '<div class="mh31-card mh38h mh40r-c" data-k="ma-quatorzaine"><span class="mh40r-ctx">Quatorzaine · '+dC(q.start)+' → '+dC(q.end)+'</span>'+
-      '<div class="mh40r-fait"><b class="mh38h-big">'+hm(q.actual)+'</b><span>de travail effectif</span></div>'+
+      '<div class="mh40r-fait"><b class="mh38h-big">'+hm(trav)+'</b><span>de travail effectif</span></div>'+
+      (cong>0?'<span class="mh40r-ctx" data-k="conges-hs">+ '+hm(cong)+' de congés payés comptés pour les heures sup, soit '+hm(q.actual)+' retenues</span>':'')+
       '<div class="mh31-bar mh40r-bar" aria-hidden="true"><i style="width:'+pct.toFixed(1)+'%"></i></div>'+
       '<div class="mh40r-det"><span>HS à partir de '+hm(q.objective)+'</span><span>'+(hs>0?'HS 25'+NB+'% '+hm(q.h25)+' · 50'+NB+'% '+hm(q.h50):'reste '+hm(q.gap)+' · HS 0h00')+'</span></div></div>';
   }

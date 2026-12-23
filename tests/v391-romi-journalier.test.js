@@ -54,7 +54,8 @@ t('rapprochements : décomptes enregistrés fournis à MHRomiRecon (joints à un
   assert.ok(/MHRomiJournalier\.releves\(\)/.test(v35)&&/a\.concat\(d\)\.sort/.test(v35));
   assert.ok(/tteMin\+=j\.tte\|\|0/.test(mod)&&/presenceDays:jours\.filter\(x=>x\.presence\)\.length/.test(mod))});
 t('historique : comparaison rouverte (« Voir la comparaison jour par jour »), recalculée avec les journées actuelles',()=>{
-  assert.ok(/data-romij-voir/.test(mod)&&/el\.innerHTML='<div class="card"><h2>📋 ROMI1<\/h2>/.test(mod)&&/Comparaison recalculée avec les journées actuelles de MesHeures/.test(mod))});
+  /* V40.3.0 : titre « Relevé ROMI1 », sans pictogramme */
+  assert.ok(/data-romij-voir/.test(mod)&&/el\.innerHTML='<div class="card"><h2>Relevé ROMI1<\/h2>/.test(mod)&&/Comparaison recalculée avec les journées actuelles de MesHeures/.test(mod))});
 t('chargé par index.html avant romi-master.js et mis en cache hors ligne',()=>{
   const idx=fs.readFileSync(path.join(REPO,'app/src/main/assets/web/index.html'),'utf8'),sw=fs.readFileSync(path.join(REPO,'app/src/main/assets/web/sw.js'),'utf8');
   const a=idx.indexOf('scripts/app-v391-romi-journalier.js'),b=idx.indexOf('scripts/romi-master.js');assert.ok(a>0&&a<b);assert.ok(sw.includes("./scripts/app-v391-romi-journalier.js?v="))});

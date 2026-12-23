@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const V = '40.2.0';
+  const V = '40.3.0';
   const WORK = ['T', 'NUIT'];
   const WINDOW_DAYS = 28;
   const NB = '\u00a0';
@@ -177,6 +177,8 @@
       start: base.start,
       end: base.end,
       actual,
+      /* V40.3.0 : travail effectif seul (actual = base des HS : travail + congés payés comptés, Cass. soc. 10/09/2025) */
+      travail: num(q.tte),
       objective,
       gap: Math.max(0, objective - actual),
       pct: objective > 0 ? Math.min(100, actual / objective * 100) : 0,
@@ -558,6 +560,8 @@
       html += '<div class="mh31-quat">' +
         '<div class="mh31-quat-head"><span>QUATORZAINE · ' + short(p.start) + ' → ' + short(p.end) + '</span>' +
         '<b>' + fmt(p.actual) + ' / ' + fmt(p.objective) + '</b></div>' +
+        /* V40.3.0 : base des HS ; les congés payés comptés (Cass. soc. 10/09/2025) sont dits, le travail seul aussi */
+        (p.travail != null && p.actual - p.travail > 0 ? '<div class="mh31-note" data-k="conges-hs">dont ' + fmt(p.actual - p.travail) + ' de congés payés comptés pour les HS · travail ' + fmt(p.travail) + '</div>' : '') +
         '<div class="mh31-bar"><i style="width:' + p.pct.toFixed(1) + '%"></i></div>' +
         '<div class="mh31-quat-row">' +
           '<span>Restant <b>' + fmt(p.gap) + '</b></span>' +
