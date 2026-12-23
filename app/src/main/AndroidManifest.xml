@@ -10,6 +10,7 @@
   <queries>
     <package android:name="fr.vintedassistant.mobile"/>
     <package android:name="fr.centre.app"/>
+    <package android:name="fr.coffre.app"/>
   </queries>
 
   <application android:theme="@style/Theme.MesHeures" android:enableOnBackInvokedCallback="true" android:hardwareAccelerated="true" android:name=".MesHeuresApplication" android:label="MesHeures" android:icon="@drawable/icon_512" android:allowBackup="true" android:supportsRtl="true" android:usesCleartextTraffic="false">
