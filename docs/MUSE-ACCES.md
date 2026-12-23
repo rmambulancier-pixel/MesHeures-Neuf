@@ -156,7 +156,7 @@ Chaque événement porte `le`, `jour`, `detail` et `montants` (TTE et paniers, o
 
 **Port** : 8767. Étal utilise 8765 et Coffre 8766 sur le même téléphone.
 
-**Adresse** : `http://100.120.214.90:8767`, l'adresse Tailscale du Pixel 10 Pro XL. Elle est affichée dans Réglages › Muse quand Tailscale est connecté.
+**Adresse** : `http://<adresse-tailscale>:8767`. L'adresse du téléphone est affichée dans Réglages › Muse quand Tailscale est connecté.
 
 **Écoute** :
 - uniquement sur l'adresse du VPN Tailscale ;
@@ -189,13 +189,13 @@ Chaque événement porte `le`, `jour`, `detail` et `montants` (TTE et paniers, o
 | référence périmée | 409 |
 | forme fausse | 422 |
 
-Côté Muse : rejoindre le réseau sous le nom `muse` (100.66.105.9), en connexions sortantes uniquement. Recommandé : dans la politique d'accès Tailscale, n'autoriser Muse que vers le port 8767 du téléphone. Le jeton reste dans les secrets de Muse, jamais dans un dépôt.
+Côté Muse : rejoindre le réseau sous le nom `muse`, en connexions sortantes uniquement. Recommandé : dans la politique d'accès Tailscale, n'autoriser Muse que vers le port 8767 du téléphone. Le jeton reste dans les secrets de Muse, jamais dans un dépôt.
 
 Vérification depuis une machine du réseau Tailscale :
 
 ```sh
-curl -s -H "Authorization: Bearer $JETON" http://100.120.214.90:8767/etat
-curl -s -o /dev/null -w "%{http_code}\n" http://100.120.214.90:8767/etat     # 401 attendu sans jeton
+curl -s -H "Authorization: Bearer $JETON" "http://$ADRESSE:8767/etat"
+curl -s -o /dev/null -w "%{http_code}\n" "http://$ADRESSE:8767/etat"     # 401 attendu sans jeton
 ```
 
 L'accès direct d'Étal et de Coffre est bloqué pour l'instant côté plateforme Muse : le jeton de substitution n'est pas remplacé sur le chemin du tunnel. La voie Drive fonctionne seule en attendant. Celle-ci suit le même schéma.
