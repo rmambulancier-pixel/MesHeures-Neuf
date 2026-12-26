@@ -77,6 +77,9 @@ object PdfSemaine {
             fin.fin(ok, texte)
         }
         wv.webViewClient = object : WebViewClient() {
+            override fun onRenderProcessGone(v: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                terminer(false, "moteur d'affichage arrêté (utilise « Imprimer »)"); return true
+            }
             override fun onPageFinished(v: WebView, url: String?) {
                 v.postDelayed({
                     // page plus haute que A4 : on agrandit la vue puis on réduit l'image pour la faire tenir sur une page

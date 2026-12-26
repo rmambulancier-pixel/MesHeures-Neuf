@@ -22,6 +22,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.ValueCallback;
 
@@ -687,6 +688,13 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             pw.getSettings().setJavaScriptEnabled(false);
             pw.setWebViewClient(new WebViewClient() {
                 @Override
+                public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                    view.destroy();
+                    if (printWebView == view) printWebView = null;
+                    return true;
+                }
+
+                @Override
                 public void onPageFinished(WebView view, String url) {
                     android.print.PrintManager printManager =
                             (android.print.PrintManager) getSystemService(PRINT_SERVICE);
@@ -765,6 +773,14 @@ public final class LegacyWebViewActivity extends ComponentActivity {
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 WebResourceResponse response = core.intercept(request);
                 return response != null ? response : super.shouldInterceptRequest(view, request);
+            }
+
+            /* V40.5.0 : moteur d'affichage tué (mémoire, plantage). Sans cette méthode, Android ferme l'application. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                com.mesheures.app.diagnostic.Journal.e("MesHeures", "moteur d'affichage arrêté, plantage=" + detail.didCrash(), null);
+                reprendreApresArretDuMoteur(view);
+                return true;
             }
 
             /* V37.4.1 — garde-fou : une nouvelle page n'a aucune fenêtre ouverte. */
@@ -1154,9 +1170,24 @@ public final class LegacyWebViewActivity extends ComponentActivity {
     static final String PROGRAMMATION_REPRISE =
             "(function(){try{if(window.MHProgrammation){window.MHProgrammation.rapprocher();window.MHProgrammation.planifier();}}catch(e){}})()";
 
+    private static long dernierArretMoteur;
+    private WebView webArretee;
+
+    /** V40.5.0 : repart d'une vue neuve (les données sont dans le stockage de la WebView, déjà écrites) ; deux arrêts en
+     *  moins de 30 s : on ferme au lieu de boucler. */
+    private void reprendreApresArretDuMoteur(WebView morte) {
+        if (morte.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) morte.getParent()).removeView(morte);
+        morte.destroy();
+        webArretee = morte;
+        long ici = android.os.SystemClock.elapsedRealtime();
+        boolean boucle = dernierArretMoteur != 0 && ici - dernierArretMoteur < 30_000L;
+        dernierArretMoteur = ici;
+        if (boucle) finish(); else recreate();
+    }
+
     @Override
     protected void onDestroy() {
-        if (web != null) {
+        if (web != null && web != webArretee) {
             web.destroy();
         }
         if (printWebView != null) {
