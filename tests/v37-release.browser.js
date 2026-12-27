@@ -40,9 +40,13 @@ srv.listen(0,async()=>{
   const b=await chromium.launch();
   try{
     console.log('Audit · État des périodes');
-    {const {ctx,pg,errs}=await open(b,412,'dark',seed());await pg.evaluate(()=>tab('audit'));await pg.waitForTimeout(400);
+    {const {ctx,pg,errs}=await open(b,412,'dark',seed({days:{'2026-08-24':{t:'R',p:[]}},periods:[]}));await pg.evaluate(()=>tab('audit'));await pg.waitForTimeout(400);
       const a=await pg.evaluate(()=>{const h=document.querySelector('#aKpi .audit-health');return {txt:h.innerText,score:h.dataset.score}});
-      ok(a.score===''&&/ÉTAT DES PÉRIODES\s*—/.test(a.txt)&&/Données insuffisantes/.test(a.txt)&&!/100/.test(a.txt),'aucune période enregistrée : « Données insuffisantes », aucun 100 %');
+      ok(a.score===''&&/ÉTAT DES PÉRIODES\s*—/.test(a.txt)&&/Données insuffisantes/.test(a.txt)&&!/100/.test(a.txt),'aucune journée ni période : « Données insuffisantes », aucun 100 %');
+      ok(errs.length===0,'0 erreur JavaScript');await ctx.close()}
+    {const {ctx,pg,errs}=await open(b,412,'dark',seed());await pg.evaluate(()=>tab('audit'));await pg.waitForTimeout(400);
+      const a=await pg.evaluate(()=>{const h=document.querySelector('#aKpi .audit-health');return {txt:h.innerText,score:h.dataset.score,n:DB.periods.length}});
+      ok(a.score!==''&&/rien n.est enregistré/.test(a.txt)&&a.n===0,'journées sans période enregistrée : score calculé, mention, rien d’ajouté ('+a.score+')');
       ok(errs.length===0,'0 erreur JavaScript');await ctx.close()}
     {const {ctx,pg,errs}=await open(b,412,'dark',seed({periods:[{start:'2026-08-24',nb:2}]}));await pg.evaluate(()=>tab('audit'));await pg.waitForTimeout(400);
       const a=await pg.evaluate(()=>{const h=document.querySelector('#aKpi .audit-health');let ev=0,cf=0;for(let i=0;i<28;i++){const k=addD('2026-08-24',i),d=DB.days[k];if(d&&['T','NUIT'].includes(d.t)){ev++;if(!cd(k).al.length)cf++}}

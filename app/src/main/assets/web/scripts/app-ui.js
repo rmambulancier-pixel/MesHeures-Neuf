@@ -466,8 +466,20 @@ ${rcBulletin===null?`<div class="al w" style="margin-top:7px">
   $('pCmp').innerHTML=c;
 }
 
+/* V40.6.0 : sans aucune période enregistrée, l'audit porte sur les périodes de paie terminées qui contiennent des journées
+ * de travail. Calcul à l'affichage : rien n'est ajouté à DB.periods ni enregistré. Dès qu'une période est enregistrée,
+ * seules les périodes enregistrées comptent (comportement inchangé). */
+function mhPeriodesAudit(){
+  if(DB.periods&&DB.periods.length)return {liste:DB.periods,auto:false};
+  const vues={},auj=today();
+  Object.keys(DB.days||{}).forEach(k=>{const d=DB.days[k];
+    if(k<'2025-01-01'||k>=auj||!d||(d.t!=='T'&&d.t!=='NUIT'))return;
+    const p=mhQuatorzaine.payPeriod(k);if(p&&p.end<auj)vues[p.start]={start:p.start,nb:p.nb||2}});
+  return {liste:Object.keys(vues).sort().map(s=>vues[s]),auto:true};
+}
 function renderAuditBase(){
-  if(!DB.periods.length){
+  const AUDIT=mhPeriodesAudit();
+  if(!AUDIT.liste.length){
     $('aKpi').innerHTML='<div class="audit-empty">Aucune période enregistrée pour le moment.</div>';
     $('aAnn').innerHTML='<tr><td class="mut">Enregistre une période depuis l’écran Paie pour alimenter l’audit.</td></tr>';
     $('aTab').innerHTML='<tr><td class="mut">Aucune période enregistrée.</td></tr>';
@@ -493,7 +505,7 @@ function renderAuditBase(){
    */
   const AUDIT_START='2025-01-01';
   const seenPeriods=new Set(),rawPeriods=[];
-  (DB.periods||[]).forEach(p=>{
+  AUDIT.liste.forEach(p=>{
     if(!p||!p.start||p.start<AUDIT_START)return;
     const key=p.start+'|'+p.nb;
     if(!seenPeriods.has(key)){seenPeriods.add(key);rawPeriods.push(p)}

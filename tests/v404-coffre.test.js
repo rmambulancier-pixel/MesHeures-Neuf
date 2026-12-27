@@ -85,7 +85,7 @@ t('raison inconnue ou absente : message générique, jamais vide',()=>{assert.ok
 
 console.log('6. Version et chargement');
 const idx=read(path.join(A,'assets/web/index.html')),sw=read(path.join(A,'assets/web/sw.js')),home=read(path.join(S,'app-v31-home.js'));
-t('module chargé par index.html et mis en cache hors ligne',()=>{assert.ok(/app-v404-coffre\.js\?v=40\.5\.0-A/.test(idx));assert.ok(/app-v404-coffre\.js\?v=40\.5\.0-A/.test(sw))});
+t('module chargé par index.html et mis en cache hors ligne',()=>{assert.ok(/app-v404-coffre\.js\?v=40\.6\.0-A/.test(idx));assert.ok(/app-v404-coffre\.js\?v=40\.6\.0-A/.test(sw))});
 t('bloc Coffre de l’Accueil',()=>assert.ok(/block\('Coffre', \(\) => \(window\.MHCoffre \? window\.MHCoffre\.accueil\(\) : ''\)\)/.test(home)));
 
 console.log(fails?`\n${fails} échec(s)`:'\nTout est vert.');process.exit(fails?1:0);

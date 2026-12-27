@@ -419,7 +419,7 @@ document.addEventListener('touchend',e=>{
   else if(ong==='mois'){dx<0?goMonth(1):goMonth(-1)}
 });
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js?v=40.5.0-A',{scope:'./'}).then(reg=>{
+  navigator.serviceWorker.register('./sw.js?v=40.6.0-A',{scope:'./'}).then(reg=>{
     try{
       window.mhServiceWorkerReady=!!reg;
       if(typeof reg.update==='function') reg.update().catch(()=>{});
@@ -431,7 +431,7 @@ if('serviceWorker' in navigator){
    V15 — INTELLIGENCE / SÉCURITÉ / MODE PRO
    Couche additive : ne modifie pas les règles de calcul historiques.
 ═══════════════════════════════════════════════ */
-const MH_V='40.5.0';
+const MH_V='40.6.0';
 
 function mhMonthStatsRaw(ym){
   const [y,m]=ym.split('-').map(Number), last=isoOf(new Date(y,m+1,0));
@@ -578,7 +578,7 @@ function renderPay(){
 function renderAudit(){
   renderAuditBase();
   const host=$('aKpi');if(!host)return;
-  const periods=DB.periods||[], seen=new Set(), all=[];periods.forEach(p=>{const pk=p.start+'|'+p.nb;if(seen.has(pk))return;seen.add(pk);all.push(...calcPer(p.start,p.nb).AL)});
+  const AUDIT=mhPeriodesAudit(),periods=AUDIT.liste, seen=new Set(), all=[];periods.forEach(p=>{const pk=p.start+'|'+p.nb;if(seen.has(pk))return;seen.add(pk);all.push(...calcPer(p.start,p.nb).AL)});
   const unique=[];const ua=new Set();all.forEach(a=>{const k=a.k+'|'+a.lvl+'|'+a.m;if(!ua.has(k)){ua.add(k);unique.push(a)}});
   /* V37.7-L : anomalies « vues, rien à traiter » (MHVu) retirées des compteurs et de l'état, comme dans la liste et le
      Smart Control ; le score (journées conformes) reste inchangé (choix V37.6.0-F). */
@@ -591,7 +591,7 @@ function renderAudit(){
   periods.forEach(p=>{for(let i=0;i<p.nb*14;i++){const k=addD(p.start,i),d=DB.days[k];if(!d||!['T','NUIT'].includes(d.t)||evalDays.has(k))continue;evalDays.add(k);if(!(cd(k).al||[]).length)conf++}});
   const evals=evalDays.size,score=evals?Math.round(conf/evals*100):null;
   const etat=!evals?'⚪ Données insuffisantes':hard?'🔴 Contrôle nécessaire':warn?'🟠 Points à vérifier':vusN?'🟢 Points vus, rien à traiter':'🟢 Planning cohérent';
-  host.innerHTML=`<div class="audit-health" data-score="${score==null?'':score}"><div><span>ÉTAT DES PÉRIODES</span><b>${score==null?'—':score+' %'}</b></div><strong>${etat}</strong><small>${evals?'Journées conformes : '+conf+' / '+evals+' évaluées · '+(unique.length?unique.length+' point(s) détecté(s)'+(vusN?' dont '+vusN+' vu(s), rien à traiter':''):'aucune anomalie détectée'):'Aucune journée de travail dans les périodes enregistrées : aucun score.'}</small></div><div class="audit-strip"><span>🔎 ${seen.size} période(s)</span><span class="${hard?'bad-text':'ok-text'}">🔴 ${hard} critique(s)</span><span class="${warn?'warn-text':'ok-text'}">🟠 ${warn} attention(s)</span><span>🔵 contrôle effectué</span></div>`+host.innerHTML;
+  host.innerHTML=`<div class="audit-health" data-score="${score==null?'':score}"><div><span>ÉTAT DES PÉRIODES</span><b>${score==null?'—':score+' %'}</b></div><strong>${etat}</strong><small>${evals?'Journées conformes : '+conf+' / '+evals+' évaluées · '+(unique.length?unique.length+' point(s) détecté(s)'+(vusN?' dont '+vusN+' vu(s), rien à traiter':''):'aucune anomalie détectée'):'Aucune journée de travail dans les périodes évaluées : aucun score.'}${AUDIT.auto&&periods.length?'<br>Périodes terminées calculées depuis tes journées, rien n’est enregistré.':''}</small></div><div class="audit-strip"><span>🔎 ${seen.size} période(s)</span><span class="${hard?'bad-text':'ok-text'}">🔴 ${hard} critique(s)</span><span class="${warn?'warn-text':'ok-text'}">🟠 ${warn} attention(s)</span><span>🔵 contrôle effectué</span></div>`+host.innerHTML;
 }
 
 /* Export V15 : enveloppe versionnée, import compatible avec les anciens JSON. */
@@ -674,7 +674,7 @@ function mhDecoratePages(){
   });
 }
 
-if($('mhVersion'))$('mhVersion').textContent='V40.5.0';
+if($('mhVersion'))$('mhVersion').textContent='V40.6.0';
 mhDecoratePages();
 mhAutoBackup();
 setTimeout(()=>{try{if(typeof mhRefresh==='function')mhRefresh('boot-legacy');else window.__mh30PendingRefresh='boot-legacy'}catch(e){console.error('V15 render',e)}},0);
