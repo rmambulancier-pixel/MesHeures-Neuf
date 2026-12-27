@@ -63,17 +63,17 @@ t('seuils exacts : amplitude 12h00 et 14h00, TTE 10h00 et 12h00 (seuils non dép
   assert.deepEqual(lv('06:00','18:00',[{d:'12:00',f:'14:00'}]),[]);                       // amp 12h00, TTE 10h00
   assert.deepEqual(lv('06:00','20:00',[{d:'12:00',f:'14:00'}]),['AMPLITUDE:warn','TTE:warn']); // amp 14h00 (pas critique), TTE 12h00 (pas critique)
 });
-t('pause : 6h00 de TTE sans pause → à vérifier ; 20 min de pause → conforme',()=>{
+t('pause : 6h00 de TTE sans pause → pour information ; 20 min de pause → conforme',()=>{
   const a=codes(load({'2026-09-14':day('08:00','14:00',[])}).C.analyze({end:'2026-09-20'}));
   const b=codes(load({'2026-09-14':day('08:00','14:20',[{d:'11:00',f:'11:20'}])}).C.analyze({end:'2026-09-20'}));
-  assert.deepEqual(a,['PAUSE:warn']);assert.deepEqual(b,[])});
+  assert.deepEqual(a,['PAUSE:info']);assert.deepEqual(b,[])});
 
 console.log('Plusieurs alertes, doublons, regroupement');
 t('plusieurs alertes : critiques d\'abord, puis à vérifier, du plus récent au plus ancien',()=>{
   const {C}=load({'2026-09-14':day('05:30','20:00',[{d:'12:00',f:'13:00'},{d:'16:00',f:'17:00'},{d:'18:00',f:'18:30'}]),
     '2026-09-16':day('06:00','18:30',[{d:'12:00',f:'12:30'},{d:'15:00',f:'16:00'}]),'2026-09-17':day('08:00','15:00',[])});
   const s=C.analyze({end:'2026-09-20'});
-  assert.deepEqual(s.groups.map(g=>g.level+' '+g.key),['bad 2026-09-14','warn 2026-09-17','warn 2026-09-16']);
+  assert.deepEqual(s.groups.map(g=>g.level+' '+g.key),['bad 2026-09-14','warn 2026-09-16'] /* V40.7.0 : la pause du 17/09 est une information, hors groupes */);
   assert.equal(s.next.title,'Contrôler le 14/09');assert.deepEqual(s.next.action,{label:'Ouvrir la journée du 14/09',kind:'day',target:'2026-09-14'})});
 t('doublon moteur + règle (amplitude 14h30) : une seule alerte, message du moteur rattaché',()=>{
   const {C,X}=load({'2026-09-14':day('05:30','20:00',[{d:'12:00',f:'13:00'},{d:'16:00',f:'17:00'},{d:'18:00',f:'18:30'}])});
@@ -82,7 +82,7 @@ t('doublon moteur + règle (amplitude 14h30) : une seule alerte, message du mote
   assert.equal(amp.length,1);assert.equal(amp[0].engineMessages.length,1)});
 t('doublon moteur + règle (6 h sans pause) : une seule alerte PAUSE',()=>{
   const {C,X}=load({'2026-09-14':day('08:00','15:00',[])});assert.ok(X.cd('2026-09-14').al.some(a=>/sans pause/.test(a.m)));
-  const s=C.analyze({end:'2026-09-20'});assert.deepEqual(codes(s),['PAUSE:warn']);assert.equal(s.alerts[0].engineMessages.length,1)});
+  const s=C.analyze({end:'2026-09-20'});assert.deepEqual(codes(s),['PAUSE:info']);assert.equal(s.alerts[0].engineMessages.length,1)});
 t('pauses en double et pause invalide le même jour : une seule alerte SAISIE, tous les messages conservés',()=>{
   const {C}=load({'2026-09-14':day('08:00','18:00',[{d:'12:00',f:'12:30'},{d:'12:00',f:'12:30'},{d:'15:30',f:'15:00'}])});
   const s=C.analyze({end:'2026-09-20'}),sa=s.alerts.filter(a=>a.code==='SAISIE');

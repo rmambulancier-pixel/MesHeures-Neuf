@@ -190,7 +190,7 @@ function renderDay(){
   /* V39.4.1 : chaque alerte du jour a « C'est bon » (registre MHVu, comme Vérifications) ; une alerte validée est masquée ici */
   {const _VU=window.MHVu,_l=r.al.map(a=>Object.assign({k},a)),_p=_VU?_VU.partager(_l):{actives:_l,vues:[]};
     $('dAl').innerHTML=_p.actives.map(a=>{const id=_VU?_VU.idAlerte(a):'',fam=_VU?_VU.famille(a.m):'';
-      return `<div class="al ${a.lvl} mh394-al" data-id="${esc(id)}"><span>${a.m}</span>`+(id?`<p class="mh394-alb">${fam==='PAUSE'?'<button type="button" class="g" onclick="addP()">Ajouter une pause</button>':''}<button type="button" class="mh39v-ok" data-k="cest-bon" onclick="MHVu.ignorer('${esc(id)}','C’est bon')">C’est bon</button></p>`:'')+`</div>`}).join('')+
+      return `<div class="al ${fam==='PAUSE'?'i':a.lvl} mh394-al" data-id="${esc(id)}"><span>${a.m}</span>`+(id?`<p class="mh394-alb"><button type="button" class="mh39v-ok" data-k="cest-bon" onclick="MHVu.ignorer('${esc(id)}','C’est bon')">C’est bon</button></p>`:'')+`</div>`}).join('')+
       (_p.vues.length?`<p class="mut mh394-alv">${_p.vues.length} alerte${_p.vues.length>1?'s':''} validée${_p.vues.length>1?'s':''} · <button type="button" class="g" data-k="annuler-valide" onclick="${_p.vues.map(a=>`MHVu.retablir('${esc(_VU.idAlerte(a))}');`).join('')}">Annuler</button></p>`:'');
     const _b=$('dWork').querySelector('.day-state b'),_n=_p.actives.length;
     if(_b){if(_n)_b.textContent='⚠️ '+_n+' alerte'+(_n>1?'s':'');else _b.remove()}}
@@ -466,16 +466,20 @@ ${rcBulletin===null?`<div class="al w" style="margin-top:7px">
   $('pCmp').innerHTML=c;
 }
 
-/* V40.6.0 : sans aucune période enregistrée, l'audit porte sur les périodes de paie terminées qui contiennent des journées
- * de travail. Calcul à l'affichage : rien n'est ajouté à DB.periods ni enregistré. Dès qu'une période est enregistrée,
- * seules les périodes enregistrées comptent (comportement inchangé). */
+/* V40.7.0 : les journées travaillées hors des périodes enregistrées sont complétées à l'affichage par les périodes de paie
+   terminées (ou la quatorzaine seule si le relevé chevauche une période enregistrée ou n'est pas fini). Rien n'est écrit. */
 function mhPeriodesAudit(){
-  if(DB.periods&&DB.periods.length)return {liste:DB.periods,auto:false};
-  const vues={},auj=today();
-  Object.keys(DB.days||{}).forEach(k=>{const d=DB.days[k];
-    if(k<'2025-01-01'||k>=auj||!d||(d.t!=='T'&&d.t!=='NUIT'))return;
-    const p=mhQuatorzaine.payPeriod(k);if(p&&p.end<auj)vues[p.start]={start:p.start,nb:p.nb||2}});
-  return {liste:Object.keys(vues).sort().map(s=>vues[s]),auto:true};
+  const liste=(DB.periods||[]).slice(),auj=today(),couverts=new Set(),ajouts={};
+  const jours=p=>Array.from({length:p.nb*14},(_,i)=>addD(p.start,i));
+  liste.forEach(p=>{if(p&&p.start>='2025-01-01'&&mhQuatorzaine.isStart(p.start))jours(p).forEach(k=>couverts.add(k))});
+  Object.keys(DB.days||{}).sort().forEach(k=>{const d=DB.days[k];
+    if(k<'2025-01-01'||k>=auj||couverts.has(k)||!d||(d.t!=='T'&&d.t!=='NUIT'))return;
+    const r=mhQuatorzaine.payPeriod(k);let p={start:r.start,nb:r.nb||2};
+    if(r.end>=auj||jours(p).some(x=>couverts.has(x)))p={start:mhQuatorzaine.start(k),nb:1};
+    if(addD(p.start,p.nb*14-1)>=auj)return;
+    ajouts[p.start]=p;jours(p).forEach(x=>couverts.add(x))});
+  const plus=Object.keys(ajouts).sort().map(s=>ajouts[s]);
+  return {liste:liste.concat(plus),auto:plus.length};
 }
 function renderAuditBase(){
   const AUDIT=mhPeriodesAudit();

@@ -80,13 +80,13 @@ srv.listen(0,async()=>{
     const e6=await etat();
     ok(e6.lignes.some(l=>l.g==='PAUSE'&&l.n===2||l.id==='PAUSE|2026-10-06'||l.t.includes('06/10')),'le 06/10 modifié : le point revient de lui-même');
 
-    /* Saisie : alerte du jour avec « Ajouter une pause » et « C'est bon » */
+    /* Saisie : alerte pause sans correction proposée, avec « C'est bon » */
     await pg.evaluate(()=>{curDate='2026-10-07';tab('jour');mhRefresh('test')});await pg.waitForTimeout(700);
     const sj=()=>pg.evaluate(()=>({al:[...document.querySelectorAll('#dAl .mh394-al')].map(a=>({id:a.dataset.id,t:a.innerText})),v:(document.querySelector('#dAl .mh394-alv')||{}).innerText||'',
       bandeau:(document.querySelector('#dWork .day-state b')||{}).textContent||''}));
     await pg.evaluate(()=>{MHVu.retablir('PAUSE|2026-10-07')});await pg.waitForTimeout(500);
     const s1=await sj();const a7=s1.al.find(a=>a.id==='PAUSE|2026-10-07');
-    ok(a7&&/Ajouter une pause/.test(a7.t)&&/C’est bon/.test(a7.t),'Saisie du 07/10 : alerte pause avec « Ajouter une pause » et « C’est bon »');
+    ok(a7&&!/Ajouter une pause/.test(a7.t)&&/C’est bon/.test(a7.t),'Saisie du 07/10 : alerte pause avec « C’est bon » seul, aucune correction proposée');
     await pg.locator('#dAl [data-id="PAUSE|2026-10-07"] [data-k="cest-bon"]').click();await pg.waitForTimeout(600);
     const s2=await sj();
     ok(!s2.al.some(a=>a.id==='PAUSE|2026-10-07')&&/1 alerte validée/.test(s2.v),'« C’est bon » dans Saisie : l’alerte est masquée, « 1 alerte validée · Annuler »');

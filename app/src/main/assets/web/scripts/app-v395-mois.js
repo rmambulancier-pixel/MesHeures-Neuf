@@ -47,7 +47,9 @@
 
   /* ---------- graphique ---------- */
   function graphique(ym){
-    const {n}=jours(ym),W=340,H=170,g=28,b=20,haut=12*60,x0=g,larg=(W-g-4)/n;
+    const {n}=jours(ym),W=340,H=170,g=28,b=20,x0=g,larg=(W-g-4)/n;
+    /* V40.7.0 : l'échelle suit la plus longue journée du mois (12 h au minimum), aucune barre n'est plus rognée */
+    let haut=12*60;for(let j=1;j<=n;j++){const r=safe(()=>cd(ym+'-'+pad(j)),null);if(r&&r.tte>haut)haut=Math.ceil(r.tte/60)*60}
     const y=m=>(H-b)-(Math.min(m,haut)/haut)*(H-b-8);
     let s='<svg class="mh395m-g" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Heures travaillées par jour">';
     for(let j=1;j<=n;j++){const dw=new Date(+ym.slice(0,4),+ym.slice(5,7)-1,j).getDay();if(dw===0||dw===6)s+='<rect x="'+(x0+(j-1)*larg).toFixed(1)+'" y="8" width="'+larg.toFixed(1)+'" height="'+(H-b-8)+'" class="we"></rect>'}

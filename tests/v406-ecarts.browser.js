@@ -22,9 +22,18 @@ s.listen(0,async()=>{
   await t('afficher les Écarts ne modifie ni la base ni le stockage',async()=>{
     const av=await etat();await pg.evaluate(()=>renderAudit());await pg.waitForTimeout(300);
     assert.strictEqual(await etat(),av);assert.strictEqual(await pg.evaluate(()=>DB.periods.length),0)});
-  await t('une période enregistrée : seules les périodes enregistrées comptent',async()=>{
-    const r=await pg.evaluate(()=>{DB.periods=[{start:'2026-11-30',nb:2}];const a=mhPeriodesAudit();DB.periods=[];return [a.auto,a.liste.length]});
-    assert.deepStrictEqual(r,[false,1])});
+  await t('V40.7.0 : les journées hors des périodes enregistrées sont complétées, sans écriture ni double compte',async()=>{
+    const r=await pg.evaluate(()=>{DB.periods=[{start:'2026-11-30',nb:1}];const a=mhPeriodesAudit(),vus={};let doubles=0;
+      a.liste.forEach(p=>{for(let i=0;i<p.nb*14;i++){const k=addD(p.start,i);if(vus[k])doubles++;vus[k]=1}});
+      const hors=Object.keys(DB.days).filter(k=>!vus[k]),n=DB.periods.length;DB.periods=[];return {auto:a.auto,doubles,hors,n}});
+    assert.ok(r.auto>=1);assert.strictEqual(r.doubles,0);assert.strictEqual(r.n,1);
+    assert.ok(r.hors.every(k=>k>='2026-12-14'),'seule la quatorzaine en cours reste hors audit : '+r.hors)});
+  await t('V40.7.0 : une journée de 17h15 n’est pas rognée dans le graphique du Planning',async()=>{
+    const r=await pg.evaluate(async()=>{const av=DB.days['2026-12-10'];DB.days['2026-12-10']={t:'T',deb:'06:30',fin:'00:45',p:[{d:'12:30',f:'13:00'},{d:'19:30',f:'20:00'}]};save();
+      tab('mois');await new Promise(z=>setTimeout(z,900));
+      const h=[...document.querySelectorAll('.mh395m-g rect.barre')].map(e=>[e.textContent,+e.getAttribute('height')]);DB.days['2026-12-10']=av;save();tab('audit');return h});
+    const dix=r.find(x=>x[0].startsWith('10 :')),neuf=r.find(x=>x[0].startsWith('9 :'));assert.ok(dix&&neuf,JSON.stringify(r.slice(0,3)));
+    assert.ok(Math.abs(dix[1]/neuf[1]-1035/540)<0.03,dix+' / '+neuf)});
   await t('écart « à ce jour » → « fin prévue » juste au centime (200 taux)',async()=>{
     const faux=await pg.evaluate(()=>{let n=0;const net=DB.s.net;for(let i=0;i<200;i++){DB.s.net=0.70+i*0.000537;save();const E=MHPaieBulletin.estimations();
       const c=v=>Math.round((v||0)*100);if(c(E.fin.net)-c(E.aCeJour.net)!==c(E.detail.base.net)+c(E.detail.projection.net))n++}DB.s.net=net;return n});
