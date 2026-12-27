@@ -82,7 +82,7 @@
     const Gp=Object.assign({},G,{h25:Q.reduce((t,q)=>t+q.h25,0),h50:Q.reduce((t,q)=>t+q.h50,0),trav:G.trav+jours});
     Gp.hab=Gp.trav*S.hab;
     const fin=brut(Gp),base=brut(G);   /* base : mêmes heures qu'à ce jour, salaire de base mensuel */
-    const nv=b=>coef?b.netEst:null,dn=(x,y)=>x!=null&&y!=null?Math.round((x-y)*100)/100:null;
+    const nv=b=>coef?b.netEst:null,dn=(x,y)=>x!=null&&y!=null?(Math.round(x*100)-Math.round(y*100))/100:null;   /* écart des montants affichés, au centime */
     return {periode:p,termine,coef,
       aCeJour:{brut:ajd.tot,net:nv(ajd),tte:G.tte,trav:G.trav},
       fin:{brut:fin.tot,net:nv(fin),jours,inconnus,minutes,h25:Gp.h25,h50:Gp.h50},

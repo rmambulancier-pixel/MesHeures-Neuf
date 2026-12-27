@@ -169,3 +169,5 @@ button.mh40r-sec[aria-pressed="true"]{background:var(--m-p)!important;color:var(
 :root:not(#_):not(#__):not(#___) body [id^="s-"] button[aria-label^="Relevé "]{min-width:48px!important}
 /* Compense la hauteur des boutons de 48 px : l'onglet Écarts reste dans la limite contrôlée par v37-ux. */
 :root:not(#_):not(#__):not(#___) body #s-audit .card{padding-top:8px!important;padding-bottom:8px!important;margin-bottom:8px!important}
+/* Écran étroit (360 px) : le tableau des périodes dépassait d'un pixel avec des heures longues. */
+@media (max-width:379px){:root:not(#_):not(#__):not(#___) body #s-audit #aTab th,:root:not(#_):not(#__):not(#___) body #s-audit #aTab td{padding-left:1px!important;padding-right:1px!important}}
