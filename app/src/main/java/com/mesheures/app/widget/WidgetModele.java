@@ -73,6 +73,12 @@ public final class WidgetModele {
         public String quatorzaineBrut = "";     /* « 1 166 € brut » ; vide : brut inconnu */
         public String quatorzaineDetailCourt = "";  /* 4 × 2 : « Restant 1h05 · HS 0h00 » ou « HS 25 % 4h34 · HS 50 % 0h00 » */
         public String quatorzaineMontant = "";  /* « 1 166 € » (format agrandi : « Brut estimé de la quatorzaine ») */
+        /* V40.3.0 (Centre) : reprise après un congé ou un repos (« Reprise lun. 5 janv. · 8h00 ») ; vide : inconnue */
+        public String reprise = "";
+        /* V40.3.0 (Centre) : dernière vérification des données par l'application (genereLe, ISO avec fuseau) ; vide : inconnue */
+        public String donneesDu = "";
+        /* V40.3.0 (Centre) : détails {libellé, valeur, ton}, dix au plus ; une information inconnue est omise */
+        public List<String[]> details = new ArrayList<>();
         /* V37.8.1-D : estimation au fil du chronomètre (application fermée) ; « ≈ » devant chaque valeur estimée */
         public boolean estimation = false;      /* au moins une valeur estimée depuis le dernier calcul de l'application */
         public boolean estimationEnCours = false; /* service en cours : nouvelle estimation chaque minute */
@@ -234,6 +240,7 @@ public final class WidgetModele {
         }
         LocalDate date = date(texte(o, "date"));
         long genere = (long) nombre(o, "genereLe");
+        if (genere > 0) v.donneesDu = Instant.ofEpochMilli(genere).atZone(zone).toOffsetDateTime().withNano(0).toString();
         Map<String, Object> jour = objet(o, "jour");
         /* V37.8.1-D : un service en cours au dernier calcul reste le service du moment après minuit (nuit), 24 h au plus */
         boolean frais = auj.equals(date) || (jour != null && bool(jour, "enService") && genere > 0 && maintenant - genere < JOUR_MS && maintenant >= genere);
@@ -297,7 +304,8 @@ public final class WidgetModele {
         actions(v, est, maintenant, zone);
 
         /* Prochain service : celui du résumé, ou un service programmé plus proche connu d'Android */
-        String prochainTxt = "";
+        String prochainTxt = "", prochainHeure = "";
+        LocalDate prochainDate = null;
         long prochainMs = Long.MAX_VALUE;
         Map<String, Object> p = objet(o, "prochain");
         if (p != null) {
@@ -307,19 +315,29 @@ public final class WidgetModele {
                 prochainTxt = relatif(pd, auj) + " · " + (lib.isEmpty() ? "Service" : lib)
                         + (deb.isEmpty() ? "" : " · " + h(deb) + (fin.isEmpty() ? "" : " → " + h(fin)));
                 prochainMs = pd.atStartOfDay(zone).toInstant().toEpochMilli() + minutes(deb) * 60000L;
+                prochainDate = pd; prochainHeure = h(deb);
             }
         }
         if (programmes != null) for (ProgrammationPlan.Item it : programmes) {
             if ("programme".equals(it.etat) && it.debMs > maintenant && it.debMs < prochainMs) {
                 ZonedDateTime d = Instant.ofEpochMilli(it.debMs).atZone(zone);
                 prochainMs = it.debMs;
+                prochainDate = d.toLocalDate(); prochainHeure = heure(d);
                 prochainTxt = relatif(d.toLocalDate(), auj) + " · " + (it.libelle.isEmpty() ? "Service" : it.libelle) + " · " + heure(d)
                         + (it.finMs > 0 ? " → " + heure(Instant.ofEpochMilli(it.finMs).atZone(zone)) : "");
             }
         }
         v.prochain = prochainTxt.isEmpty() ? "" : "Prochain : " + prochainTxt;
+        /* V40.3.0 (Centre) : aujourd'hui en congé, repos ou absence (ni service ni travail saisi) : la reprise connue va
+           dans le statut ; inconnue, rien n'est annoncé */
+        if (frais && jour != null && prochainDate != null && !bool(jour, "enService") && v.chronoDepuis <= 0) {
+            String ty = texte(jour, "type");
+            if (!ty.isEmpty() && !"T".equals(ty) && !"NUIT".equals(ty) && !"INCONNU".equals(ty))
+                v.reprise = "Reprise " + dateCourte(prochainDate) + (prochainHeure.isEmpty() ? "" : " · " + prochainHeure);
+        }
 
         /* Semaine civile */
+        String[] detSemaine = null;
         Map<String, Object> s = objet(o, "semaine");
         if (s != null && contient(texte(s, "debut"), texte(s, "fin"), auj)) {
             boolean sd = dEst > 0 && est.jour != null && contient(texte(s, "debut"), texte(s, "fin"), est.jour);
@@ -329,6 +347,7 @@ public final class WidgetModele {
             if (max > 0) { v.semainePourcent = (int) Math.min(100, Math.round(tte * 100 / max)); v.semaineDepassee = tte > max; }
             v.semaineTitre = "Semaine du " + court(date(texte(s, "debut")));
             v.semaineTotal = ms + hm(tte) + (max > 0 ? " / " + hm(max) : "");
+            detSemaine = new String[]{"Travail semaine", v.semaineTotal, v.semaineDepassee ? "rouge" : "normal"};
             double jourMax = nombre(s, "jourMaxMin");
             Object liste = s.get("jours");
             if (liste instanceof List) for (Object x : (List<?>) liste) {
@@ -357,7 +376,10 @@ public final class WidgetModele {
         Map<String, Object> q = objet(o, "quatorzaine");
         if (q != null && contient(texte(q, "debut"), texte(q, "fin"), auj)) {
             boolean qd = dEst > 0 && est.jour != null && contient(texte(q, "debut"), texte(q, "fin"), est.jour);
-            double tte0 = nombre(q, "tteMin"), obj = nombre(q, "objectifMin"), tte = tte0 + (qd ? dEst : 0);
+            /* V40.3.0 : tteMin = travail seul (barre) ; baseHsMin = travail + congés payés comptés (paliers des HS) */
+            double trav0 = nombre(q, "tteMin"), obj = nombre(q, "objectifMin"), trav = trav0 + (qd ? dEst : 0);
+            double tte0 = q.get("baseHsMin") instanceof Double ? nombre(q, "baseHsMin") : trav0, tte = tte0 + (qd ? dEst : 0);
+            double conges = nombre(q, "congesMin"), congesAVenir = nombre(q, "congesAVenirMin");
             double h25 = nombre(q, "hs25Min"), h50 = nombre(q, "hs50Min"), restant = nombre(q, "restantMin");
             Map<String, Object> taux = objet(q, "tauxHeureCents");
             if (qd && obj > 0 && q.get("hs25MaxMin") instanceof Double) {
@@ -375,9 +397,19 @@ public final class WidgetModele {
             }
             String m = qd ? E : "";
             v.quatorzaineTitre = "Quatorzaine " + court(date(texte(q, "debut"))) + " → " + court(date(texte(q, "fin")));
-            v.quatorzaineTotal = m + hm(tte) + (obj > 0 ? " / " + hm(obj) : "");
-            v.quatorzainePourcent = obj > 0 ? (int) Math.min(100, Math.round(tte * 100 / obj)) : 0;
-            v.quatorzaineDetail = (hsEstimees ? E : "") + "Restant " + hm(restant) + " · HS 25 % " + hm(h25) + " · HS 50 % " + hm(h50);
+            v.quatorzaineTotal = m + hm(trav) + (obj > 0 ? " / " + hm(obj) : "");
+            v.quatorzainePourcent = obj > 0 ? (int) Math.min(100, Math.round(trav * 100 / obj)) : 0;
+            v.quatorzaineDetail = (hsEstimees ? E : "") + "Restant " + hm(restant) + " · HS 25 % " + hm(h25) + " · HS 50 % " + hm(h50)
+                    + (conges > 0 ? " · congés " + hm(conges) : "");
+            /* V40.3.0 (Centre) : détails de la quatorzaine ; travail et congés distingués, HS selon la base (congés compris) */
+            LocalDate qdeb = date(texte(q, "debut")), qfin = date(texte(q, "fin"));
+            if (qdeb != null && qfin != null) v.details.add(new String[]{"Quatorzaine", periode(qdeb, qfin), "normal"});
+            v.details.add(new String[]{"Travail quatorzaine", m + hm(trav), "normal"});
+            if (conges > 0) {
+                v.details.add(new String[]{"Congés payés comptés", hm(conges) + (congesAVenir > 0 ? " · dont " + hm(congesAVenir) + " à venir" : ""), "normal"});
+                v.details.add(new String[]{"Base des heures sup", (qd ? E : "") + hm(tte) + (obj > 0 ? " / " + hm(obj) : ""), "normal"});
+            }
+            if (obj > 0) v.details.add(new String[]{"Au-delà de " + hm(obj), (hsEstimees ? E : "") + hm(h25 + h50), h25 + h50 > 0 ? "orange" : "normal"});
             /* le restant et les HS ne coexistent pas (HS au-delà de l'objectif) : forme courte sans perte, pour le 4 × 2 */
             v.quatorzaineDetailCourt = (hsEstimees ? E : "") + (restant > 0 || h25 + h50 <= 0 ? "Restant " + hm(restant) + " · HS 0h00" : "HS 25 % " + hm(h25) + " · HS 50 % " + hm(h50));
             if (q.get("brutCents") instanceof Double) {
@@ -385,6 +417,17 @@ public final class WidgetModele {
                 v.quatorzaineBrut = v.quatorzaineMontant + " brut";
             }
         }
+
+        if (detSemaine != null) v.details.add(detSemaine);
+        /* V40.3.0 (Centre) : dernière saisie = dernière inscription du journal scellé (journée saisie ou modifiée) */
+        try {
+            String ds = texte(o, "derniereSaisie");
+            if (!ds.isEmpty()) {
+                ZonedDateTime z = java.time.OffsetDateTime.parse(ds).atZoneSameInstant(zone);
+                v.details.add(new String[]{"Dernière saisie", dateCourte(z.toLocalDate()) + " à " + heure(z), "normal"});
+            }
+        } catch (RuntimeException e) { /* date illisible : détail omis */ }
+        while (v.details.size() > 10) v.details.remove(v.details.size() - 1);
 
         /* Relevé en cours (deux quatorzaines dont celle en cours : mêmes minutes, mêmes HS, même brut en plus) */
         Map<String, Object> r = objet(o, "releve");
@@ -497,6 +540,15 @@ public final class WidgetModele {
     static String jourLong(LocalDate d) {
         String j = JOURS[d.getDayOfWeek().getValue() - 1];
         return Character.toUpperCase(j.charAt(0)) + j.substring(1) + " " + d.getDayOfMonth() + " " + MOIS[d.getMonthValue() - 1];
+    }
+    static final String[] MOIS_COURTS = {"janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."};
+    /** V40.3.0 : « lun. 5 janv. » */
+    static String dateCourte(LocalDate d) {
+        return JOURS_COURTS[d.getDayOfWeek().getValue() - 1].toLowerCase(Locale.FRANCE) + " " + d.getDayOfMonth() + " " + MOIS_COURTS[d.getMonthValue() - 1];
+    }
+    /** V40.3.0 : « 14 au 27 déc. », « 28 déc. au 10 janv. » */
+    static String periode(LocalDate a, LocalDate b) {
+        return a.getDayOfMonth() + (a.getMonthValue() == b.getMonthValue() ? "" : " " + MOIS_COURTS[a.getMonthValue() - 1]) + " au " + b.getDayOfMonth() + " " + MOIS_COURTS[b.getMonthValue() - 1];
     }
     static String relatif(LocalDate d, LocalDate auj) {
         if (d.equals(auj)) return "Aujourd'hui";

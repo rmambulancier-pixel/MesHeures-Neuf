@@ -32,12 +32,13 @@ srv.listen(0,async()=>{
     const r=await pg.evaluate(()=>{const o=MHWidget.donnees();return {o,taille:JSON.stringify(o).length,
       sem07:MHWidget.donnees&&JSON.stringify((o.avance.find(e=>e.date==='2026-12-07')||{}).semaine)}});
     const o=r.o,A=o.avance||[],e=d=>A.find(x=>x.date===d)||{};
-    ok(o.date==='2026-12-05'&&A.length===7&&A[0].date==='2026-12-06'&&A[6].date==='2026-12-12','7 jours préparés, du 06/12 au 12/12');
+    /* V40.3.0 : horizon porté à 14 jours (une quatorzaine), pour que Centre ait ses barres même sans ouverture de l'application */
+    ok(o.date==='2026-12-05'&&A.length===14&&A[0].date==='2026-12-06'&&A[13].date==='2026-12-19','14 jours préparés, du 06/12 au 19/12');
     ok(e('2026-12-06').jour.type==='REPOS'&&e('2026-12-07').jour.type==='T'&&e('2026-12-07').jour.deb==='07:00'&&e('2026-12-07').jour.fin==='19:00','journées saisies d’avance : repos le 06/12, service 07:00 → 19:00 le 07/12');
     ok(e('2026-12-09').jour.type==='INCONNU'&&e('2026-12-09').jour.libelle==='Rien de prévu','jour sans rien de saisi ni de prévu : publié comme tel (« Rien de prévu »), pas comme un repos');
     ok(A.every(x=>x.jour.enService===false&&x.jour.debutEpoch===0),'aucun jour préparé n’est présenté comme en service');
     ok(e('2026-12-06').prochain&&e('2026-12-06').prochain.date==='2026-12-07'&&e('2026-12-07').prochain.date==='2026-12-10'&&e('2026-12-07').prochain.deb==='06:20','prochain service de chaque jour : 06/12 → 07/12 ; 07/12 → 10/12 06:20');
-    ok(e('2026-12-12').prochain===null,'au-delà de l’horizon : aucun prochain service annoncé');
+    ok(e('2026-12-19').prochain===null,'au-delà de l’horizon : aucun prochain service annoncé');
     const s07=e('2026-12-07').semaine,s06=e('2026-12-06').semaine;
     ok(s06.debut==='2026-11-30'&&s07.debut==='2026-12-07'&&s07.fin==='2026-12-13'&&s07.maxMin===2880,'semaine de chaque jour : 30/11 pour le 06/12, nouvelle semaine 07/12 → 13/12 sur 48 h');
     ok(s07.tteMin===e('2026-12-07').jour.tteMin+e('2026-12-10').jour.tteMin&&s07.tteMin>0,'semaine du 07/12 = journées saisies de cette semaine ('+s07.tteMin+' min)');

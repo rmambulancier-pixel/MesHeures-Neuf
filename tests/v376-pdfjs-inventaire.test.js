@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * V37.6.0-D — Inventaire de TOUTES les utilisations de pdf.js et intégrité de la bibliothèque embarquée (Node, sans navigateur).
- *  - fichiers officiels pdf.js 6.4.299 (distribution « legacy ») présents et NON modifiés (SHA-256 de la publication Mozilla) ;
+ *  - fichiers officiels pdf.js 6.5.438 (distribution « legacy ») présents et NON modifiés (SHA-256 de la publication Mozilla) ;
  *  - plus aucun code de pdf.js 3.11.174 (vulnérable, CVE-2024-4367) dans les assets ;
  *  - liste fermée des modules qui lisent un PDF : chacun passe par mhLoadLib('pdf') / window.pdfjsLib (le chargeur),
  *    aucun n'importe une autre copie de pdf.js ni ne crée lui-même un worker pdf.js ;
@@ -14,22 +14,22 @@ const REVISION=Object.fromEntries(require('fs').readFileSync(require('path').joi
 const WEB=path.join(__dirname,'..','app/src/main/assets/web'),SC=path.join(WEB,'scripts'),V=path.join(WEB,'vendor/pdfjs');
 let fails=0;const t=(n,f)=>{try{f();console.log('  ok  '+n)}catch(e){fails++;console.log('FAIL  '+n+'\n      '+(e&&e.message))}};
 const sha=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
-const OFFICIELS={   /* https://github.com/mozilla/pdf.js/releases/download/v6.4.299/pdfjs-6.4.299-legacy-dist.zip (SHA-256 c894bce5…1303d1) */
-  'pdf-6.4.299.module.js':'630de0bd0092cf2e9d46a23c68596b736699035e08cce4e9c85537c8eba0fc8e',          /* build/pdf.mjs */
-  'pdf-6.4.299.worker.module.js':'bb422f60804477de4a0b09091d8347a916a387755ed1cbad24ccaec1d09c78bf',   /* build/pdf.worker.mjs */
+const OFFICIELS={   /* V40.3.0 : https://github.com/mozilla/pdf.js/releases/download/v6.5.438/pdfjs-6.5.438-legacy-dist.zip (SHA-256 55138aa3…aa6a844) */
+  'pdf-6.5.438.module.js':'49f16195d418122d8f91a41da3361667fc7d34405d186860e1bb8af4683d6006',          /* build/pdf.mjs */
+  'pdf-6.5.438.worker.module.js':'8336aabf764cb08c818555a2fd2545e4fed10837146de927564875c93b3c4f83',   /* build/pdf.worker.mjs */
   'wasm/jbig2.wasm':'466f45c2a61a698152fb5400c27e56ff2ceb73dcb71fde3fc366a502308eaab0',
-  'wasm/jbig2_nowasm_fallback.js':'68686ced624a48c42f84cdaa482ec44b72b0de4dc84a0df903af1fb7b45b5d9a',
-  'wasm/openjpeg.wasm':'95e5002597af0824004aa57b1900fe019715db389e37640b1e58395e42f00cc5',
-  'wasm/openjpeg_nowasm_fallback.js':'9047b34b6bc142d85e4b0aa1b08b0b9baad4c6f8b7ac87641b9e8f90eb6fd23e',
+  'wasm/jbig2_nowasm_fallback.js':'70150223396487e1ccfef7eac61fc780074ad7fcc9e843b702a8a3bc23107494',
+  'wasm/openjpeg.wasm':'7ea4b2b04613370ad4e9c1162da750cc88b4b176eac0d0c164b3caff23fc0a46',
+  'wasm/openjpeg_nowasm_fallback.js':'2855f1590e7fd7abbbf204cd13a5c09d30c92fe2c9313fb72b64aa763fe8b4f3',
   'wasm/qcms_bg.wasm':'663d86126d5f5fcb1c61490f94353e2a8375660b8c5498ab3ebab5a34b08800e'};
 const tous=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?tous(path.join(d,e.name)):[path.join(d,e.name)]);
 
 console.log('Bibliothèque embarquée');
-t('pdf.js 6.4.299 (legacy) et décodeurs d’images : fichiers identiques à la publication officielle',()=>{
+t('pdf.js 6.5.438 (legacy) et décodeurs d’images : fichiers identiques à la publication officielle',()=>{
   for(const [f,h] of Object.entries(OFFICIELS))assert.equal(sha(path.join(V,f)),h,f)});
-t('version déclarée 6.4.299 dans la bibliothèque et dans le chargeur',()=>{
-  assert.ok(/const version = "6\.4\.299"|version = "6\.4\.299"/.test(fs.readFileSync(path.join(V,'pdf-6.4.299.module.js'),'utf8')));
-  assert.ok(/var VERSION='6\.4\.299'/.test(fs.readFileSync(path.join(V,'pdf.min.js'),'utf8')))});
+t('version déclarée 6.5.438 dans la bibliothèque et dans le chargeur',()=>{
+  assert.ok(/const version = "6\.5\.438"|version = "6\.5\.438"/.test(fs.readFileSync(path.join(V,'pdf-6.5.438.module.js'),'utf8')));
+  assert.ok(/var VERSION='6\.5\.438'/.test(fs.readFileSync(path.join(V,'pdf.min.js'),'utf8')))});
 t('plus aucun code de pdf.js 3.11.174 dans les assets (seulement des mentions en commentaire)',()=>{
   const sans=s=>s.replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
   const trouves=tous(WEB).filter(f=>/\.(js|mjs|html)$/.test(f)).filter(f=>/["']3\.11\.174["']|pdfjsVersion\s*=\s*["']3\./.test(sans(fs.readFileSync(f,'utf8'))));
@@ -76,13 +76,13 @@ t('chaque module passe par le chargeur : mhLoadLib(\'pdf\') ou bibliothèque re�
 t('index.html : chargeur avant les modules, plus de bibliothèque pdf.js chargée directement',()=>{
   const h=fs.readFileSync(path.join(WEB,'index.html'),'utf8');
   assert.equal((h.match(/vendor\/pdfjs\//g)||[]).filter(()=>true).length>=1,true);
-  assert.ok(!/pdf-6\.4\.299\.module\.js|pdf\.mjs/.test(h),'la bibliothèque n’est chargée que par le chargeur');
+  assert.ok(!/pdf-6\.5\.438\.module\.js|pdf\.mjs/.test(h),'la bibliothèque n’est chargée que par le chargeur');
   assert.ok(h.indexOf('vendor/pdfjs/pdf.min.js')<h.indexOf('scripts/romi-master.js'))});
 
 console.log('Cache hors ligne (sw.js)');
 t('bibliothèque, worker et décodeurs dans le cache ; révision '+REVISION,()=>{
   const s=fs.readFileSync(path.join(WEB,'sw.js'),'utf8');
-  for(const f of ['pdf.min.js','pdf-6.4.299.module.js','pdf-6.4.299.worker.module.js','wasm/jbig2.wasm','wasm/jbig2_nowasm_fallback.js','wasm/openjpeg.wasm','wasm/openjpeg_nowasm_fallback.js','wasm/qcms_bg.wasm'])
+  for(const f of ['pdf.min.js','pdf-6.5.438.module.js','pdf-6.5.438.worker.module.js','wasm/jbig2.wasm','wasm/jbig2_nowasm_fallback.js','wasm/openjpeg.wasm','wasm/openjpeg_nowasm_fallback.js','wasm/qcms_bg.wasm'])
     assert.ok(s.includes("'./vendor/pdfjs/"+f+"'"),f);
   assert.ok(s.includes("const CACHE='mesheures-shell-v"+REVISION+"'"),'révision de cache')   /* V37.6.0-F : scripts modifiés (programmation), nouvelle révision */});
 

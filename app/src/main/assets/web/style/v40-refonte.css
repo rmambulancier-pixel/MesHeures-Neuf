@@ -131,3 +131,29 @@ button.mh40r-sec[aria-pressed="true"]{background:var(--m-p)!important;color:var(
 /* V40.1.3 : détail de l'écart « à ce jour » → « fin prévue » */
 .mh40r-expl,.mh395p-expl{margin:4px 0 0;padding:0 0 0 16px;font-size:13px;line-height:1.4;color:var(--m-onv)}
 .mh40r-expl li,.mh395p-expl li{margin:2px 0}
+
+/* ---------- Relevé ROMI1 (V40.3.0) : document sobre, comme les écrans de preuve ; une information par bloc ---------- */
+:root:not(#_) body #s-romi .card{background:var(--m-s2)!important;background-image:none!important;border:1px solid var(--m-outv)!important;border-radius:16px!important;box-shadow:none!important}
+:root:not(#_) body #s-romi .card>h2{font-size:17px!important;font-weight:700!important;color:var(--m-on)!important;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+:root:not(#_) body #s-romi .card>h2::first-letter{color:inherit!important}
+:root:not(#_) body #s-romi .card>h2 .sub{font-size:13px!important;font-weight:500!important;color:var(--m-onv)!important}
+:root:not(#_) body #s-romi .al{background:var(--m-s1)!important;color:var(--m-on)!important;border:1px solid var(--m-outv)!important;border-radius:12px!important;box-shadow:none!important;font-size:14px;line-height:1.45}
+:root:not(#_) body #s-romi .al.ok{border-left:4px solid var(--m-ok,#2e7d32)!important}
+:root:not(#_) body #s-romi .al.w{border-left:4px solid var(--m-w,#b26a00)!important}
+:root:not(#_) body #s-romi .al .sub{color:var(--m-onv)!important;font-size:13px}
+:root:not(#_) body #s-romi :is(.mh403-intro,.mh403-src){font-size:13px;line-height:1.45;color:var(--m-onv);margin:0 0 10px}
+:root:not(#_) body #s-romi .mh403-src{margin:8px 0 10px}
+:root:not(#_) body #s-romi input[type=file]{min-height:52px;padding:6px 0!important;background:transparent!important;border:0!important;color:var(--m-onv);font-size:13px}
+:root:not(#_) body #s-romi input[type=file]::file-selector-button{min-height:44px;border-radius:22px;border:1.5px solid var(--m-p);background:transparent;color:var(--m-p);font:inherit;font-size:15px;font-weight:600;padding:0 18px;margin-right:12px}
+:root:not(#_) body #s-romi .grid input[readonly]{background:var(--m-s1)!important;border:1px solid var(--m-outv)!important;color:var(--m-on)!important;font-variant-numeric:tabular-nums}
+:root:not(#_) body #s-romi .grid input.mh403-ko{border-color:var(--m-e,#b3261e)!important}
+:root:not(#_) body #s-romi .grid label{color:var(--m-onv)!important;font-weight:500!important}
+:root:not(#_) body #s-romi .mh403-lu{color:var(--m-ok,#2e7d32)!important}
+:root:not(#_) body #s-romi .mh403-ko:not(input){color:var(--m-e,#b3261e)!important}
+:root:not(#_) body #s-romi #mhRomiSave{min-height:52px;border-radius:26px!important;background:var(--m-p)!important;color:var(--m-onp)!important;border:0!important;box-shadow:none!important;font-size:16px;font-weight:600}
+:root:not(#_) body #s-romi #mhRomiSave:disabled{opacity:.4}
+:root:not(#_) body #s-romi :is([data-del],[data-romij-del],[data-romij-oubli]){min-height:36px!important;padding:0 12px!important;border-radius:18px!important;background:transparent!important;color:var(--m-onv)!important;border:1px solid var(--m-outv)!important;box-shadow:none!important;font-size:13px!important}
+:root:not(#_) body #s-romi :is([data-romij-voir],[data-romij-voirp],#mhRomiJRetour){min-height:40px;border-radius:20px!important;background:transparent!important;color:var(--m-p)!important;border:1.5px solid var(--m-p)!important;box-shadow:none!important}
+:root:not(#_) body #s-romi table{border:1px solid var(--m-outv)!important;border-radius:8px!important;background:var(--m-s2)!important;font-variant-numeric:tabular-nums}
+:root:not(#_) body #s-romi th{background:var(--m-s1)!important;color:var(--m-onv)!important;font-weight:600!important}
+:root:not(#_) body #s-romi td{border-bottom:1px solid var(--m-outv)!important}   /* couleur laissée à la ligne : un jour en écart reste marqué (et chiffré dans la colonne Écart) */

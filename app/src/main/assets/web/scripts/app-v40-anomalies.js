@@ -506,17 +506,28 @@
   const CLE_DETAIL='mh40_cloture_jours';
   function details(){return safe(()=>JSON.parse(localStorage.getItem(CLE_DETAIL)||'{}'),{})||{}}
   function garderDetail(r){
-    const a=details();a[r.debut+'_'+r.fin]={debut:r.debut,fin:r.fin,ok:!!r.ok,blocages:(r.blocages||[]).slice(0,10),luLe:new Date().toISOString(),
+    const a=details();a[r.debut+'_'+r.fin]={debut:r.debut,fin:r.fin,ok:!!(r.ok||r.tteOk),controle:r.controle||(r.ok?'complet':'partiel'),blocages:(r.blocages||[]).slice(0,10),luLe:new Date().toISOString(),
       jours:r.jours.map(j=>({date:j.date,act:j.act||null,deb:j.deb,repDeb:j.repDeb==null?null:j.repDeb,repFin:j.repFin==null?null:j.repFin,fin:j.fin,amp:j.amp,tte:j.tte}))};
     safe(()=>localStorage.setItem(CLE_DETAIL,JSON.stringify(a)));
   }
+  /* V40.3.0 : le résultat est rendu à l'écran ROMI1 (avant : lecture silencieuse ; une lecture partielle n'apparaissait
+     nulle part et l'utilisateur croyait que rien ne s'était passé). État : complet, tte (TTE contrôlé, amplitude
+     incomplète), partiel, illisible (aucun tableau lu), autre (tableau d'une autre période). */
   async function detailApres(lecture,periode){
-    try{const r=await lecture();
-      if(!r||r.type!=='journalier'||!r.jours||!r.jours.length||(periode&&(r.debut!==periode.debut||r.fin!==periode.fin)))return false;
-      garderDetail(r);if(r.ok)safe(()=>root.MHRomiJournalier.stock.enregistrer(r));
-      document.dispatchEvent(new CustomEvent('mh:romi1-jours-saved',{detail:{source:'cloture'}}));return true}catch(e){return false}
+    try{const r=await lecture(),R=r&&r.res?r.res:r;
+      if(!R||R.type!=='journalier'||!R.jours||!R.jours.length)return {etat:'illisible',raison:r&&r.raison||null};
+      if(periode&&(R.debut!==periode.debut||R.fin!==periode.fin))return {etat:'autre',debut:R.debut,fin:R.fin};
+      garderDetail(R);if(R.ok||R.tteOk)safe(()=>root.MHRomiJournalier.stock.enregistrer(R));
+      document.dispatchEvent(new CustomEvent('mh:romi1-jours-saved',{detail:{source:'cloture'}}));
+      const jours=new Set(R.jours.map(j=>j.date)).size;
+      return {etat:R.ok?'complet':R.tteOk?'tte':'partiel',jours,travailles:R.resume?R.resume.joursTravailles:null,lignes:R.jours.length,
+        ampManquante:R.ampManquante!=null?R.ampManquante:null,semainesAmp:R.semainesAmp||[],blocages:(R.blocages||[]).slice(0,6)}}
+    catch(e){return {etat:'illisible',raison:String(e&&e.message||e)}}
   }
-  root.MHClotureJours={lire:lireCloture,detailApres,details,garderDetail,_test:{bandeauRomi,pdfImages}};
+  /* lecture partielle gardée à part : oubliée sur demande (rien d'autre n'est touché) */
+  function oublier(cle){const a=details();if(!a[cle])return false;delete a[cle];safe(()=>localStorage.setItem(CLE_DETAIL,JSON.stringify(a)));
+    safe(()=>document.dispatchEvent(new CustomEvent('mh:romi1-jours-saved',{detail:{source:'oubli'}})));return true}
+  root.MHClotureJours={lire:lireCloture,detailApres,details,garderDetail,oublier,_test:{bandeauRomi,pdfImages}};
 
   root.MHAnomaliesEmployeur={version:V,analyser,pourPeriode,verifications,capturer,signaler,rendre,_test:{absences,impactRetrait,releves,lireVersions,ferieBulletin}};
   if(root.document&&root.document.addEventListener){

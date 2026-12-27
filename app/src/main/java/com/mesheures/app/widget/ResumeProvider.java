@@ -82,7 +82,8 @@ public class ResumeProvider extends ContentProvider {
         }
         try {
             WidgetModele.Vue v = MhWidgetProvider.modele(ctx, System.currentTimeMillis());
-            c.addRow(new Object[]{ResumeLigne.json(v, OffsetDateTime.now().withNano(0).toString()).toString()});
+            /* V40.3.0 : détails pour Centre seul (paquet et certificat déjà vérifiés par lecteurDeConfiance) */
+            c.addRow(new Object[]{ResumeLigne.json(v, OffsetDateTime.now().withNano(0).toString(), CENTRE_PAQUET.equals(paquet)).toString()});
         } catch (Exception e) {
             /* curseur vide : Étal affiche « lecture indisponible », sans chiffre */
             com.mesheures.app.diagnostic.Journal.e("MesHeuresResume", "ligne", e);

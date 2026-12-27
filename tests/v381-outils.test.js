@@ -16,7 +16,8 @@ t('AGP ≥ 9.4.1 et plugin Kotlin Compose ≥ 2.4.21',()=>{
   auMoins((/com\.android\.application' version '([\d.]+)'/.exec(racine)||[])[1],'9.4.1','AGP');
   auMoins((/kotlin\.plugin\.compose' version '([\d.]+)'/.exec(racine)||[])[1],'2.4.21','Kotlin')});
 t('Gradle ≥ 9.8.2 (AGP 9.4 exige 9.6 au moins)',()=>auMoins((/gradle-([\d.]+)-bin\.zip/.exec(read('gradle/wrapper/gradle-wrapper.properties'))||[])[1],'9.8.2','Gradle'));
-t('Android 17 : compileSdk et targetSdk 37',()=>{assert.ok(/compileSdk 37\b/.test(app));assert.ok(/targetSdk 37\b/.test(app))});
+/* V40.3.0 : compilé contre Android 17 QPR2 (SDK 37.2, version mineure) ; la cible reste 37 */
+t('Android 17 : compileSdk 37.2 (QPR2) et targetSdk 37',()=>{assert.ok(/compileSdk \{\s*version = release\(37\) \{\s*minorApiLevel = 2\s*\}\s*\}/.test(app));assert.ok(/targetSdk 37\b/.test(app))});
 t('AndroidX : core ≥ 1.19.1, activity ≥ 1.13.0, webkit ≥ 1.18.0, Compose BOM ≥ 2026.09.00',()=>{
   auMoins((/androidx\.core:core:([\d.]+)/.exec(app)||[])[1],'1.19.1','core');auMoins((/androidx\.activity:activity:([\d.]+)/.exec(app)||[])[1],'1.13.0','activity');
   auMoins((/androidx\.webkit:webkit:([\d.]+)/.exec(app)||[])[1],'1.18.0','webkit');auMoins((/compose-bom:([\d.]+)/.exec(app)||[])[1],'2026.09.00','Compose BOM')});

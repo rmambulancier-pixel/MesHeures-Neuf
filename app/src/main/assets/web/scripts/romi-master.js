@@ -1,5 +1,8 @@
-/* MesHeures · ROMI MASTER 35.0.0
+/* MesHeures · lecteur ROMI1 (ROMI MASTER 35.0.0, écran et suivi du tableau jour par jour mis à jour en V40.3.0)
  * Moteur ROMI1 unique et isolé. Ne dépend d'aucun ancien parseur.
+ * V40.3.0 : lecture des valeurs de la clôture inchangée (L1 à L7) ; écran au style de la refonte (pas d'emoji, une
+ * information par bloc), version affichée = version de l'application, résultat de la lecture du tableau jour par jour
+ * annoncé après « Enregistrer » (avant : lu en silence ; une lecture partielle n'apparaissait nulle part).
  *
  * PDF -> items PDF.js (x/y/w/h) -> lignes -> cellules -> adresses (libellé de ligne + chaîne d'en-têtes)
  *     -> association STRICTE valeur <-> champ -> normalisation FR -> validation -> JSON canonique
@@ -11,7 +14,7 @@
  */
 (function(root){
 'use strict';
-const VERSION='35.0.0', SCHEMA_ID='romi1/1', STORE_KEY='mh_romi_master_v35', DEBUG_KEY='mh_romi_debug';
+const VERSION='35.0.0', SCHEMA_ID='romi1/1', STORE_KEY='mh_romi_master_v35', DEBUG_KEY='mh_romi_debug';   /* moteur de lecture des valeurs (inchangé) ; clé de stockage inchangée */
 
 /* ============ L0 · utilitaires ============ */
 const nrm=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -390,50 +393,66 @@ function copy(text){
   try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(text)}catch(e){}
   const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();
 }
+/* V40.3.0 : version affichée = version de l'application (balise application-version d'index.html) */
+const versionApp=()=>{try{const m=document.querySelector('meta[name="application-version"]');return (m&&m.content)||VERSION}catch(e){return VERSION}};
+const dFr=k=>String(k||'').split('-').reverse().join('/');
+/* résultat de la lecture du tableau jour par jour (MHClotureJours.detailApres), après « Enregistrer » */
+function etatDetail(d){
+  if(!d)return '';
+  if(d.etat==='attente')return '<div class="al i" data-k="romi-detail" data-etat="attente">Lecture du tableau jour par jour en cours…</div>';
+  const n=d.travailles!=null?d.travailles+' jour'+(d.travailles>1?'s':'')+' travaillé'+(d.travailles>1?'s':''):'',bl=(d.blocages||[]).join(' ; ');
+  const hm=m=>Math.floor(m/60)+'h'+String(m%60).padStart(2,'0');
+  const amp=d.ampManquante>0?hm(d.ampManquante)+' d’amplitude non lue'+(d.semainesAmp&&d.semainesAmp.length?' (semaine '+d.semainesAmp.join(', ')+')':'')+' : ligne sans temps de travail illisible':'amplitude incomplète ('+bl+')';
+  const t={complet:['ok','Tableau jour par jour lu et contrôlé ('+n+') : chaque journée, chaque semaine et la période retombent sur le document. Il est dans les décomptes ci-dessous et sert aux écarts.'],
+    tte:['ok','Tableau jour par jour : temps de travail effectif contrôlé ('+n+'), chaque semaine et la période retombent sur le document. Seule réserve : '+amp+'. Il est dans les décomptes ci-dessous et sert aux écarts.'],
+    partiel:['w','Tableau jour par jour lu en partie ('+(d.lignes||0)+' lignes) : '+bl+'. Les écarts n’utilisent que les lignes lues.'],
+    autre:['w','Le tableau jour par jour de ce PDF couvre une autre période ('+dFr(d.debut)+' → '+dFr(d.fin)+') : il n’est pas utilisé.'],
+    illisible:['i','Pas de tableau jour par jour lisible dans ce PDF : les écarts de cette période restent calculés sur les totaux du relevé.']}[d.etat];
+  return t?'<div class="al '+t[0]+'" data-k="romi-detail" data-etat="'+esc(d.etat)+'">'+esc(t[1])+'</div>':'';
+}
 function render(){
   const rootEl=document.getElementById('s-romi');if(!rootEl)return;
   const r=S.res,dbg=debugOn();
   const st=k=>r&&r.fields[k]?r.fields[k]:null;
-  const badge=k=>{const f=st(k);if(!f)return '';if(f.status==='ok')return '<span class="sub" style="color:var(--ok,#3ecf8e)">lu</span>';if(f.status==='empty')return '<span class="sub">vide dans le document</span>';
-    const t={missing:'non trouvé',ambiguous:'ambigu',implausible:'invalide',empty:'vide dans le document'}[f.status];return '<span class="sub" style="color:var(--danger,#ff6b6b)">'+t+'</span>'};
-  const cell=k=>{const f=st(k),bad=f&&f.status!=='ok'&&f.status!=='empty';return '<div><label>'+esc(LABELS[k])+' '+badge(k)+'</label><input readonly value="'+esc(f?fmt(f.value):'')+'"'+(bad?' style="border-color:var(--danger,#ff6b6b)"':'')+' title="'+esc(f&&f.reason||'')+'"></div>'};
+  const badge=k=>{const f=st(k);if(!f)return '';if(f.status==='ok')return '<span class="sub mh403-lu">lu</span>';if(f.status==='empty')return '<span class="sub">vide dans le document</span>';
+    const t={missing:'non trouvé',ambiguous:'ambigu',implausible:'invalide',empty:'vide dans le document'}[f.status];return '<span class="sub mh403-ko">'+t+'</span>'};
+  const cell=k=>{const f=st(k),bad=f&&f.status!=='ok'&&f.status!=='empty';return '<div><label>'+esc(LABELS[k])+' '+badge(k)+'</label><input readonly value="'+esc(f?fmt(f.value):'')+'"'+(bad?' class="mh403-ko"':'')+' title="'+esc(f&&f.reason||'')+'"></div>'};
   const blocking=r?r.check.blocking:[];
-  /* V39.3.5 : après « Enregistrer », confirmation visible (avant : le formulaire restait identique, on croyait que rien
-     ne s'était passé) ; à la lecture, signale qu'un ROMI1 de la même période est déjà enregistré */
-  const dFr=k=>String(k||'').split('-').reverse().join('/');
-  const fait=S.saved?'<div class="al ok" data-k="romi-enregistre">✅ ROMI1 du '+esc(dFr(S.saved.debut))+' au '+esc(dFr(S.saved.fin))+' enregistré'+(S.saved.remplace?' (il remplace celui de la même période)':'')+'. Il est en tête de l’historique ci-dessous.</div>':'';
+  /* V39.3.5 : après « Enregistrer », confirmation visible ; à la lecture, signale qu'un ROMI1 de la même période est déjà enregistré */
+  const fait=S.saved?'<div class="al ok" data-k="romi-enregistre">ROMI1 du '+esc(dFr(S.saved.debut))+' au '+esc(dFr(S.saved.fin))+' enregistré'+(S.saved.remplace?' (il remplace celui de la même période)':'')+'. Il est en tête de l’historique ci-dessous.</div>'+etatDetail(S.detail):'';
   const deja=r&&r.ok&&r.canonical&&store.all()[r.canonical.periodStart+'_'+r.canonical.periodEnd]?'<div class="al i" data-k="romi-deja">Un ROMI1 de cette période est déjà enregistré : « Enregistrer » le remplace.</div>':'';
   const banner=S.busy?'<div class="al i">Lecture en cours…</div>':S.err?'<div class="al w">'+esc(S.err)+'</div>'
-    :!r?fait+'<div class="al i">Choisis le PDF du ROMI1. Rien n\'est enregistré tant que tous les champs ne sont pas lus sans ambiguïté.</div>'
-    :r.ok?'<div class="al ok">🟢 ROMI1 lu et cohérent. Enregistrement autorisé.</div>'+deja
-    :'<div class="al w">🔴 Enregistrement bloqué.<br>'+blocking.map(b=>esc((LABELS[b.key]||b.key)+' : '+b.why)).join('<br>')+'</div>';
-  const warn=r&&r.check.warnings.length?'<div class="al i">⚠️ '+r.check.warnings.map(w=>esc(w.why)).join('<br>⚠️ ')+'</div>':'';
-  const note=r&&r.note?'<div class="al i">'+esc(r.note)+'</div>':'';
+    :!r?fait+(S.saved?'':'<div class="al i">Choisis le PDF du relevé ROMI1. Rien n’est enregistré tant que tous les champs ne sont pas lus sans ambiguïté.</div>')
+    :r.ok?'<div class="al ok">ROMI1 lu et cohérent : enregistrement possible.</div>'+deja
+    :'<div class="al w">Enregistrement bloqué.<br>'+blocking.map(b=>esc((LABELS[b.key]||b.key)+' : '+b.why)).join('<br>')+'</div>';
+  const warn=r&&r.check.warnings.length?'<div class="al i">'+r.check.warnings.map(w=>esc(w.why)).join('<br>')+'</div>':'';
   const hist=Object.entries(store.all()).sort((a,b)=>b[0].localeCompare(a[0]));
+  const tete='<div class="card mh403-romi"><h2>Relevé ROMI1 <span class="sub">lecteur '+esc(versionApp())+'</span></h2>';
+  const fichier='<input id="mhRomiFile" type="file" accept=".pdf,application/pdf" style="width:100%">';
   /* V37.9.1 : décompte journalier : affichage dédié (MHRomiJournalier) */
   if(r&&r.journalier&&root.MHRomiJournalier){
-    rootEl.innerHTML='<div class="card"><h2>📋 ROMI1 <span class="sub">MASTER '+VERSION+'</span></h2>'
-      +'<input id="mhRomiFile" type="file" accept=".pdf,application/pdf" style="width:100%">'
-      +'<div class="al i">Source : '+esc(r.fileName)+' · méthode : décompte journalier (grille du tableau, OCR, totaux contrôlés)</div></div>'
+    rootEl.innerHTML=tete+fichier
+      +'<p class="mh403-src">'+esc(r.fileName)+' · décompte journalier (grille du tableau, lecture des cases, totaux contrôlés)</p></div>'
       +root.MHRomiJournalier.html(r.journalier);
     document.getElementById('mhRomiFile').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;S={res:null,err:null,busy:true};render();
       try{S={res:await readFile(f),err:null,busy:false}}catch(x){S={res:null,err:'Lecture impossible : '+x.message,busy:false}}render()};
     root.MHRomiJournalier.brancher(rootEl,r.journalier,render);
     return;
   }
-  rootEl.innerHTML='<div class="card"><h2>📋 ROMI1 <span class="sub">MASTER '+VERSION+'</span></h2>'
-   +'<div class="al i">Lecture géométrique du PDF. Chaque valeur est rattachée à son libellé et à sa colonne. Rien n\'est deviné ni recalculé.</div>'
-   +'<input id="mhRomiFile" type="file" accept=".pdf,application/pdf" style="width:100%">'
-   +(r?'<div class="al i">Source : '+esc(r.fileName)+' · méthode : '+(r.source==='zones'?'zones spécialisées':'texte du PDF')+'</div>':'')
-   +banner+warn+note
-   +'<div class="grid">'+['periodStart','periodEnd'].concat(FIELDS.map(f=>f.key)).map(cell).join('')+'</div>'
-   +'<button id="mhRomiSave" class="ok" style="margin-top:9px;width:100%"'+(r&&r.ok?'':' disabled')+'>💾 Enregistrer le ROMI1</button>'
+  rootEl.innerHTML=tete
+   +'<p class="mh403-intro">Chaque valeur est lue à sa place dans le document : rien n’est deviné ni recalculé. Le tableau jour par jour d’un relevé de clôture est lu à l’enregistrement.</p>'
+   +fichier
+   +(r?'<p class="mh403-src">'+esc(r.fileName)+' · '+(r.source==='zones'?'zones du relevé (PDF sans texte)':'texte du PDF')+'</p>':'')
+   +banner+warn
+   /* V40.3.0 : sans PDF lu, pas de grille vide ni de bouton inactif */
+   +(r?'<div class="grid">'+['periodStart','periodEnd'].concat(FIELDS.map(f=>f.key)).map(cell).join('')+'</div>'
+     +'<button id="mhRomiSave" class="ok" style="margin-top:9px;width:100%"'+(r.ok?'':' disabled')+'>Enregistrer le ROMI1</button>':'')
    +'<label style="display:block;margin-top:10px"><input type="checkbox" id="mhRomiDbg"'+(dbg?' checked':'')+'> Mode DEBUG</label>'
    +(dbg?'<div class="card"><b>JSON détecté (avant enregistrement)</b>'
      +'<div style="display:flex;gap:6px;margin:6px 0"><button id="mhRomiCopyJson">Copier le JSON</button><button id="mhRomiCopyGeo">Copier la géométrie</button></div>'
      +'<textarea readonly rows="10" style="width:100%;font-size:11px" id="mhRomiJsonBox">'+esc(debugJson())+'</textarea></div>':'')
    +'</div>'+(root.MHRomiJournalier?root.MHRomiJournalier.historique():'')+'<div class="card"><h2>Historique ROMI1</h2>'
-   +(hist.length?hist.map(([k,h])=>'<div class="al i"><b>'+esc(h.data.periodStart)+' → '+esc(h.data.periodEnd)+'</b> · TTE '+fmt(h.data.ttePeriodH)+' h · HS '+fmt(h.data.hsPeriodH)+' h · RC '+fmt(h.data.rcBalanceH)+' h <button data-del="'+esc(k)+'" style="float:right">✕</button></div>').join(''):'<div class="al i">Aucun relevé enregistré.</div>')
+   +(hist.length?hist.map(([k,h])=>'<div class="al i"><b>'+esc(dFr(h.data.periodStart))+' → '+esc(dFr(h.data.periodEnd))+'</b> · TTE '+fmt(h.data.ttePeriodH)+' h · HS '+fmt(h.data.hsPeriodH)+' h · RC '+fmt(h.data.rcBalanceH)+' h <button data-del="'+esc(k)+'" style="float:right">Supprimer</button></div>').join(''):'<div class="al i">Aucun relevé enregistré.</div>')
    +'</div>';
   document.getElementById('mhRomiFile').onchange=async e=>{
     const f=e.target.files&&e.target.files[0];if(!f)return;
@@ -441,17 +460,19 @@ function render(){
     try{S={res:await readFile(f),err:null,busy:false}}catch(x){S={res:null,err:'Lecture impossible : '+x.message,busy:false}}
     render();
   };
-  document.getElementById('mhRomiSave').onclick=()=>{
+  const sv=document.getElementById('mhRomiSave');if(sv)sv.onclick=()=>{
     if(!S.res||!S.res.ok)return;
     const c=S.res.canonical,remplace=!!store.all()[c.periodStart+'_'+c.periodEnd],S0lire=S.res.lireDetail||null;
     store.save({schema:SCHEMA_ID,engine:VERSION,method:S.res.source,fileName:S.res.fileName,savedAt:new Date().toISOString(),data:S.res.canonical});
-    S={res:null,err:null,busy:false,saved:{debut:c.periodStart,fin:c.periodEnd,remplace}};   /* formulaire vidé, confirmation affichée */
+    const saved={debut:c.periodStart,fin:c.periodEnd,remplace};
+    S={res:null,err:null,busy:false,saved,detail:S0lire&&root.MHClotureJours?{etat:'attente'}:null};   /* formulaire vidé, confirmation affichée */
     try{if(typeof mhRefresh==='function')mhRefresh('romi1-saved')}catch(e){}
     try{
       document.dispatchEvent(new CustomEvent('mh:romi1-saved'));
     }catch(e){}
-    /* V39.9.0 (V40 E3) : détail jour par jour lu après l'enregistrement, sans bloquer l'écran */
-    try{if(S0lire&&root.MHClotureJours)root.MHClotureJours.detailApres(S0lire,{debut:c.periodStart,fin:c.periodEnd})}catch(e){}
+    /* V39.9.0 (V40 E3) : détail jour par jour lu après l'enregistrement, sans bloquer l'écran ; V40.3.0 : résultat affiché */
+    try{if(S0lire&&root.MHClotureJours)Promise.resolve(root.MHClotureJours.detailApres(S0lire,{debut:c.periodStart,fin:c.periodEnd})).then(d=>{
+      if(S.saved===saved){S.detail=d&&typeof d==='object'?d:{etat:d?'complet':'illisible'};render()}}).catch(()=>{if(S.saved===saved){S.detail={etat:'illisible'};render()}})}catch(e){}
     render();
     try{const e=document.querySelector('#s-romi [data-k="romi-enregistre"]');if(e&&e.scrollIntoView)e.scrollIntoView({block:'center'})}catch(e){}
     /* V36 FINAL — rafraîchir le rapprochement après enregistrement ROMI1 */

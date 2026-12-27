@@ -37,6 +37,7 @@ public final class ResumeDiffusion {
         if (ligne == null) return ILLISIBLE;
         JSONObject c = new JSONObject(ligne.toString());
         c.remove("genere");
+        c.remove("donneesDu");   /* V40.3.0 : une simple vérification des données (même contenu) ne prévient pas Étal ni Centre */
         return c.toString();
     }
 

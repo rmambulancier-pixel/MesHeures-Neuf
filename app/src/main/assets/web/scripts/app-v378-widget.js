@@ -16,7 +16,7 @@
  */
 (function(root){
   'use strict';
-  const V='40.2.0';
+  const V='40.3.0';
   const SCHEMA='mesheures.widget.v378';
   const TYPES={T:'Travail',REPOS:'Repos',NUIT:'Nuit',RC:'Repos compensateur',CP:'Congés payés',MAL:'Maladie',FORMATION:'Formation',
     MISE_A_NIVEAU:'Mise à niveau diplôme',VISITE_MEDICALE:'Visite médicale',REUNION:'Réunion',AUTRE_ACTIVITE:'Autre activité'};
@@ -140,10 +140,21 @@
 
   /* V37.8.1-B : quatorzaine en cours, chiffres du bandeau de l'Accueil (MH31.quatorzaine, collectPeriod) :
      TTE retenu pour les HS (CP et RC compris), objectif, restant, HS 25 %, HS 50 %, brut estimé. */
+  /* V40.3.0 (Centre, 22/12/2026 : « ta quatorzaine ne colle pas avec tes semaines ») : la barre Quat. portait la base des
+     heures supplémentaires (q.seuil de calcPer : travail + congés payés à la valeur des Réglages, saisis d'avance compris),
+     la barre Sem. le seul travail ; l'écart était la semaine de congés à 7 h par jour. Règle de paie conservée : les congés
+     payés comptent pour le seuil des heures supplémentaires (Cass. soc. 10/09/2025, n° 23-14.455 ; décompte sur deux
+     semaines : Cass. soc. 07/01/2026, n° 24-19.410). Mais une barre montre du temps travaillé : tteMin = travail seul,
+     comme la semaine ; baseHsMin = travail + congés (paliers et HS) ; congesMin et congesAVenirMin les distinguent. */
+  function congesDe(debut,fin,apres){let tot=0,avenir=0;
+    for(let x=debut;x&&x<=fin;x=safe(()=>addD(x,1),null)){const r=calc(x),c=Math.max(0,num(r.seuil)-num(r.tte));tot+=c;if(apres&&x>apres)avenir+=c}
+    return {congesMin:mn(tot),congesAVenirMin:mn(avenir)}}
   function quatorzaine(){
+    const k=safe(()=>today(),null);
     const q=safe(()=>root.MH31&&typeof root.MH31.quatorzaine==='function'?root.MH31.quatorzaine():null,null);
-    if(!q||!q.start||!q.end)return null;
-    return {debut:q.start,fin:q.end,tteMin:mn(q.actual),objectifMin:mn(q.objective),restantMin:mn(q.gap),
+    if(!q||!q.start||!q.end)return k?quatorzaineDu(k,{}):null;   /* V40.3.0 : la barre Quat. ne dépend plus de l'Accueil */
+    const travailMin=mn(q.travail!=null?q.travail:q.actual);
+    return {debut:q.start,fin:q.end,tteMin:travailMin,baseHsMin:mn(q.actual),...congesDe(q.start,q.end,k),objectifMin:mn(q.objective),restantMin:mn(q.gap),
       hs25Min:mn(q.h25),hs50Min:mn(q.h50),brutCents:Number.isFinite(Number(q.brut))&&q.brut!==null?Math.round(Number(q.brut)*100):null,
       /* V37.8.1-D : paliers de la quatorzaine (calcPer : normales jusqu'à l'objectif, puis HS 25 % jusqu'à DB.s.pl, puis HS 50 %)
          et brut d'une heure de plus dans chaque catégorie, calculé par le moteur de paie (ancienneté comprise) */
@@ -171,7 +182,7 @@
      jour », puis ni barres ni statut après une prise de service à 6 h 20). Mêmes calculs que pour aujourd'hui (semaine,
      quatorzaine, relevé, prochain service de l'Accueil) appliqués à chaque jour ; rien d'inventé : un jour sans rien de
      saisi ni de prévu est publié comme tel, un service au-delà de l'horizon n'est pas annoncé. */
-  const AVANCE_JOURS=7;
+  const AVANCE_JOURS=14;   /* V40.3.0 : 7 → 14 jours (une quatorzaine) : barres présentes à chaque lecture de Centre, même sans ouvrir l'application pendant deux semaines */
   function planDuJour(x){
     const D=jours(),d=D[x]||null,r=calc(x);
     const veille=safe(()=>addD(x,-1),null),n=veille?safe(()=>root.MH31.prochainService(veille),null):null;
@@ -186,17 +197,18 @@
   }
   function quatorzaineDu(x,cache){
     const start=safe(()=>mhQuatorzaine.start(x),null);if(!start)return null;
-    if(cache[start]!==undefined)return cache[start];
+    if(cache[start+'|'+x]!==undefined)return cache[start+'|'+x];
     const res=safe(()=>calcPer(start,1),null),q=res&&res.Q&&res.Q[0];
-    if(!q)return cache[start]=null;
+    if(!q)return cache[start+'|'+x]=null;
     let brut=null;try{const b=brutOf(res.G||{});if(Number.isFinite(Number(b&&b.tot))&&Number(b.tot)>0)brut=Number(b.tot)}catch(e){}
-    const actual=num(q.seuil!=null?q.seuil:q.tte),obj=num(safe(()=>DB.s.base,35)||35)*120;
-    return cache[start]={debut:start,fin:safe(()=>addD(start,13),start),tteMin:mn(actual),objectifMin:mn(obj),restantMin:mn(obj-actual),
+    const actual=num(q.seuil!=null?q.seuil:q.tte),obj=num(safe(()=>DB.s.base,35)||35)*120,fin=safe(()=>addD(start,13),start);
+    /* V40.3.0 : travail seul pour la barre, base des HS à part (voir quatorzaine()) ; congés à venir comptés à partir du jour x */
+    return cache[start+'|'+x]={debut:start,fin,tteMin:mn(q.tte),baseHsMin:mn(actual),...congesDe(start,fin,x),objectifMin:mn(obj),restantMin:mn(obj-actual),
       hs25Min:mn(q.h25),hs50Min:mn(q.h50),brutCents:brut!=null?Math.round(brut*100):null,hs25MaxMin:mn(safe(()=>DB.s.pl*60,0)),tauxHeureCents:tauxHeure(start)};
   }
   function avance(k,qAuj){
     const out=[],plans=[],cacheQ={},cacheR={};
-    if(qAuj&&qAuj.debut)cacheQ[qAuj.debut]=qAuj;   /* même quatorzaine qu'aujourd'hui : mêmes chiffres que le bandeau */
+    /* V40.3.0 : plus de recopie de la quatorzaine d'aujourd'hui : les congés « à venir » dépendent du jour de la ligne */
     for(let i=1;i<=AVANCE_JOURS+1;i++){const x=safe(()=>addD(k,i),null);if(x)plans.push(planDuJour(x))}
     for(let i=0;i<AVANCE_JOURS&&i<plans.length;i++){
       const pl=plans[i],x=pl.date,suiv=plans.slice(i+1).find(p=>p.type==='T'||p.type==='NUIT');
@@ -214,6 +226,8 @@
     const q=quatorzaine();
     return {schema:SCHEMA,version:V,date:k,genereLe:Date.now(),
       jour:aujourdhui(k),prochain:prochain(),semaine:semaine(k),quatorzaine:q,releve:releve(k),paies:paies(k),regles:regles(),
+      /* V40.3.0 : dernière inscription du journal scellé (une journée saisie ou modifiée), pour le détail « Dernière saisie » de Centre */
+      derniereSaisie:safe(()=>{const t=root.MHPreuves&&root.MHPreuves.etat().tete;return t&&t.le?String(t.le):null},null),
       avance:safe(()=>avance(k,q),[])};
   }
 
@@ -224,9 +238,12 @@
     if(!b||typeof b.updateWidgetData!=='function')return false;
     const o=safe(donnees,null);if(!o)return false;
     const cle=JSON.stringify({...o,genereLe:0});
-    if(cle===dernier)return true;
-    try{b.updateWidgetData(JSON.stringify(o));dernier=cle;return true}catch(e){console.warn('MesHeures widget',e);return false}
+    /* V40.3.0 : même contenu, mais renvoyé au moins toutes les 30 min quand l'application tourne : genereLe date alors la
+       dernière vérification des données (donneesDu de la ligne de Centre), et non le dernier changement */
+    if(cle===dernier&&Date.now()-envoiLe<30*60000)return true;
+    try{b.updateWidgetData(JSON.stringify(o));dernier=cle;envoiLe=Date.now();return true}catch(e){console.warn('MesHeures widget',e);return false}
   }
+  let envoiLe=0;
   function forcer(){dernier='';return envoyer()}
 
   root.MHWidget={version:V,schema:SCHEMA,donnees,envoyer,forcer,TYPES,planDuJour,AVANCE_JOURS};

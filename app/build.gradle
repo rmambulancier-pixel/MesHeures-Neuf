@@ -10,7 +10,12 @@ def releaseCode = versionProps['VERSION_CODE'].toInteger()
 
 android {
     namespace 'com.mesheures.app'
-    compileSdk 37
+    /* V40.3.0 : Android 17 QPR2 (SDK 37.2), dernière plateforme stable au 22/12/2026 ; targetSdk reste 37 (une version mineure ne se cible pas) */
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     buildFeatures { compose true }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -48,11 +53,11 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.core:core:1.19.1'
-    implementation 'androidx.activity:activity:1.13.0'
-    implementation 'androidx.activity:activity-compose:1.13.0'
+    implementation 'androidx.core:core:1.20.0'
+    implementation 'androidx.activity:activity:1.13.1'
+    implementation 'androidx.activity:activity-compose:1.13.1'
     implementation 'androidx.webkit:webkit:1.18.0'
-    def composeBom = platform('androidx.compose:compose-bom:2026.09.00')
+    def composeBom = platform('androidx.compose:compose-bom:2026.12.00')
     implementation composeBom
     implementation 'androidx.compose.ui:ui'
     implementation 'androidx.compose.ui:ui-tooling-preview'
@@ -61,7 +66,7 @@ dependencies {
     debugImplementation 'androidx.compose.ui:ui-tooling'
     // V39.3.0 — Muse : autorisation Google Drive (services Play, portée drive.file, aucun identifiant dans le code) et file
     // d'attente des envois (WorkManager). Pas de bibliothèque cliente Drive : HttpURLConnection et org.json, comme Coffre.
-    implementation 'com.google.android.gms:play-services-auth:21.6.0'
+    implementation 'com.google.android.gms:play-services-auth:22.0.0'
     implementation 'androidx.work:work-runtime:2.12.0'
     // Tests JVM des parties sans Android (HTTP, règles, client Drive contre un faux Drive local).
     testImplementation 'junit:junit:4.13.2'
