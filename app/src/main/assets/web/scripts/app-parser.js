@@ -1,4 +1,59 @@
 // Import / analyse des bulletins, PDF, Excel et ROMI — MesHeures
+/* V40.4.0 : lecture et enregistrement séparés, pour montrer un bulletin venu de Coffre avant de l'enregistrer.
+   parseBulFile garde exactement son comportement : lire puis enregistrer. */
+async function mhLireBulletin(file){
+  if(!window.MHSpecializedReader ||
+     typeof window.MHSpecializedReader.readBulletin!=='function'){
+    throw new Error('Lecteur spécialisé bulletin indisponible');
+  }
+
+  await mhLoadLib('pdf');
+  const lib=window.pdfjsLib||window['pdfjs-dist/build/pdf'];
+  if(!lib)throw new Error('PDF.js non chargé');
+
+  if(typeof _wset!=='undefined' && !_wset){
+    lib.GlobalWorkerOptions.workerSrc=PDF_WORKER;
+    _wset=true;
+  }
+
+  const res=await window.MHSpecializedReader.readBulletin(file,lib);
+  if(!res || !res.fields){
+    throw new Error('Le lecteur spécialisé n’a retourné aucune donnée');
+  }
+  return res;
+}
+
+function mhEnregistrerBulletin(res){
+  const bul={...res.fields};
+
+/*
+ * Le PDF vient obligatoirement du lecteur spécialisé.
+ * On force le marqueur ici également afin que afficherBulletin()
+ * ne puisse jamais retomber sur le moteur historique.
+ */
+  bul._specialized=true;
+  bul._bulletinMode='source-only';
+
+  if($('bulTxt')){
+    $('bulTxt').value=res.text?res.text:'LECTURE SPÉCIALISÉE — BULLETIN';
+  }
+
+  bul.importedAt=new Date().toLocaleDateString('fr-FR');
+
+  const moisKey=bul.mois||('inconnu-'+Date.now());
+  const existing=DB.bulletins.findIndex(b=>b.mois===moisKey);
+
+  if(existing>=0)DB.bulletins[existing]=bul;
+  else DB.bulletins.push(bul);
+
+  DB.bulletins.sort((a,b)=>(a.mois||'')>(b.mois||'')?1:-1);
+
+  save();
+  afficherBulletin(bul);
+  renderBulHist();
+  return bul;
+}
+
 async function parseBulFile(file){
   const out=$('bulOut');
   if(!file)return;
@@ -6,55 +61,7 @@ async function parseBulFile(file){
   out.innerHTML='<div class="al i">⏳ Lecture spécialisée du bulletin…</div>';
 
   try{
-    if(!window.MHSpecializedReader ||
-       typeof window.MHSpecializedReader.readBulletin!=='function'){
-      throw new Error('Lecteur spécialisé bulletin indisponible');
-    }
-
-    await mhLoadLib('pdf');
-    const lib=window.pdfjsLib||window['pdfjs-dist/build/pdf'];
-    if(!lib)throw new Error('PDF.js non chargé');
-
-    if(typeof _wset!=='undefined' && !_wset){
-      lib.GlobalWorkerOptions.workerSrc=PDF_WORKER;
-      _wset=true;
-    }
-
-    const res=await window.MHSpecializedReader.readBulletin(file,lib);
-    if(!res || !res.fields){
-      throw new Error('Le lecteur spécialisé n’a retourné aucune donnée');
-    }
-
-    const bul={...res.fields};
-
-/*
- * Le PDF vient obligatoirement du lecteur spécialisé.
- * On force le marqueur ici également afin que afficherBulletin()
- * ne puisse jamais retomber sur le moteur historique.
- */
-bul._specialized=true;
-bul._bulletinMode='source-only';
-
-    if(res.text){
-      $('bulTxt').value=res.text;
-    }else{
-      $('bulTxt').value='LECTURE SPÉCIALISÉE — BULLETIN';
-    }
-
-    bul.importedAt=new Date().toLocaleDateString('fr-FR');
-
-    const moisKey=bul.mois||('inconnu-'+Date.now());
-    const existing=DB.bulletins.findIndex(b=>b.mois===moisKey);
-
-    if(existing>=0)DB.bulletins[existing]=bul;
-    else DB.bulletins.push(bul);
-
-    DB.bulletins.sort((a,b)=>(a.mois||'')>(b.mois||'')?1:-1);
-
-    save();
-    afficherBulletin(bul);
-    renderBulHist();
-
+    mhEnregistrerBulletin(await mhLireBulletin(file));
     out.innerHTML='<div class="al k">✅ Bulletin lu par le lecteur spécialisé.</div>';
   }catch(err){
     console.error('[MesHeures] parseBulFile:',err);

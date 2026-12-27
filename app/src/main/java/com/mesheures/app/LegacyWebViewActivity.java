@@ -754,6 +754,8 @@ public final class LegacyWebViewActivity extends ComponentActivity {
         /* V39.3.0 — Muse : export vers Drive, mises à jour proposées, accès direct par Tailscale (app-v393-muse.js). */
         musePont = new com.mesheures.app.muse.MusePont(this, web);
         web.addJavascriptInterface(musePont, "MesHeuresMuse");
+        /* V40.4.0 : Coffre (agenda et documents en lecture seule, certificat vérifié, lectures hors du fil principal) */
+        web.addJavascriptInterface(new com.mesheures.app.coffre.CoffrePont(this, web), "MesHeuresCoffre");
         try { com.mesheures.app.muse.MuseServeur.get(this).appliquer(); }
         catch (Exception e) { com.mesheures.app.diagnostic.Journal.e("MesHeuresMuse", "serveur", e); }
 

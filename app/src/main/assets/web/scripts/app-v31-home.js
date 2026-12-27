@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const V = '40.3.0';
+  const V = '40.4.0';
   const WORK = ['T', 'NUIT'];
   const WINDOW_DAYS = 28;
   const NB = '\u00a0';
@@ -672,7 +672,9 @@
           /* V39.9.7 (refonte) : ce qui cloche, seulement s'il y a quelque chose : écarts chiffrés ouverts, points à corriger */
           block('Écarts', () => (window.MHEcarts ? window.MHEcarts.accueil() : '')) +
           block('Vérifications', () => verifBlock()) +
-          block('Prochain service', () => serviceBlock(c))
+          block('Prochain service', () => serviceBlock(c)) +
+          /* V40.4.0 : Coffre, seulement s'il y a quelque chose (rendez-vous un jour de garde, documents à importer) */
+          block('Coffre', () => (window.MHCoffre ? window.MHCoffre.accueil() : ''))
           /* V39.9.8 (refonte) : Smart Control, pilotage, intelligence et compteur descendent dans Paie › Détail du calcul
              (renderDetail ci-dessous) ; mêmes blocs, mêmes données. */
         : block('Smart Control', () => dossierBlock(c)) +
