@@ -157,3 +157,15 @@ button.mh40r-sec[aria-pressed="true"]{background:var(--m-p)!important;color:var(
 :root:not(#_) body #s-romi table{border:1px solid var(--m-outv)!important;border-radius:8px!important;background:var(--m-s2)!important;font-variant-numeric:tabular-nums}
 :root:not(#_) body #s-romi th{background:var(--m-s1)!important;color:var(--m-onv)!important;font-weight:600!important}
 :root:not(#_) body #s-romi td{border-bottom:1px solid var(--m-outv)!important}   /* couleur laissée à la ligne : un jour en écart reste marqué (et chiffré dans la colonne Écart) */
+
+/* V40.5.0 : cibles tactiles de 48 px au moins (mesurées par tests/outils/auditer-ecrans.js). Le calendrier garde ses
+   cases : sept colonnes ne tiennent pas en 48 px sur un écran étroit. */
+:root:not(#_):not(#__):not(#___) body [id^="s-"] button:not(.mh395m-c),:root:not(#_) body [id^="s-"] summary,:root:not(#_) body .month-modes button,:root:not(#_) body .mh377-seg button{min-height:48px!important}
+:root:not(#_) body [id^="s-"] summary{box-sizing:border-box;padding-top:12px;padding-bottom:12px}
+/* La case « Mode DEBUG » du lecteur ROMI1 n'apparaît que si le mode est déjà actif. */
+#s-romi label:has(#mhRomiDbg:not(:checked)){display:none!important}
+:root:not(#_):not(#__):not(#___) body [id^="s-"] button[aria-label$=" moins"],:root:not(#_):not(#__):not(#___) body [id^="s-"] button[aria-label$=" plus"]{min-width:48px!important}
+:root:not(#_):not(#__) body [id^="s-"] input[type="file"]{min-height:48px;box-sizing:border-box}
+:root:not(#_):not(#__):not(#___) body [id^="s-"] button[aria-label^="Relevé "]{min-width:48px!important}
+/* Compense la hauteur des boutons de 48 px : l'onglet Écarts reste dans la limite contrôlée par v37-ux. */
+:root:not(#_):not(#__):not(#___) body #s-audit .card{padding-top:8px!important;padding-bottom:8px!important;margin-bottom:8px!important}

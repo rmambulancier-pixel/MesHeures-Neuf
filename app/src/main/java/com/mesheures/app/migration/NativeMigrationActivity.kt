@@ -35,6 +35,10 @@ class NativeMigrationActivity : ComponentActivity() {
 
         web.webViewClient = object : WebViewClient() {
 
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                view.destroy(); finish(); return true
+            }
+
             override fun shouldInterceptRequest(
                 view: WebView?,
                 request: android.webkit.WebResourceRequest?
