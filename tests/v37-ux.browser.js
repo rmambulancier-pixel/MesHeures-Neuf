@@ -3,7 +3,7 @@
  * V37.0-B — Audit réglementaire, Dossier & preuves : affichage mobile.
  * Appareil de référence : Pixel 10 Pro XL. Largeurs CSS testées : 448 et 412 (selon le réglage
  * « Taille d'affichage » d'Android), 360 (petit téléphone). Thèmes sombre et clair.
- * Données : historique embarqué (loadArchive : 252 journées, 38 quatorzaines) + période de référence.
+ * Données : historique généré par le test (38 quatorzaines) + période de référence.
  * Usage : node tests/v37-ux.browser.js   (Playwright + Chromium ; code 2 si indisponible)
  * Captures écrites dans le dossier temporaire du système (mh37b-<largeur>-<thème>.png).
  */
@@ -27,7 +27,11 @@ srv.listen(0,async()=>{
     await pg.addInitScript(d=>{try{if(!sessionStorage.getItem('s')){localStorage.setItem('mesheures_v3',JSON.stringify(d));localStorage.setItem('mesheures_theme',d.__t);sessionStorage.setItem('s','1')}}catch(e){}},
       {s:fx.s,days:fx.days,periods:[],per:{start:'2026-08-24',nb:2},bul:{},bulletins:[],romi:{},__t:theme});
     await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);await pg.waitForTimeout(1200);
-    await pg.evaluate(()=>{loadArchive();tab('audit')});await pg.waitForTimeout(1000);
+    await pg.evaluate(()=>{ // historique de test généré : 38 quatorzaines, pour mesurer un écran chargé
+      for(let q=0,d='2025-05-19';q<38;q++,d=addD(d,14)){for(let i=0;i<14;i++){const k=addD(d,i),j=new Date(k+'T12:00').getDay();
+        if(j&&j<6&&!DB.days[k])DB.days[k]={t:'T',deb:'08:00',fin:'18:00',p:[{d:'12:00',f:'13:00'}]}}
+        if(!DB.periods.some(p=>p.start===d))DB.periods.push({start:d,nb:1});gb(d)}
+      DB.periods.sort((a,b)=>a.start<b.start?-1:1);save();tab('audit')});await pg.waitForTimeout(1000);
     const m=await pg.evaluate(()=>{
       const sec=document.getElementById('s-audit'),vw=document.documentElement.clientWidth;
       const tabs=[...sec.querySelectorAll('table')].map(t=>({id:t.id,w:t.scrollWidth,box:t.parentElement.clientWidth}));

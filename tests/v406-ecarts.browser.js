@@ -30,5 +30,11 @@ s.listen(0,async()=>{
       const c=v=>Math.round((v||0)*100);if(c(E.fin.net)-c(E.aCeJour.net)!==c(E.detail.base.net)+c(E.detail.projection.net))n++}DB.s.net=net;return n});
     assert.strictEqual(faux,0)});
   await t('aucune erreur JavaScript',async()=>assert.deepStrictEqual(erreurs,[]));
+  await t('installation neuve : base vide, tous les écrans s’ouvrent sans erreur',async()=>{
+    const c=await b.newContext({serviceWorkers:'block'}),n=await c.newPage(),er=[],al=[];n.on('pageerror',e=>er.push(e.message));n.on('dialog',d=>{al.push(d.message());d.accept()});
+    await n.goto('http://127.0.0.1:'+s.address().port);await n.waitForTimeout(1500);
+    for(const x of ['home','jour','mois','paie','audit','bul','romi','reg']){await n.evaluate(v=>tab(v),x);await n.waitForTimeout(250)}
+    assert.deepStrictEqual(await n.evaluate(()=>[Object.values(DB.days).filter(d=>d.t==="T").length,DB.periods.length,Object.keys(JSON.parse(localStorage.getItem("mesheures_v3")||"{}").days||{}).length]),[0,0,0]);
+    assert.deepStrictEqual(er,[]);assert.ok(!al.some(m=>/Archive/.test(m)),al.join(' | '));await c.close()});
   await b.close();s.close();console.log(fails?`\n${fails} échec(s)`:'\nTout est vert.');process.exit(fails?1:0);
 });

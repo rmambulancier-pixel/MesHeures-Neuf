@@ -31,7 +31,7 @@ const PLUG=JSON.stringify([{id:'test-perso',name:'Module personnel',version:'1.0
     const reg=await pg.evaluate(()=>{const s=document.getElementById('s-reg');return {txt:s?s.textContent:'',/* V39 : sections rangées en groupes fermés, présentes mais non affichées */frames:document.querySelectorAll('.mhx-frame,iframe[sandbox]').length,
       fn:typeof window.mhRenderPlugins,imp:!!document.getElementById('mhPluginFile')}});
     ok(!/Extensions|Installer \.mhplugin|Export plugins/.test(reg.txt)&&!reg.imp,'Réglages : plus de section Extensions ni d’installation');
-    ok(['Identité & contrat','Tarifs','Sauvegarde JSON','Archive PDF pré-chargée'].every(x=>reg.txt.includes(x)),'Réglages : les autres sections sont présentes');
+    ok(['Identité & contrat','Tarifs','Sauvegarde JSON'].every(x=>reg.txt.includes(x)),'Réglages : les autres sections sont présentes');
     ok(reg.frames===0&&reg.fn==='undefined','aucun module d’extension chargé ni affiché');
     await pg.evaluate(()=>{save()});
     ok(await pg.evaluate(()=>localStorage.getItem('mesheures_plugins_v2'))===PLUG,'modules déjà enregistrés conservés tels quels dans le stockage');
