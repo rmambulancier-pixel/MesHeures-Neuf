@@ -48,7 +48,7 @@ srv.listen(0,async()=>{
       const a=await pg.evaluate(()=>{const h=document.querySelector('#aKpi .audit-health');return {txt:h.innerText,score:h.dataset.score,n:DB.periods.length}});
       ok(a.score!==''&&/rien n.est enregistré/.test(a.txt)&&a.n===0,'journées sans période enregistrée : score calculé, mention, rien d’ajouté ('+a.score+')');
       ok(errs.length===0,'0 erreur JavaScript');await ctx.close()}
-    {const {ctx,pg,errs}=await open(b,412,'dark',seed({periods:[{start:'2026-08-24',nb:2}]}));await pg.evaluate(()=>tab('audit'));await pg.waitForTimeout(400);
+    {const {ctx,pg,errs}=await open(b,412,'dark',seed({days:{...R1.days},periods:[{start:'2026-08-24',nb:2}]})/* V40.7.0 : les journées hors période sont désormais complétées, on isole la période de référence */);await pg.evaluate(()=>tab('audit'));await pg.waitForTimeout(400);
       const a=await pg.evaluate(()=>{const h=document.querySelector('#aKpi .audit-health');let ev=0,cf=0;for(let i=0;i<28;i++){const k=addD('2026-08-24',i),d=DB.days[k];if(d&&['T','NUIT'].includes(d.t)){ev++;if(!cd(k).al.length)cf++}}
         return {txt:h.innerText,score:h.dataset.score,ev,cf}});
       ok(a.ev===18&&a.score===String(Math.round(a.cf/a.ev*100))&&a.txt.includes('Journées conformes : '+a.cf+' / 18 évaluées'),'période 24/08 → 20/09 : score = '+a.cf+' / 18 journées conformes = '+a.score+' %');

@@ -84,7 +84,7 @@ console.log('Smart Control');
 t('choix 3 : score inchangé ; compteurs, liste et niveau sans l’anomalie vue',()=>{const L=load(semaine());const a=L.C.analyze({end:END});
   L.V.ignorer('PAUSE|2026-10-13');const b=L.C.analyze({end:END});
   assert.equal(b.score,a.score);assert.equal(b.counts.ok,a.counts.ok);assert.equal(b.counts.total,a.counts.total);
-  assert.equal(b.counts.warn,a.counts.warn-1);assert.equal(b.counts.bad,a.counts.bad);assert.equal(b.vus,1);
+  assert.equal(b.counts.warn,a.counts.warn); /* V40.7.0 : la pause est hors compteurs */assert.equal(b.counts.bad,a.counts.bad);assert.equal(b.vus,1);
   assert.ok(!ids(b).includes('PAUSE|2026-10-13'));assert.ok(b.alertsAll.some(x=>x.id==='PAUSE|2026-10-13'));
   assert.deepEqual(b.ignored.map(x=>x.id),['PAUSE|2026-10-13']);assert.ok(!b.groups.some(g=>g.alerts.some(x=>x.id==='PAUSE|2026-10-13')));
   assert.match(b.explanation,/1 anomalie vue sans action : retirée des alertes, toujours comptée dans le score\./)});
@@ -116,15 +116,15 @@ t('référence 24/08 → 20/09/2026 : TTE 167h55, amplitude 173h25, HS inchangé
 
 console.log('Tout vu (points à vérifier)');
 t('ignorerTout : toutes les anomalies du lot vues, un seul enregistrement, motif commun',()=>{const L=load(semaine());
-  const w=L.C.analyze({end:END}).alerts.filter(a=>a.level==='warn');assert.ok(w.length>=2,'au moins 2 points à vérifier');
+  const w=L.C.analyze({end:END}).alerts.filter(a=>a.level!=='bad');assert.ok(w.length>=2,'au moins 2 points non critiques');
   assert.equal(L.V.ignorerTout(w.map(a=>({id:a.id})),'semaine chargée'),w.length);assert.equal(L.saves.length,1);assert.deepEqual(L.refresh,['anomalies-vues']);
   w.forEach(a=>{assert.ok(L.V.vu(a.id));assert.equal(L.X.DB.vus[a.id].motif,'semaine chargée')})});
 t('Tout vu : les critiques restent ; plus aucun point à vérifier ; score inchangé',()=>{const L=load(semaine());const a=L.C.analyze({end:END});
-  L.V.ignorerTout(a.alerts.filter(x=>x.level==='warn').map(x=>({id:x.id})));const b=L.C.analyze({end:END});
+  L.V.ignorerTout(a.alerts.filter(x=>x.level!=='bad').map(x=>({id:x.id})));const b=L.C.analyze({end:END});
   assert.equal(b.counts.warn,0);assert.equal(b.counts.bad,a.counts.bad);assert.equal(b.status,'bad');assert.equal(b.score,a.score)});
 t('Tout vu : journée modifiée → seules les anomalies qui en dépendent reviennent (pause du 13/10, repos du 14/10 qui dépend de la veille)',()=>{const L=load(semaine());const a=L.C.analyze({end:END});
-  L.V.ignorerTout(a.alerts.filter(x=>x.level==='warn').map(x=>({id:x.id})));L.X.DB.days['2026-10-13'].fin='19:10';
-  const b=L.C.analyze({end:END});assert.deepEqual(b.alerts.filter(x=>x.level==='warn').map(x=>x.id).sort(),['PAUSE|2026-10-13','REPOS|2026-10-14'])});
+  L.V.ignorerTout(a.alerts.filter(x=>x.level!=='bad').map(x=>({id:x.id})));L.X.DB.days['2026-10-13'].fin='19:10';
+  const b=L.C.analyze({end:END});assert.deepEqual(b.alerts.filter(x=>x.level!=='bad').map(x=>x.id).sort(),['PAUSE|2026-10-13','REPOS|2026-10-14'])});
 t('V37.7-K : « Vues, rien à traiter » affiche le total réel (74) même si 50 lignes seulement sont listées',()=>{const L=load(semaine());
   const lignes=Array.from({length:74},(_,i)=>({id:'PAUSE|2026-01-'+String(i+1).padStart(2,'0'),libelle:'j'+i,texte:'pause'}));
   const h=L.V.section(lignes,50);assert.match(h,/Vues, rien à traiter \(74\)/);assert.equal((h.match(/class="al i mh376-vue"/g)||[]).length,50);
@@ -162,7 +162,7 @@ t('fenêtre de confirmation : le champ motif ne prend pas le focus (le clavier n
   const b=L.V.bouton("X|2026-10-13'\"><img>");
   try{assert.ok(!/<img>/.test(b)&&!/'\\"/.test(b));console.log('  ok  bouton : identifiant échappé (aucune injection HTML)')}catch(e){fails++;console.log('FAIL  bouton échappé\n      '+e.message)}
   /* demanderTout : Annuler → rien ; Valider → tout le lot */
-  const L2=load(semaine());const w=L2.C.analyze({end:END}).alerts.filter(a=>a.level==='warn');L2.V.boutonTout('lot',w.map(a=>({id:a.id})));
+  const L2=load(semaine());const w=L2.C.analyze({end:END}).alerts.filter(a=>a.level!=='bad');L2.V.boutonTout('lot',w.map(a=>({id:a.id})));
   L2.win.MHDialogue={saisir:async o=>{L2.vuOpts=o;return null}};await L2.V.demanderTout('lot');
   const vide=L2.X.DB.vus===undefined;
   L2.win.MHDialogue={saisir:async()=>''};const r=await L2.V.demanderTout('lot');

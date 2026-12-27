@@ -25,6 +25,7 @@ const day=(deb,fin,p)=>({t:'T',deb,fin,p:p||[],mealV:3,panier:'NON'});
 const DAYS=Object.assign({},R1.days);
 ['2026-10-05','2026-10-06','2026-10-07','2026-10-08','2026-10-09'].forEach(k=>DAYS[k]=day('07:00','15:40',[{d:'12:00',f:'12:30'}]));
 DAYS['2026-10-10']=day('07:00','15:50',[{d:'12:00',f:'12:30'}]);   /* semaine du 05/10 : 49h10 */
+DAYS['2026-10-02']=day('07:00','18:30',[{d:'12:00',f:'12:30'}]);   /* V40.7.0 : second point « à vérifier » (TTE 11h), la pause n'en étant plus un */
 DAYS['2026-10-13']=day('12:00','19:00');                            /* 7h sans pause */
 DAYS['2026-10-14']=day('04:45','06:00');                            /* repos de 9h45 */
 let b,port;
@@ -58,8 +59,8 @@ async function voir(pg,groupe,id,motif){
 
     console.log('1. Paie › Détail du calcul : Smart Control');
     const a0=await sc(pg),b0=await badge(pg);
-    ok(a0&&a0.bad>=1&&a0.warn>=2,'situation de départ : '+JSON.stringify(a0&&{bad:a0.bad,warn:a0.warn,score:a0.score})+' · pastille '+b0);
-    await pg.locator('.mh37-card summary',{hasText:'13/10/2026'}).first().click();
+    ok(a0&&a0.bad>=1&&a0.warn>=1,'situation de départ : '+JSON.stringify(a0&&{bad:a0.bad,warn:a0.warn,score:a0.score})+' · pastille '+b0);
+    await pg.locator('.mh37-card summary',{hasText:'Pour information'}).first().click();   /* V40.7.0 : pause courte hors compteurs */
     ok(await pg.locator('.mh37-card [data-vu="PAUSE|2026-10-13"]').first().isVisible(),'bouton « Vu, rien à traiter » sur l’anomalie (pause du 13/10)');
     await pg.locator('.mh37-card [data-vu="PAUSE|2026-10-13"]').first().click();
     await pg.locator('[data-k="mh-dialogue"]').waitFor();
@@ -67,9 +68,9 @@ async function voir(pg,groupe,id,motif){
     ok(/reviendra si la journée est modifiée/.test(txt)&&/score du Smart Control ne change pas/.test(txt),'la fenêtre explique les conséquences');
     await pg.locator('[data-k="mh-dialogue-annuler"]').click();await pg.waitForTimeout(300);
     ok(await pg.evaluate(()=>!DB.vus||!DB.vus['PAUSE|2026-10-13']),'Annuler : rien n’est enregistré');
-    await voir(pg,'13/10/2026','PAUSE|2026-10-13','pause prise en route');
+    await voir(pg,'Pour information','PAUSE|2026-10-13','pause prise en route');
     let a1=await sc(pg);
-    ok(a1.warn===a0.warn-1&&a1.bad===a0.bad,'« à vérifier » : '+a0.warn+' → '+a1.warn+' ; critiques inchangés');
+    ok(a1.warn===a0.warn&&a1.bad===a0.bad,'la pause ne comptait pas : « à vérifier » '+a0.warn+' → '+a1.warn+' ; critiques inchangés');
     ok(a1.score===a0.score&&a1.ok===a0.ok,'score inchangé : '+a0.score+' → '+a1.score);
     ok(/Vues, rien à traiter \(1\)/.test(a1.vues),'partie « Vues, rien à traiter (1) »');
     ok(await pg.evaluate(()=>DB.vus['PAUSE|2026-10-13'].motif)==='pause prise en route','motif enregistré');
@@ -123,7 +124,7 @@ async function voir(pg,groupe,id,motif){
 
     console.log('8. Fenêtre flottante et clavier (constaté sur le Pixel le 16/10 : le clavier recouvrait la fenêtre)');
     await pg.evaluate(()=>tab('paie'));   /* V39.9.8 : Smart Control dans Paie › Détail du calcul */await pg.waitForTimeout(500);
-    await pg.evaluate(()=>{const s=[...document.querySelectorAll('.mh37-card summary')].find(x=>x.innerText.includes('13/10/2026'));let e=s&&s.parentElement;
+    await pg.evaluate(()=>{const s=[...document.querySelectorAll('.mh37-card summary')].find(x=>x.innerText.includes('Pour information'));let e=s&&s.parentElement;
       while(e&&!e.classList.contains('mh37-card')){if(e.tagName==='DETAILS')e.open=true;e=e.parentElement}});
     await pg.locator('.mh37-card [data-vu="PAUSE|2026-10-13"]').first().click();await pg.locator('[data-k="mh-dialogue"]').waitFor();await pg.waitForTimeout(200);
     const geo=()=>pg.evaluate(()=>{const d=document.querySelector('[data-k="mh-dialogue"]').getBoundingClientRect(),H=innerHeight;
